@@ -1,0 +1,20 @@
+package com.hrm.backend.exception;
+
+import lombok.Getter;
+
+@Getter
+public enum ErrorCodeEnum {
+    SUCCESS("200", "操作成功"),
+    TOKEN_IS_ERROR("301", "令牌被篡改"),
+    TOKEN_EXPIRED("302", "令牌已过期"),
+    TOKEN_IS_EMPTY("303", "令牌为空"),
+    FAIL("500", "操作失败"),
+    ;
+    private String code; //错误码
+    private String msg; //错误信息
+
+    ErrorCodeEnum(String code, String msg){
+        this.code = code;
+        this.msg = msg;
+    }
+}
