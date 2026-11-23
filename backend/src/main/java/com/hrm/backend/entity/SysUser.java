@@ -6,11 +6,12 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 
 @Data
+// 系统用户实体类
 public class SysUser {
     private Integer id;
     private String username;
     private String password;
-    private String emp_no;
+    private String empNo;
     private String realName;
     private Integer sex;
     private String idCard;
