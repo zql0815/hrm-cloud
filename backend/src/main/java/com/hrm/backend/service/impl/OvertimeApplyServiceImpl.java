@@ -14,7 +14,12 @@ public class OvertimeApplyServiceImpl implements OvertimeApplyService {
     }
 
     @Override
-    public void insert(OvertimeApply overtimeApply) {
+    public void add(OvertimeApply overtimeApply) {
         overtimeApplyMapper.insert(overtimeApply);
+    }
+
+    @Override
+    public void edit(OvertimeApply overtimeApply) {
+        overtimeApplyMapper.update(overtimeApply);
     }
 }
