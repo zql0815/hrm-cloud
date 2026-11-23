@@ -27,6 +27,4 @@ public class BusinessTripApply {
     private LocalDateTime createTime;//创建时间
     private LocalDateTime updateTime;//更新时间
     private Integer isDeleted;//是否删除（0未删除，1已删除）
-
-
 }
