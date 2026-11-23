@@ -8,25 +8,25 @@ import java.time.LocalDateTime;
 @Data
 // 系统用户实体类
 public class SysUser {
-    private Integer id;
-    private String username;
-    private String password;
-    private String empNo;
-    private String realName;
-    private Integer sex;
-    private String idCard;
-    private String phone;
-    private String email;
-    private String emergencyContact;
-    private String emergencyPhone;
-    private Long deptId;
-    private Long postId;
-    private LocalDate hireDate;
-    private LocalDate formalDate;
-    private LocalDate resignDate;
-    private String avatar;
-    private Integer status;
-    private LocalDateTime createTime;
-    private LocalDateTime updateTime;
-    private Integer isDeleted;
+    private Integer id;             // 用户ID，主键
+    private String username;        // 登录用户名
+    private String password;        // 登录密码
+    private String empNo;          // 员工编号
+    private String realName;       // 真实姓名
+    private Integer sex;            // 性别，1-男，2-女
+    private String idCard;          // 身份证号
+    private String phone;           // 手机号码
+    private String email;           // 电子邮箱
+    private String emergencyContact;// 紧急联系人姓名
+    private String emergencyPhone;  // 紧急联系人电话
+    private Long deptId;            // 所属部门ID
+    private Long postId;            // 岗位ID
+    private LocalDate hireDate;     // 入职日期
+    private LocalDate formalDate;   // 转正日期
+    private LocalDate resignDate;   // 离职日期
+    private String avatar;          // 头像URL
+    private Integer status;         // 账号状态，0-停用，1-正常
+    private LocalDateTime createTime;// 创建时间
+    private LocalDateTime updateTime;// 更新时间
+    private Integer isDeleted;      // 逻辑删除标识，0-未删除，1-已删除
 }
