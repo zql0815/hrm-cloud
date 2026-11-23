@@ -6,36 +6,54 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 
+/**
+ * 当天考勤汇总表实体类（仅存汇总，原始打卡存明细表）
+ */
 @Data
 public class Attendance {
 
-    private Long id;// 主键Id
+    /** 主键ID */
+    private Long id;
 
-    private Long userId;// 用户Id（sys_user.id）
+    /** 用户ID（sys_user.id） */
+    private Long userId;
 
-    private LocalDate clockDate;// 考勤日期
+    /** 考勤日期 */
+    private LocalDate clockDate;
 
-    private Long scheduleId;// 关联排班Id（sys_schedule.id）
+    /** 关联排班ID（sys_schedule.id） */
+    private Long scheduleId;
 
-    private Long leaveApplyId;// 关联请假单Id（leave_apply.id）
+    /** 关联请假单ID（leave_apply.id） */
+    private Long leaveApplyId;
 
-    private Long overtimeApplyId;// 关联加班单Id（overtime_apply.id）
+    /** 关联加班单ID（overtime_apply.id） */
+    private Long overtimeApplyId;
 
-    private Long tripApplyId;// 关联出差单Id（business_trip_apply.id）
+    /** 关联出差单ID（business_trip_apply.id） */
+    private Long tripApplyId;
 
-    private Integer lateMinutes;// 迟到分钟数
+    /** 迟到分钟数 */
+    private Integer lateMinutes;
 
-    private Integer earlyMinutes;// 早退分钟数
+    /** 早退分钟数 */
+    private Integer earlyMinutes;
 
-    private BigDecimal workHours;// 实际工作小时数（扣除午休）
+    /** 实际工作小时数（扣除午休） */
+    private BigDecimal workHours;
 
-    private String status;// 考勤状态（正常/迟到/早退/缺卡/请假/出差/加班）
+    /** 考勤状态（正常/迟到/早退/缺卡/请假/出差/加班） */
+    private String status;
 
-    private String remark;// 备注（如"请假：年假1天"）
+    /** 备注（如"请假：年假1天"） */
+    private String remark;
 
-    private LocalDateTime createTime;// 创建时间
+    /** 创建时间 */
+    private LocalDateTime createTime;
 
-    private LocalDateTime updateTime;// 更新时间
+    /** 更新时间 */
+    private LocalDateTime updateTime;
 
-    private Integer isDeleted;// 逻辑删除标识：0-未删除，1-已删除
+    /** 逻辑删除标识：0-未删除，1-已删除 */
+    private Integer isDeleted;
 }

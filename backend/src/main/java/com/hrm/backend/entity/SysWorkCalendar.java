@@ -5,18 +5,27 @@ import lombok.Data;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 
+/**
+ * 工作日历表实体类（标记工作日/休息日/节假日，用于计算请假/加班工作日）
+ */
 @Data
 public class SysWorkCalendar {
 
-    private Long id;// 主键Id
+    /** 主键ID */
+    private Long id;
 
-    private LocalDate calendarDate;// 日期
+    /** 日期 */
+    private LocalDate calendarDate;
 
-    private String calendarMonth;// 月份（冗余字段，数据库自动生成，方便按月查询）
+    /** 月份（冗余字段，数据库自动生成，方便按月查询） */
+    private String calendarMonth;
 
-    private Integer type;// 日期类型：0-休息日（周末），1-工作日，2-法定节假日，3-调休工作日
+    /** 日期类型：0-休息日（周末），1-工作日，2-法定节假日，3-调休工作日 */
+    private Integer type;
 
-    private String remark;// 备注（如"春节"、"国庆调休上班"）
+    /** 备注（如"春节"、"国庆调休上班"） */
+    private String remark;
 
-    private LocalDateTime createTime;// 创建时间
+    /** 创建时间 */
+    private LocalDateTime createTime;
 }
