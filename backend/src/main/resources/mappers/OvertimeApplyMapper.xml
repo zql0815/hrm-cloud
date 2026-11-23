@@ -2,6 +2,42 @@
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.hrm.backend.mapper.OvertimeApplyMapper">
-    <!-- mybatis映射文件-->
-
+    <insert id="insert" parameterType="com.hrm.backend.entity.OvertimeApply"
+            useGeneratedKeys="true" keyProperty="id">
+        insert into overtime_apply
+        <trim prefix="(" suffix=")" suffixOverrides=",">
+            <if test="userId != null">user_id,</if>
+            <if test="title != null">title,</if>
+            <if test="startTime != null">start_time,</if>
+            <if test="endTime != null">end_time,</if>
+            <if test="overtimeHours != null">overtime_hours,</if>
+            <if test="overtimeLocation != null">overtime_location,</if>
+            <if test="reason != null">reason,</if>
+            <if test="templateId != null">template_id,</if>
+            <if test="currentNodeId != null">current_node_id,</if>
+            <if test="currentAuditorId != null">current_auditor_id,</if>
+            <if test="auditLevel != null">audit_level,</if>
+            <if test="auditStatus != null">audit_status,</if>
+            create_time,
+            update_time,
+            is_deleted
+        </trim>
+        <trim prefix="values (" suffix=")" suffixOverrides=",">
+            <if test="userId != null">#{userId},</if>
+            <if test="title != null">#{title},</if>
+            <if test="startTime != null">#{startTime},</if>
+            <if test="endTime != null">#{endTime},</if>
+            <if test="overtimeHours != null">#{overtimeHours},</if>
+            <if test="overtimeLocation != null">#{overtimeLocation},</if>
+            <if test="reason != null">#{reason},</if>
+            <if test="templateId != null">#{templateId},</if>
+            <if test="currentNodeId != null">#{currentNodeId},</if>
+            <if test="currentAuditorId != null">#{currentAuditorId},</if>
+            <if test="auditLevel != null">#{auditLevel},</if>
+            <if test="auditStatus != null">#{auditStatus},</if>
+            NOW(),
+            NOW(),
+            0
+        </trim>
+    </insert>
 </mapper>
