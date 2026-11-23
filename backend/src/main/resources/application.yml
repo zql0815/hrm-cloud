@@ -13,3 +13,7 @@ mybatis:
   type-aliases-package: com.hrm.backend.entity
   configuration:
     map-underscore-to-camel-case: true
+
+jwt:
+  secret: hrm-software-2401 # 密钥
+  expiration: 24 # 过期时间，单位秒，默认24小时vv
