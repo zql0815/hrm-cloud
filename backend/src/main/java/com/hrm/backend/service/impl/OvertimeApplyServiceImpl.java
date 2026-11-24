@@ -39,4 +39,9 @@ public class OvertimeApplyServiceImpl implements OvertimeApplyService {
     public void deleteById(Integer id) {
         overtimeApplyMapper.deleteById(id);
     }
+
+    @Override
+    public List<OvertimeApply> getMine(Integer userId) {
+        return overtimeApplyMapper.selectByUserId(userId);
+    }
 }

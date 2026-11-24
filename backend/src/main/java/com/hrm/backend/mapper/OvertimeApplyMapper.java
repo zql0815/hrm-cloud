@@ -20,4 +20,6 @@ public interface OvertimeApplyMapper {
 
     void deleteById(@Param("id") Integer id);
 
+    List<OvertimeApply> selectByUserId(@Param("userId") Integer userId);
+
 }

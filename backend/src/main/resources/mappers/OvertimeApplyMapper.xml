@@ -72,4 +72,8 @@
         </set>
         where id = #{id}
     </update>
+
+    <select id="selectByUserId" resultType="com.hrm.backend.entity.OvertimeApply">
+        select * from overtime_apply where user_id = #{userId} and is_deleted = 0 order by create_time desc
+    </select>
 </mapper>
