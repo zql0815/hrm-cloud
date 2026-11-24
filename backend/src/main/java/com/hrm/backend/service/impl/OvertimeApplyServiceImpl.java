@@ -5,6 +5,8 @@ import com.hrm.backend.mapper.OvertimeApplyMapper;
 import com.hrm.backend.service.OvertimeApplyService;
 import org.springframework.stereotype.Service;
 
+import java.util.List;
+
 @Service
 public class OvertimeApplyServiceImpl implements OvertimeApplyService {
     private final OvertimeApplyMapper overtimeApplyMapper;
@@ -21,5 +23,20 @@ public class OvertimeApplyServiceImpl implements OvertimeApplyService {
     @Override
     public void edit(OvertimeApply overtimeApply) {
         overtimeApplyMapper.update(overtimeApply);
+    }
+
+    @Override
+    public OvertimeApply getById(Integer id) {
+        return overtimeApplyMapper.selectById(id);
+    }
+
+    @Override
+    public List<OvertimeApply> getAll() {
+        return overtimeApplyMapper.selectAll();
+    }
+
+    @Override
+    public void deleteById(Integer id) {
+        overtimeApplyMapper.deleteById(id);
     }
 }
