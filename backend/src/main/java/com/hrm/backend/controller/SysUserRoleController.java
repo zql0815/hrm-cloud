@@ -10,7 +10,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
-@RequestMapping("/system/user")
+@RequestMapping("/system/userRole")
 public class SysUserRoleController {
 
     private final SysUserService sysUserService;
