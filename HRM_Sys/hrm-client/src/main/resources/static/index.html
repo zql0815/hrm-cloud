@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>HRM 员工客户端 - 首页</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="stylesheet" href="https://unpkg.com/element-plus/dist/index.css">
+    <style>
+        body { margin: 0; background: #f5f7fa; font-family: "Microsoft YaHei", sans-serif; }
+        .header { height: 60px; background: #409eff; color: #fff; display: flex; align-items: center;
+                  justify-content: space-between; padding: 0 24px; }
+        .main { padding: 24px; }
+    </style>
+</head>
+<body>
+<div id="app">
+    <div class="header">
+        <strong>HRM 员工客户端</strong>
+        <span>
+            你好，{{ username }}
+            <el-button size="small" type="danger" plain @click="logout" style="margin-left:12px">退出</el-button>
+        </span>
+    </div>
+    <div class="main">
+        <el-empty description="首页骨架已就绪，业务页面放这里（如我的考勤、请假申请、个人信息）"></el-empty>
+    </div>
+</div>
+
+<script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+<script src="https://unpkg.com/element-plus"></script>
+<script src="https://unpkg.com/axios/dist/axios.min.js"></script>
+<script>
+    const { createApp, ref, onMounted } = Vue;
+
+    createApp({
+        setup() {
+            const username = ref('');
+
+            onMounted(() => {
+                const token = localStorage.getItem('token');
+                if (!token) {
+                    window.location.href = '/pages/login.html';
+                    return;
+                }
+                username.value = localStorage.getItem('username') || '员工';
+            });
+
+            const logout = async () => {
+                try {
+                    await axios.post('/auth/logout', {}, { headers: { token: localStorage.getItem('token') } });
+                } catch (e) {
+                    // 忽略退出接口异常，直接清本地缓存
+                }
+                localStorage.removeItem('token');
+                localStorage.removeItem('username');
+                window.location.href = '/pages/login.html';
+            };
+
+            return { username, logout };
+        }
+    }).use(ElementPlus).mount('#app');
+</script>
+</body>
+</html>

@@ -1,0 +1,32 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: hrm-client
+  datasource:
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    url: jdbc:mysql://192.168.204.111/hr_manage?useUnicode=true&characterEncoding=utf-8&useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true
+    username: root
+    password: 123456
+
+# 实体与 Mapper 都在通用模块里
+mybatis:
+  mapper-locations: classpath:mappers/*.xml
+  type-aliases-package: com.hrm.common.entity
+  configuration:
+    log-impl: org.apache.ibatis.logging.stdout.StdOutImpl
+    map-underscore-to-camel-case: true
+
+pagehelper:
+  helper-dialect: mysql
+  reasonable: true
+
+jwt:
+  secret: hrm-software-2401
+  expiration: 24   # 过期时间，单位小时
+
+knife4j:
+  enable: true
+  setting:
+    language: zh_cn
