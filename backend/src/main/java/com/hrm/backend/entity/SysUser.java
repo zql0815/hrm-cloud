@@ -13,7 +13,7 @@ public class SysUser {
     private String password;        // 登录密码
     private String empNo;          // 员工编号
     private String realName;       // 真实姓名
-    private Integer sex;            // 性别，1-男，2-女
+    private Integer sex;            // 性别：0女 1男 2未知
     private String idCard;          // 身份证号
     private String phone;           // 手机号码
     private String email;           // 电子邮箱
