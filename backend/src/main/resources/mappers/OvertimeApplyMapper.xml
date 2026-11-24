@@ -2,6 +2,18 @@
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.hrm.backend.mapper.OvertimeApplyMapper">
+    <select id="selectAll" resultType="com.hrm.backend.entity.OvertimeApply">
+        select * from overtime_apply where is_deleted = 0
+    </select>
+
+    <select id="selectById" parameterType="java.lang.Integer" resultType="com.hrm.backend.entity.OvertimeApply">
+        select * from overtime_apply where id = #{id} and is_deleted = 0
+    </select>
+
+    <update id="deleteById">
+        update overtime_apply set is_deleted = 1, update_time = NOW() where id = #{id}
+    </update>
+
     <insert id="insert" parameterType="com.hrm.backend.entity.OvertimeApply"
             useGeneratedKeys="true" keyProperty="id">
         insert into overtime_apply

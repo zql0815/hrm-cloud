@@ -5,6 +5,8 @@ import com.hrm.backend.entity.OvertimeApply;
 import com.hrm.backend.service.OvertimeApplyService;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.List;
+
 @RestController
 @RequestMapping("/api/overtime")
 public class OvertimeApplyController {
@@ -12,6 +14,24 @@ public class OvertimeApplyController {
 
     public OvertimeApplyController(OvertimeApplyService overtimeApplyService) {
         this.overtimeApplyService = overtimeApplyService;
+    }
+
+    @PostMapping("/cancel")
+    public ResponseResult delete(@RequestBody OvertimeApply overtimeApply) {
+        overtimeApplyService.deleteById(overtimeApply.getId());
+        return ResponseResult.success(null);
+    }
+
+    @GetMapping("/all/list")
+    public ResponseResult getAll() {
+        List<OvertimeApply> overtimeApplies = overtimeApplyService.getAll();
+        return ResponseResult.success(overtimeApplies);
+    }
+
+    @GetMapping("/{id}")
+    public ResponseResult getById(@PathVariable Integer id) {
+        OvertimeApply overtimeApply = overtimeApplyService.getById(id);
+        return ResponseResult.success(overtimeApply);
     }
 
     @PutMapping("/reedit")
