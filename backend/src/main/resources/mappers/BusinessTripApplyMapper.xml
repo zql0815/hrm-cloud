@@ -2,6 +2,93 @@
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.hrm.backend.mapper.BusinessTripApplyMapper">
-    <!-- mybatis映射文件-->
+
+    <resultMap id="BaseResultMap" type="com.hrm.backend.entity.BusinessTripApply">
+        <id column="id" property="id"/>
+        <result column="user_id" property="userId"/>
+        <result column="title" property="title"/>
+        <result column="destination" property="destination"/>
+        <result column="transport_type" property="transportType"/>
+        <result column="start_time" property="startTime"/>
+        <result column="end_time" property="endTime"/>
+        <result column="total_day" property="totalDay"/>
+        <result column="reason" property="reason"/>
+        <result column="hotel_fee" property="hotelFee"/>
+        <result column="transport_fee" property="transportFee"/>
+        <result column="total_fee" property="totalFee"/>
+        <result column="template_id" property="templateId"/>
+        <result column="current_node_id" property="currentNodeId"/>
+        <result column="current_auditor_id" property="currentAuditorId"/>
+        <result column="audit_level" property="auditLevel"/>
+        <result column="audit_status" property="auditStatus"/>
+        <result column="create_time" property="createTime"/>
+        <result column="update_time" property="updateTime"/>
+        <result column="is_deleted" property="isDeleted"/>
+    </resultMap>
+
+    <sql id="Base_Column_List">
+        id, user_id, title, destination, transport_type, start_time, end_time,
+        total_day, reason, hotel_fee, transport_fee, total_fee,
+        template_id, current_node_id, current_auditor_id, audit_level, audit_status,
+        create_time, update_time, is_deleted
+    </sql>
+
+    <insert id="insert" parameterType="com.hrm.backend.entity.BusinessTripApply"
+            useGeneratedKeys="true" keyProperty="id">
+        insert into business_trip_apply
+        (user_id, title, destination, transport_type, start_time, end_time,
+         total_day, reason, hotel_fee, transport_fee, total_fee,
+         template_id, current_node_id, current_auditor_id, audit_level, audit_status)
+        values
+        (#{userId}, #{title}, #{destination}, #{transportType}, #{startTime}, #{endTime},
+         #{totalDay}, #{reason}, #{hotelFee}, #{transportFee}, #{totalFee},
+         #{templateId}, #{currentNodeId}, #{currentAuditorId}, #{auditLevel}, #{auditStatus})
+    </insert>
+
+    <select id="selectById" resultMap="BaseResultMap">
+        select <include refid="Base_Column_List"/>
+        from business_trip_apply
+        where id = #{id} and is_deleted = 0
+    </select>
+
+    <delete id="deleteById">
+        delete from business_trip_apply where id = #{id}
+    </delete>
+
+    <update id="update" parameterType="com.hrm.backend.entity.BusinessTripApply">
+        update business_trip_apply
+        <set>
+            <if test="userId != null">user_id = #{userId},</if>
+            <if test="title != null">title = #{title},</if>
+            <if test="destination != null">destination = #{destination},</if>
+            <if test="transportType != null">transport_type = #{transportType},</if>
+            <if test="startTime != null">start_time = #{startTime},</if>
+            <if test="endTime != null">end_time = #{endTime},</if>
+            <if test="totalDay != null">total_day = #{totalDay},</if>
+            <if test="reason != null">reason = #{reason},</if>
+            <if test="hotelFee != null">hotel_fee = #{hotelFee},</if>
+            <if test="transportFee != null">transport_fee = #{transportFee},</if>
+            <if test="totalFee != null">total_fee = #{totalFee},</if>
+            <if test="templateId != null">template_id = #{templateId},</if>
+            <if test="currentNodeId != null">current_node_id = #{currentNodeId},</if>
+            <if test="currentAuditorId != null">current_auditor_id = #{currentAuditorId},</if>
+            <if test="auditLevel != null">audit_level = #{auditLevel},</if>
+            <if test="auditStatus != null">audit_status = #{auditStatus},</if>
+        </set>
+        where id = #{id}
+    </update>
+
+    <select id="selectAll" resultMap="BaseResultMap">
+        select <include refid="Base_Column_List"/>
+        from business_trip_apply
+        where is_deleted = 0
+        <if test="auditStatus != null and auditStatus != ''">
+            and audit_status = #{auditStatus}
+        </if>
+        <if test="userId != null">
+            and user_id = #{userId}
+        </if>
+        order by create_time desc
+    </select>
 
 </mapper>
