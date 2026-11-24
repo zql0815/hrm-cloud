@@ -9,5 +9,4 @@ import java.util.List;
 public interface SysUserMapper {
     List<SysUser> selectAll();
     void insert(SysUser sysUser);
-
 }

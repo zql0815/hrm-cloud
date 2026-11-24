@@ -46,8 +46,9 @@
             <if test="emergencyPhone != null">#{emergencyPhone},</if>
             <if test="deptId != null">#{deptId},</if>
             <if test="postId != null">#{postId},</if>
-            <if test="hireDate != null">#{hireDate},</if>
-            <if test="formalDate != null">#{formalDate},</if>
+            NOW(),
+            -- 今天日期 + 3 个月（返回 2027-02-24 这种格式）
+            DATE_ADD(CURDATE(), INTERVAL 3 MONTH),
             <if test="resignDate != null">#{resignDate},</if>
             <if test="avatar != null">#{avatar},</if>
             <if test="status != null">#{status},</if>
