@@ -4,10 +4,7 @@ import com.github.pagehelper.PageInfo;
 import com.hrm.backend.dto.ResponseResult;
 import com.hrm.backend.entity.SysUser;
 import com.hrm.backend.service.SysUserService;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
 
 @RestController
 @RequestMapping("/system/user")
@@ -17,6 +14,12 @@ public class SysUserController {
 
     public SysUserController(SysUserService sysUserService) {
         this.sysUserService = sysUserService;
+    }
+
+    @PostMapping("/add")
+    public ResponseResult add(@RequestBody SysUser sysUser) {
+        sysUserService.add(sysUser);
+        return ResponseResult.success(null);
     }
 
     @GetMapping("/list")
