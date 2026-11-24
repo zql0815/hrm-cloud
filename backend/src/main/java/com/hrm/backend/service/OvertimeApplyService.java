@@ -14,4 +14,6 @@ public interface OvertimeApplyService {
     List<OvertimeApply> getAll();
 
     void deleteById(Integer id);
+
+    List<OvertimeApply> getMine(Integer userId);
 }

@@ -22,6 +22,12 @@ public class OvertimeApplyController {
         return ResponseResult.success(null);
     }
 
+    @GetMapping("/self/list")
+    public ResponseResult getMine(@RequestParam Integer userId) {
+        List<OvertimeApply> overtimeApplies = overtimeApplyService.getMine(userId);
+        return ResponseResult.success(overtimeApplies);
+    }
+
     @GetMapping("/all/list")
     public ResponseResult getAll() {
         List<OvertimeApply> overtimeApplies = overtimeApplyService.getAll();

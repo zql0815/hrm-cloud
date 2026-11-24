@@ -7,4 +7,53 @@
         from sys_user
         where is_deleted = 0
     </select>
+
+    <insert id="insert" parameterType="com.hrm.backend.entity.SysUser"
+            useGeneratedKeys="true" keyProperty="id">
+        insert into sys_user
+        <trim prefix="(" suffix=")" suffixOverrides=",">
+            username,
+            password,
+            <if test="empNo != null">emp_no,</if>
+            real_name,
+            <if test="sex != null">sex,</if>
+            <if test="idCard != null">id_card,</if>
+            <if test="phone != null">phone,</if>
+            <if test="email != null">email,</if>
+            <if test="emergencyContact != null">emergency_contact,</if>
+            <if test="emergencyPhone != null">emergency_phone,</if>
+            <if test="deptId != null">dept_id,</if>
+            <if test="postId != null">post_id,</if>
+            <if test="hireDate != null">hire_date,</if>
+            <if test="formalDate != null">formal_date,</if>
+            <if test="resignDate != null">resign_date,</if>
+            <if test="avatar != null">avatar,</if>
+            <if test="status != null">status,</if>
+            create_time,
+            update_time,
+            is_deleted
+        </trim>
+        <trim prefix="values (" suffix=")" suffixOverrides=",">
+            #{username},
+            #{password},
+            <if test="empNo != null">#{empNo},</if>
+            #{realName},
+            <if test="sex != null">#{sex},</if>
+            <if test="idCard != null">#{idCard},</if>
+            <if test="phone != null">#{phone},</if>
+            <if test="email != null">#{email},</if>
+            <if test="emergencyContact != null">#{emergencyContact},</if>
+            <if test="emergencyPhone != null">#{emergencyPhone},</if>
+            <if test="deptId != null">#{deptId},</if>
+            <if test="postId != null">#{postId},</if>
+            <if test="hireDate != null">#{hireDate},</if>
+            <if test="formalDate != null">#{formalDate},</if>
+            <if test="resignDate != null">#{resignDate},</if>
+            <if test="avatar != null">#{avatar},</if>
+            <if test="status != null">#{status},</if>
+            NOW(),
+            NOW(),
+            0
+        </trim>
+    </insert>
 </mapper>
