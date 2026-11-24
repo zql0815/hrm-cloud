@@ -1,6 +1,8 @@
 package com.hrm.backend.controller;
 
 import com.github.pagehelper.PageInfo;
+import com.hrm.backend.dto.LoginDTO;
+import com.hrm.backend.dto.LoginVO;
 import com.hrm.backend.dto.ResponseResult;
 import com.hrm.backend.entity.SysUser;
 import com.hrm.backend.service.SysUserService;
@@ -16,10 +18,10 @@ public class SysUserController {
         this.sysUserService = sysUserService;
     }
 
-    @PostMapping("/add")
-    public ResponseResult add(@RequestBody SysUser sysUser) {
-        sysUserService.add(sysUser);
-        return ResponseResult.success(null);
+    @PostMapping("/login")
+    public ResponseResult<LoginVO> login(@RequestBody LoginDTO loginDTO) {
+        LoginVO vo = sysUserService.login(loginDTO.getUsername(), loginDTO.getPassword());
+        return ResponseResult.success(vo);
     }
 
     @GetMapping("/list")
