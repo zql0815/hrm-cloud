@@ -44,6 +44,38 @@ com.hrm.admin    AdminApplication  annotation  aspect  config  controller(SysUse
   所以通用模块里的实体、Mapper、`JwtTemplate`、全局异常处理、`SysUserService` 都会被两个模块共用。
 - 实体与 Mapper 只保留一份（在通用模块），前台/后台不要再各写一套。
 
+## 组员上手（命令行全流程）
+
+前置：装 Git、JDK 17、Maven（IDEA 自带的也行）。
+
+```bash
+# 1. 拉代码（务必带 -b dev，master 是空的）
+git clone -b dev https://gitee.com/Xuekang0215/hrm-system.git
+cd hrm-system
+
+# 2. 首次配置提交身份（只做一次）
+git config --global user.name "你的名字"
+git config --global user.email "你的邮箱"
+
+# 3. 装通用模块到本地仓库（前台/后台都依赖它）
+mvn -f HRM_Sys/pom.xml clean install -DskipTests
+
+# 4. 启动前台（客户端，8080）
+mvn -f HRM_Sys/pom.xml -pl hrm-client -am spring-boot:run
+
+# 5. 启动后台（管理员端，8081），另开一个终端
+mvn -f HRM_Sys/pom.xml -pl hrm-admin -am spring-boot:run
+```
+
+日常同步代码：
+
+```bash
+git pull --rebase origin dev
+```
+
+想用 IDEA 的话：打开仓库根目录 `hrm-system`，再通过 `File → New → Module from Existing Sources` 选 `HRM_Sys/pom.xml` 导入，
+然后直接运行 `com.hrm.client.ClientApplication` 和 `com.hrm.admin.AdminApplication`。
+
 ## 启动方式
 
 1. 数据库已指向 `192.168.204.111 / hr_manage`（root/123456），如要改在各自 `application.yml` 里改。
