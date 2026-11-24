@@ -1,5 +1,6 @@
 package com.hrm.backend.entity;
 
+import com.fasterxml.jackson.annotation.JsonFormat;
 import lombok.Data;
 
 import java.math.BigDecimal;
@@ -10,7 +11,9 @@ public class OvertimeApply {
     private Integer id;//主键ID
     private Integer userId;//申请人ID
     private String title;//申请标题
+    @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
     private LocalDateTime startTime;//加班开始时间
+    @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
     private LocalDateTime endTime;//加班结束时间
     private BigDecimal overtimeHours;//加班时长（小时）
     private String overtimeLocation;//加班地点
