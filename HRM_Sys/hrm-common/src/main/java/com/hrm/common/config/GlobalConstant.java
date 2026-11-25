@@ -11,6 +11,14 @@ public class GlobalConstant {
     public static final String ROLES = "roles";
     public static final String PERMISSIONS = "permissions";
 
+    public static final String CLIENT_TYPE_ADMIN = "admin";
+    public static final String CLIENT_TYPE_CLIENT = "client";
+
+    public static final String ROLE_KEY_ADMIN = "admin";
+    public static final String ROLE_KEY_HR = "hr";
+    public static final String ROLE_KEY_LEADER = "leader";
+    public static final String ROLE_KEY_EMP = "emp";
+
     private GlobalConstant() {
     }
 }

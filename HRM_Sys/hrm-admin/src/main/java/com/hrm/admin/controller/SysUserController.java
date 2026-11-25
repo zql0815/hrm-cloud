@@ -1,6 +1,7 @@
 package com.hrm.admin.controller;
 
 import com.github.pagehelper.PageInfo;
+import com.hrm.common.config.GlobalConstant;
 import com.hrm.common.dto.LoginDTO;
 import com.hrm.common.dto.LoginVO;
 import com.hrm.common.dto.ResponseResult;
@@ -20,7 +21,7 @@ public class SysUserController {
 
     @PostMapping("/login")
     public ResponseResult<LoginVO> login(@RequestBody LoginDTO loginDTO) {
-        LoginVO vo = sysUserService.login(loginDTO.getUsername(), loginDTO.getPassword());
+        LoginVO vo = sysUserService.login(loginDTO.getUsername(), loginDTO.getPassword(), GlobalConstant.CLIENT_TYPE_ADMIN);
         return ResponseResult.success(vo);
     }
 

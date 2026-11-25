@@ -2,6 +2,7 @@ package com.hrm.common.service.impl;
 
 import com.github.pagehelper.PageHelper;
 import com.github.pagehelper.PageInfo;
+import com.hrm.common.config.GlobalConstant;
 import com.hrm.common.dto.LoginVO;
 import com.hrm.common.entity.SysRole;
 import com.hrm.common.entity.SysUser;
@@ -50,28 +51,36 @@ public class SysUserServiceImpl implements SysUserService {
     }
 
     @Override
-    public LoginVO login(String username, String password) {
+    public LoginVO login(String username, String password, String clientType) {
         SysUser sysUser = sysUserMapper.selectByUsername(username);
-        // 校验用户是否存在
         AssertUtil.throwTf(sysUser == null, ErrorCodeEnum.USER_NOT_FOUND);
-        // 校验密码是否正确
         AssertUtil.throwTf(!password.equals(sysUser.getPassword()), ErrorCodeEnum.PASSWORD_ERROR);
-        // 校验用户是否被停用
         AssertUtil.throwTf(sysUser.getStatus() != null && sysUser.getStatus() == 0, ErrorCodeEnum.USER_DISABLED);
 
         List<Long> roleIds = sysUserRoleMapper.selectRoleIdsByUserId(Long.valueOf(sysUser.getId()));
-        String roleKeys = roleIds.stream()
+        List<String> roleKeys = roleIds.stream()
                 .map(sysRoleMapper::selectById)
                 .filter(r -> r != null)
                 .map(SysRole::getRoleKey)
-                .collect(Collectors.joining(","));
+                .collect(Collectors.toList());
 
+        boolean hasAdminSideRole = roleKeys.stream().anyMatch(k ->
+                k.equalsIgnoreCase(GlobalConstant.ROLE_KEY_ADMIN)
+                        || k.equalsIgnoreCase(GlobalConstant.ROLE_KEY_HR)
+                        || k.equalsIgnoreCase(GlobalConstant.ROLE_KEY_LEADER));
+
+        if (GlobalConstant.CLIENT_TYPE_ADMIN.equals(clientType)) {
+            AssertUtil.throwTf(!hasAdminSideRole, ErrorCodeEnum.ROLE_DENIED);
+        }
+
+        String roleKeysStr = String.join(",", roleKeys);
         Map<String, Object> payload = new HashMap<>();
         payload.put("userId", sysUser.getId());
         payload.put("username", sysUser.getUsername());
-        payload.put("roleKey", roleKeys);
+        payload.put("roleKey", roleKeysStr);
+        payload.put("clientType", clientType);
         String token = jwtTemplate.createToken(payload);
 
-        return new LoginVO(token, Long.valueOf(sysUser.getId()), sysUser.getUsername(), sysUser.getRealName(), roleKeys);
+        return new LoginVO(token, Long.valueOf(sysUser.getId()), sysUser.getUsername(), sysUser.getRealName(), roleKeysStr);
     }
 }

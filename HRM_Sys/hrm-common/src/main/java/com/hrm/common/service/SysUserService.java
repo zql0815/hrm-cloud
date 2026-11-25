@@ -9,5 +9,5 @@ public interface SysUserService {
 
     void add(SysUser sysUser);
 
-    LoginVO login(String username, String password);
+    LoginVO login(String username, String password, String clientType);
 }

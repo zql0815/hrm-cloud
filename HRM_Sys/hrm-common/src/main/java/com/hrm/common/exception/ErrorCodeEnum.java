@@ -11,6 +11,7 @@ public enum ErrorCodeEnum {
     USER_NOT_FOUND("401", "用户不存在"),
     PASSWORD_ERROR("402", "密码错误"),
     USER_DISABLED("403", "账号已停用"),
+    ROLE_DENIED("404", "当前账号无权登录该系统"),
     FAIL("500", "操作失败"),
     ;
     private String code; //错误码

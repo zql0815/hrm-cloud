@@ -1,5 +1,6 @@
 package com.hrm.client.controller;
 
+import com.hrm.common.config.GlobalConstant;
 import com.hrm.common.dto.LoginDTO;
 import com.hrm.common.dto.LoginVO;
 import com.hrm.common.dto.ResponseResult;
@@ -11,12 +12,6 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-/**
- * 前台（客户端）登录接口
- * <p>
- * 直接复用通用模块里的 SysUserService，账号密码校验、角色查询、token 签发都在那一处，
- * 后台模块的 /system/user/login 用的也是同一套逻辑。
- */
 @Tag(name = "登录", description = "客户端登录 / 退出")
 @RestController
 @RequestMapping("/auth")
@@ -31,7 +26,7 @@ public class AuthController {
     @Operation(summary = "登录")
     @PostMapping("/login")
     public ResponseResult<LoginVO> login(@RequestBody LoginDTO loginDTO) {
-        LoginVO vo = sysUserService.login(loginDTO.getUsername(), loginDTO.getPassword());
+        LoginVO vo = sysUserService.login(loginDTO.getUsername(), loginDTO.getPassword(), GlobalConstant.CLIENT_TYPE_CLIENT);
         return ResponseResult.success(vo);
     }
 
