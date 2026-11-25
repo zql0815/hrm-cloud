@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>用户管理</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="stylesheet" href="https://unpkg.com/element-plus/dist/index.css">
+    <style>
+        body { margin: 0; font-family: "Microsoft YaHei", sans-serif; background: #fff; }
+        .page-wrap { padding: 4px; }
+        .search-form { margin-bottom: 16px; }
+        .search-form .el-form-item { margin-bottom: 12px; }
+
+    </style>
+</head>
+<body>
+<div id="app" class="page-wrap">
+    <el-form :model="searchForm" inline class="search-form">
+        <el-form-item label="用户名">
+            <el-input v-model="searchForm.username" placeholder="请输入用户名" clearable @keyup.enter="loadUsers"></el-input>
+        </el-form-item>
+        <el-form-item label="真实姓名">
+            <el-input v-model="searchForm.realName" placeholder="请输入真实姓名" clearable @keyup.enter="loadUsers"></el-input>
+        </el-form-item>
+        <el-form-item label="手机号">
+            <el-input v-model="searchForm.phone" placeholder="请输入手机号" clearable @keyup.enter="loadUsers"></el-input>
+        </el-form-item>
+        <el-form-item label="状态">
+            <el-select v-model="searchForm.status" placeholder="全部" clearable style="width:120px">
+                <el-option label="正常" :value="1"></el-option>
+                <el-option label="停用" :value="0"></el-option>
+            </el-select>
+        </el-form-item>
+        <el-form-item>
+            <el-button type="primary" @click="loadUsers">查询</el-button>
+            <el-button @click="resetSearch">重置</el-button>
+        </el-form-item>
+    </el-form>
+
+    <el-table :data="userList" v-loading="loading" border stripe>
+        <el-table-column prop="id" label="ID" width="70" align="center"></el-table-column>
+        <el-table-column prop="username" label="用户名" width="120"></el-table-column>
+        <el-table-column prop="realName" label="真实姓名" width="120"></el-table-column>
+        <el-table-column prop="empNo" label="员工编号" width="120"></el-table-column>
+        <el-table-column prop="sex" label="性别" width="80" align="center">
+            <template #default="scope">
+                <span v-if="scope.row.sex === 1">男</span>
+                <span v-else-if="scope.row.sex === 0">女</span>
+                <span v-else>未知</span>
+            </template>
+        </el-table-column>
+        <el-table-column prop="phone" label="手机号" width="140"></el-table-column>
+        <el-table-column prop="email" label="邮箱" min-width="180"></el-table-column>
+        <el-table-column prop="status" label="状态" width="90" align="center">
+            <template #default="scope">
+                <el-tag v-if="scope.row.status === 1" type="success" size="small">正常</el-tag>
+                <el-tag v-else type="danger" size="small">停用</el-tag>
+            </template>
+        </el-table-column>
+        <el-table-column prop="createTime" label="创建时间" width="180"></el-table-column>
+        <el-table-column label="操作" width="180" fixed="right" align="center">
+            <template #default="scope">
+                <el-button type="primary" size="small" link @click="openEditDialog(scope.row)">编辑</el-button>
+                <el-button type="danger" size="small" link @click="handleDelete(scope.row)">删除</el-button>
+            </template>
+        </el-table-column>
+    </el-table>
+
+    <div style="margin-top:16px;display:flex;justify-content:flex-end">
+        <el-pagination
+            v-model:current-page="pageNum"
+            v-model:page-size="pageSize"
+            :page-sizes="[10, 20, 50, 100]"
+            :total="total"
+            layout="total, sizes, prev, pager, next, jumper"
+            background
+            @size-change="loadUsers"
+            @current-change="loadUsers">
+        </el-pagination>
+    </div>
+
+    <el-dialog v-model="dialogVisible" :title="dialogTitle" width="560px" destroy-on-close>
+        <el-form :model="userForm" :rules="formRules" ref="userFormRef" label-width="90px">
+            <el-form-item label="用户名" prop="username">
+                <el-input v-model="userForm.username" disabled></el-input>
+            </el-form-item>
+            <el-form-item label="密码">
+                <el-input v-model="userForm.password" type="password" placeholder="留空则不修改" show-password></el-input>
+            </el-form-item>
+            <el-form-item label="真实姓名" prop="realName">
+                <el-input v-model="userForm.realName" placeholder="请输入真实姓名"></el-input>
+            </el-form-item>
+            <el-form-item label="员工编号">
+                <el-input v-model="userForm.empNo" placeholder="请输入员工编号"></el-input>
+            </el-form-item>
+            <el-form-item label="性别">
+                <el-radio-group v-model="userForm.sex">
+                    <el-radio :label="1">男</el-radio>
+                    <el-radio :label="0">女</el-radio>
+                    <el-radio :label="2">未知</el-radio>
+                </el-radio-group>
+            </el-form-item>
+            <el-form-item label="手机号">
+                <el-input v-model="userForm.phone" placeholder="请输入手机号"></el-input>
+            </el-form-item>
+            <el-form-item label="邮箱">
+                <el-input v-model="userForm.email" placeholder="请输入邮箱"></el-input>
+            </el-form-item>
+            <el-form-item label="状态">
+                <el-radio-group v-model="userForm.status">
+                    <el-radio :label="1">正常</el-radio>
+                    <el-radio :label="0">停用</el-radio>
+                </el-radio-group>
+            </el-form-item>
+        </el-form>
+        <template #footer>
+            <el-button @click="dialogVisible = false">取消</el-button>
+            <el-button type="primary" :loading="submitLoading" @click="submitForm">确定</el-button>
+        </template>
+    </el-dialog>
+</div>
+
+<script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+<script src="https://unpkg.com/element-plus"></script>
+<script src="https://unpkg.com/axios/dist/axios.min.js"></script>
+<script>
+    const { createApp, ref, reactive, onMounted, computed, nextTick } = Vue;
+
+    createApp({
+        setup() {
+            const axiosInstance = axios.create({
+                headers: { token: localStorage.getItem('token') || '' }
+            });
+
+            const loading = ref(false);
+            const userList = ref([]);
+            const pageNum = ref(1);
+            const pageSize = ref(10);
+            const total = ref(0);
+
+            const searchForm = reactive({
+                username: '',
+                realName: '',
+                phone: '',
+                status: null
+            });
+
+            const dialogVisible = ref(false);
+            const dialogTitle = '编辑用户';
+            const submitLoading = ref(false);
+            const userFormRef = ref(null);
+
+            const userForm = reactive({
+                id: null,
+                username: '',
+                password: '',
+                realName: '',
+                empNo: '',
+                sex: 2,
+                phone: '',
+                email: '',
+                status: 1
+            });
+
+            const formRules = {
+                username: [
+                    { required: true, message: '请输入用户名', trigger: 'blur' },
+                    { min: 3, max: 20, message: '长度在 3 到 20 个字符', trigger: 'blur' }
+                ],
+                realName: [
+                    { required: true, message: '请输入真实姓名', trigger: 'blur' }
+                ]
+            };
+
+            const loadUsers = async () => {
+                loading.value = true;
+                try {
+                    const { data } = await axiosInstance.get('/system/user/list', {
+                        params: {
+                            pageNum: pageNum.value,
+                            pageSize: pageSize.value,
+                            username: searchForm.username || null,
+                            realName: searchForm.realName || null,
+                            phone: searchForm.phone || null,
+                            status: searchForm.status
+                        }
+                    });
+                    if (data.code === '200') {
+                        userList.value = data.data.list || [];
+                        total.value = data.data.total || 0;
+                    } else {
+                        ElementPlus.ElMessage.error(data.message || '查询失败');
+                    }
+                } catch (e) {
+                    ElementPlus.ElMessage.error('请求失败');
+                } finally {
+                    loading.value = false;
+                }
+            };
+
+            const resetSearch = () => {
+                searchForm.username = '';
+                searchForm.realName = '';
+                searchForm.phone = '';
+                searchForm.status = null;
+                pageNum.value = 1;
+                loadUsers();
+            };
+
+            const openEditDialog = async (row) => {
+                try {
+                    const { data } = await axiosInstance.get('/system/user/' + row.id);
+                    if (data.code === '200') {
+                        const u = data.data;
+                        Object.assign(userForm, {
+                            id: u.id,
+                            username: u.username,
+                            password: '',
+                            realName: u.realName || '',
+                            empNo: u.empNo || '',
+                            sex: u.sex != null ? u.sex : 2,
+                            phone: u.phone || '',
+                            email: u.email || '',
+                            status: u.status != null ? u.status : 1
+                        });
+                        dialogVisible.value = true;
+                        nextTick(() => userFormRef.value?.clearValidate());
+                    }
+                } catch (e) {
+                    ElementPlus.ElMessage.error('获取用户详情失败');
+                }
+            };
+
+            const submitForm = async () => {
+                if (!userFormRef.value) return;
+                await userFormRef.value.validate(async (valid) => {
+                    if (!valid) return;
+                    submitLoading.value = true;
+                    try {
+                        const payload = { ...userForm };
+                        if (!payload.password) delete payload.password;
+                        const { data } = await axiosInstance.put('/system/user', payload);
+                        if (data.code === '200') {
+                            ElementPlus.ElMessage.success('修改成功');
+                            dialogVisible.value = false;
+                            loadUsers();
+                        } else {
+                            ElementPlus.ElMessage.error(data.message || '修改失败');
+                        }
+                    } catch (e) {
+                        ElementPlus.ElMessage.error('请求失败');
+                    } finally {
+                        submitLoading.value = false;
+                    }
+                });
+            };
+
+            const handleDelete = (row) => {
+                ElementPlus.ElMessageBox.confirm(
+                    '确定要删除用户 "' + (row.realName || row.username) + '" 吗？此操作为软删除。',
+                    '删除确认',
+                    {
+                        confirmButtonText: '确定删除',
+                        cancelButtonText: '取消',
+                        type: 'warning'
+                    }
+                ).then(async () => {
+                    try {
+                        const { data } = await axiosInstance.delete('/system/user/' + row.id);
+                        if (data.code === '200') {
+                            ElementPlus.ElMessage.success('删除成功');
+                            loadUsers();
+                        } else {
+                            ElementPlus.ElMessage.error(data.message || '删除失败');
+                        }
+                    } catch (e) {
+                        ElementPlus.ElMessage.error('请求失败');
+                    }
+                }).catch(function() {});
+            };
+
+            onMounted(() => {
+                loadUsers();
+            });
+
+            return {
+                loading, userList, pageNum, pageSize, total,
+                searchForm, dialogVisible, dialogTitle,
+                submitLoading, userFormRef, userForm, formRules,
+                loadUsers, resetSearch, openEditDialog,
+                submitForm, handleDelete
+            };
+        }
+    }).use(ElementPlus).mount('#app');
+</script>
+</body>
+</html>

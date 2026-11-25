@@ -12,6 +12,7 @@ public enum ErrorCodeEnum {
     PASSWORD_ERROR("402", "密码错误"),
     USER_DISABLED("403", "账号已停用"),
     ROLE_DENIED("404", "当前账号无权登录该系统"),
+    USERNAME_ALREADY_EXISTS("405", "用户名已存在"),
     FAIL("500", "操作失败"),
     ;
     private String code; //错误码
