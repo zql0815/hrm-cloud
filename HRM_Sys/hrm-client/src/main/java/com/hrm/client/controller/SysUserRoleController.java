@@ -1,8 +1,8 @@
-package com.hrm.admin.controller;
+package com.hrm.client.controller;
 
+import com.hrm.client.service.SysUserRoleService;
 import com.hrm.common.dto.ResponseResult;
 import com.hrm.common.entity.SysUserRole;
-import com.hrm.admin.service.SysUserRoleService;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;

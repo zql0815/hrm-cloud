@@ -1,8 +1,8 @@
-package com.hrm.admin.controller;
+package com.hrm.client.controller;
 
 import com.hrm.common.dto.ResponseResult;
 import com.hrm.common.entity.SysUserSchedule;
-import com.hrm.admin.service.SysUserScheduleService;
+import com.hrm.client.service.SysUserScheduleService;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
