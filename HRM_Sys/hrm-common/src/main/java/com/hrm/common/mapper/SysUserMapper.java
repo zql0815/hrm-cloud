@@ -2,13 +2,24 @@ package com.hrm.common.mapper;
 
 import com.hrm.common.entity.SysUser;
 import org.apache.ibatis.annotations.Mapper;
+import org.apache.ibatis.annotations.Param;
 
 import java.util.List;
 
 @Mapper
 public interface SysUserMapper {
-    List<SysUser> selectAll();
-    void insert(SysUser sysUser);
-    SysUser selectByUsername(String username);
+    List<SysUser> selectList(@Param("username") String username,
+                             @Param("realName") String realName,
+                             @Param("phone") String phone,
+                             @Param("status") Integer status);
 
+    SysUser selectById(@Param("id") Integer id);
+
+    SysUser selectByUsername(@Param("username") String username);
+
+    void insert(SysUser sysUser);
+
+    void updateById(SysUser sysUser);
+
+    void softDeleteById(@Param("id") Integer id);
 }

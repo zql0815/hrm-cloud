@@ -14,6 +14,7 @@ import com.hrm.common.service.SysUserService;
 import com.hrm.common.utils.AssertUtil;
 import com.hrm.common.utils.JwtTemplate;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.HashMap;
 import java.util.List;
@@ -39,15 +40,52 @@ public class SysUserServiceImpl implements SysUserService {
 
     @Override
     public PageInfo<SysUser> page(int pageNum, int pageSize) {
+        return page(pageNum, pageSize, null, null, null, null);
+    }
+
+    @Override
+    public PageInfo<SysUser> page(int pageNum, int pageSize, String username, String realName, String phone, Integer status) {
         PageHelper.startPage(pageNum, pageSize);
-        List<SysUser> sysUsers = sysUserMapper.selectAll();
+        List<SysUser> sysUsers = sysUserMapper.selectList(username, realName, phone, status);
         PageInfo<SysUser> pageInfo = new PageInfo(sysUsers);
         return pageInfo;
     }
 
     @Override
+    public SysUser getById(Integer id) {
+        return sysUserMapper.selectById(id);
+    }
+
+    @Override
+    @Transactional
     public void add(SysUser sysUser) {
+        SysUser existUser = sysUserMapper.selectByUsername(sysUser.getUsername());
+        AssertUtil.throwTf(existUser != null, ErrorCodeEnum.USERNAME_ALREADY_EXISTS);
+        if (sysUser.getStatus() == null) {
+            sysUser.setStatus(1);
+        }
         sysUserMapper.insert(sysUser);
+    }
+
+    @Override
+    @Transactional
+    public void update(SysUser sysUser) {
+        SysUser existUser = sysUserMapper.selectById(sysUser.getId());
+        AssertUtil.throwTf(existUser == null, ErrorCodeEnum.USER_NOT_FOUND);
+
+        if (sysUser.getUsername() != null && !sysUser.getUsername().equals(existUser.getUsername())) {
+            SysUser sameName = sysUserMapper.selectByUsername(sysUser.getUsername());
+            AssertUtil.throwTf(sameName != null, ErrorCodeEnum.USERNAME_ALREADY_EXISTS);
+        }
+        sysUserMapper.updateById(sysUser);
+    }
+
+    @Override
+    @Transactional
+    public void softDelete(Integer id) {
+        SysUser existUser = sysUserMapper.selectById(id);
+        AssertUtil.throwTf(existUser == null, ErrorCodeEnum.USER_NOT_FOUND);
+        sysUserMapper.softDeleteById(id);
     }
 
     @Override

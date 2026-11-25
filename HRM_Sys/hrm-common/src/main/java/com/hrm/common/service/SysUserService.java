@@ -7,7 +7,15 @@ import com.hrm.common.entity.SysUser;
 public interface SysUserService {
     PageInfo<SysUser> page(int pageNum, int pageSize);
 
+    PageInfo<SysUser> page(int pageNum, int pageSize, String username, String realName, String phone, Integer status);
+
+    SysUser getById(Integer id);
+
     void add(SysUser sysUser);
+
+    void update(SysUser sysUser);
+
+    void softDelete(Integer id);
 
     LoginVO login(String username, String password, String clientType);
 }

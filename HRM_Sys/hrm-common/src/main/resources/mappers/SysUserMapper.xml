@@ -3,15 +3,57 @@
         "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.hrm.common.mapper.SysUserMapper">
 
-    <select id="selectByUsername" resultType="SysUser">
+    <resultMap id="SysUserMap" type="com.hrm.common.entity.SysUser">
+        <id column="id" property="id"/>
+        <result column="username" property="username"/>
+        <result column="password" property="password"/>
+        <result column="emp_no" property="empNo"/>
+        <result column="real_name" property="realName"/>
+        <result column="sex" property="sex"/>
+        <result column="id_card" property="idCard"/>
+        <result column="phone" property="phone"/>
+        <result column="email" property="email"/>
+        <result column="emergency_contact" property="emergencyContact"/>
+        <result column="emergency_phone" property="emergencyPhone"/>
+        <result column="dept_id" property="deptId"/>
+        <result column="post_id" property="postId"/>
+        <result column="hire_date" property="hireDate"/>
+        <result column="formal_date" property="formalDate"/>
+        <result column="resign_date" property="resignDate"/>
+        <result column="avatar" property="avatar"/>
+        <result column="status" property="status"/>
+        <result column="create_time" property="createTime"/>
+        <result column="update_time" property="updateTime"/>
+        <result column="is_deleted" property="isDeleted"/>
+    </resultMap>
+
+    <select id="selectList" resultMap="SysUserMap">
         select * from sys_user
-        where username = #{username} and is_deleted = 0
+        <where>
+            is_deleted = 0
+            <if test="username != null and username != ''">
+                and username like concat('%', #{username}, '%')
+            </if>
+            <if test="realName != null and realName != ''">
+                and real_name like concat('%', #{realName}, '%')
+            </if>
+            <if test="phone != null and phone != ''">
+                and phone like concat('%', #{phone}, '%')
+            </if>
+            <if test="status != null">
+                and status = #{status}
+            </if>
+        </where>
+        order by id desc
     </select>
 
-    <select id="selectAll" resultType="SysUser">
-        select *
-        from sys_user
-        where is_deleted = 0
+    <select id="selectById" resultMap="SysUserMap">
+        select * from sys_user where id = #{id} and is_deleted = 0
+    </select>
+
+    <select id="selectByUsername" resultMap="SysUserMap">
+        select * from sys_user
+        where username = #{username} and is_deleted = 0
     </select>
 
     <insert id="insert" parameterType="com.hrm.common.entity.SysUser"
@@ -62,4 +104,33 @@
             0
         </trim>
     </insert>
+
+    <update id="updateById" parameterType="com.hrm.common.entity.SysUser">
+        update sys_user
+        <trim prefix="set" suffixOverrides=",">
+            <if test="password != null and password != ''">password = #{password},</if>
+            <if test="empNo != null">emp_no = #{empNo},</if>
+            <if test="realName != null and realName != ''">real_name = #{realName},</if>
+            <if test="sex != null">sex = #{sex},</if>
+            <if test="idCard != null">id_card = #{idCard},</if>
+            <if test="phone != null">phone = #{phone},</if>
+            <if test="email != null">email = #{email},</if>
+            <if test="emergencyContact != null">emergency_contact = #{emergencyContact},</if>
+            <if test="emergencyPhone != null">emergency_phone = #{emergencyPhone},</if>
+            <if test="deptId != null">dept_id = #{deptId},</if>
+            <if test="postId != null">post_id = #{postId},</if>
+            <if test="hireDate != null">hire_date = #{hireDate},</if>
+            <if test="formalDate != null">formal_date = #{formalDate},</if>
+            <if test="resignDate != null">resign_date = #{resignDate},</if>
+            <if test="avatar != null">avatar = #{avatar},</if>
+            <if test="status != null">status = #{status},</if>
+            update_time = NOW(),
+        </trim>
+        where id = #{id} and is_deleted = 0
+    </update>
+
+    <update id="softDeleteById">
+        update sys_user set is_deleted = 1, update_time = NOW()
+        where id = #{id} and is_deleted = 0
+    </update>
 </mapper>
