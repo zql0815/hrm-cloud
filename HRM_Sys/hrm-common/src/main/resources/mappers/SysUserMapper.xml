@@ -133,4 +133,12 @@
         update sys_user set is_deleted = 1, update_time = NOW()
         where id = #{id} and is_deleted = 0
     </update>
+
+    <select id="countByDeptIds" resultType="java.lang.Long">
+        SELECT COUNT(*) FROM sys_user
+        WHERE is_deleted = 0 AND dept_id IN
+        <foreach collection="deptIds" item="deptId" open="(" separator="," close=")">
+            #{deptId}
+        </foreach>
+    </select>
 </mapper>

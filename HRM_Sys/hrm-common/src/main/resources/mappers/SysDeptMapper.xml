@@ -1,9 +1,79 @@
 <?xml version="1.0" encoding="UTF-8" ?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
-<!--在namespace属性值中填写对应的mapper接口的完整类型名称-->
 <mapper namespace="com.hrm.common.mapper.SysDeptMapper">
-    <select id="selectAll" resultType="com.hrm.common.entity.SysDept">
-        select * from sys_dept
+
+    <resultMap id="BaseResultMap" type="com.hrm.common.entity.SysDept">
+        <id column="id" property="id"/>
+        <result column="parent_id" property="parentId"/>
+        <result column="dept_name" property="deptName"/>
+        <result column="leader_id" property="leaderId"/>
+        <result column="phone" property="phone"/>
+        <result column="sort" property="sort"/>
+        <result column="create_time" property="createTime"/>
+        <result column="update_time" property="updateTime"/>
+        <result column="is_deleted" property="isDeleted"/>
+    </resultMap>
+
+    <sql id="BaseColumn">
+        id, parent_id, dept_name, leader_id, phone, sort,
+        create_time, update_time, is_deleted
+    </sql>
+
+    <select id="selectById" resultMap="BaseResultMap">
+        SELECT <include refid="BaseColumn"/>
+        FROM sys_dept WHERE id = #{id} AND is_deleted = 0
     </select>
+
+    <select id="selectAll" resultMap="BaseResultMap">
+        SELECT <include refid="BaseColumn"/>
+        FROM sys_dept WHERE is_deleted = 0 ORDER BY parent_id ASC, sort ASC
+    </select>
+
+    <select id="selectByParentId" resultMap="BaseResultMap">
+        SELECT <include refid="BaseColumn"/>
+        FROM sys_dept WHERE is_deleted = 0 AND parent_id = #{parentId} ORDER BY sort ASC
+    </select>
+
+    <select id="selectByName" resultMap="BaseResultMap">
+        SELECT <include refid="BaseColumn"/>
+        FROM sys_dept WHERE is_deleted = 0 AND dept_name = #{deptName} LIMIT 1
+    </select>
+
+    <select id="selectByIds" resultMap="BaseResultMap">
+        SELECT <include refid="BaseColumn"/>
+        FROM sys_dept WHERE id IN
+        <foreach collection="ids" item="id" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+        AND is_deleted = 0 ORDER BY sort ASC
+    </select>
+
+    <insert id="insert" parameterType="com.hrm.common.entity.SysDept"
+            useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO sys_dept (parent_id, dept_name, leader_id, phone, sort, create_time, update_time, is_deleted)
+        VALUES (#{parentId}, #{deptName}, #{leaderId}, #{phone}, #{sort}, NOW(), NOW(), 0)
+    </insert>
+
+    <update id="update" parameterType="com.hrm.common.entity.SysDept">
+        UPDATE sys_dept
+        <set>
+            <if test="parentId != null">parent_id = #{parentId},</if>
+            <if test="deptName != null">dept_name = #{deptName},</if>
+            <if test="leaderId != null">leader_id = #{leaderId},</if>
+            <if test="phone != null">phone = #{phone},</if>
+            <if test="sort != null">sort = #{sort},</if>
+            update_time = NOW()
+        </set>
+        WHERE id = #{id} AND is_deleted = 0
+    </update>
+
+    <update id="softDelete">
+        UPDATE sys_dept SET is_deleted = 1, update_time = NOW() WHERE id = #{id}
+    </update>
+
+    <select id="countSubDepts" resultType="int">
+        SELECT COUNT(*) FROM sys_dept WHERE is_deleted = 0 AND parent_id = #{parentId}
+    </select>
+
 </mapper>

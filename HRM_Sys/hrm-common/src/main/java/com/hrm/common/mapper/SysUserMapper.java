@@ -5,6 +5,7 @@ import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 
 import java.util.List;
+import java.util.Set;
 
 @Mapper
 public interface SysUserMapper {
@@ -22,4 +23,6 @@ public interface SysUserMapper {
     void updateById(SysUser sysUser);
 
     void softDeleteById(@Param("id") Integer id);
+
+    Long countByDeptIds(@Param("deptIds") Set<Long> deptIds);
 }

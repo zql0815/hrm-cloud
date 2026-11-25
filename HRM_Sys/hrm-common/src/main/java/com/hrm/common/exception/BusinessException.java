@@ -8,6 +8,12 @@ public class BusinessException extends RuntimeException{
     private ErrorCodeEnum errorCodeEnum;
 
     public BusinessException(ErrorCodeEnum errorCodeEnum) {
+        super(errorCodeEnum.getMsg());
+        this.errorCodeEnum = errorCodeEnum;
+    }
+
+    public BusinessException(ErrorCodeEnum errorCodeEnum, String message) {
+        super(message);
         this.errorCodeEnum = errorCodeEnum;
     }
 
