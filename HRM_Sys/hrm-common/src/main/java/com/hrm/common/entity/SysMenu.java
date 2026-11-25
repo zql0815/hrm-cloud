@@ -3,6 +3,7 @@ package com.hrm.common.entity;
 import lombok.Data;
 
 import java.time.LocalDateTime;
+import java.util.List;
 
 @Data
 //菜单/权限表（支持动态路由+按钮权限）
@@ -21,4 +22,6 @@ public class SysMenu {
     private LocalDateTime createTime; //创建时间
     private LocalDateTime updateTime; //更新时间
     private Integer isDeleted; //逻辑删除
+
+    private List<SysMenu> children;
 }
