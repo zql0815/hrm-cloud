@@ -2,28 +2,132 @@
 <html lang="zh-CN">
 <head>
     <meta charset="UTF-8">
-    <title>HRM 管理员端 - 首页</title>
+    <title>HRM 管理员端</title>
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <link rel="stylesheet" href="https://unpkg.com/element-plus/dist/index.css">
     <style>
-        body { margin: 0; background: #f5f7fa; font-family: "Microsoft YaHei", sans-serif; }
-        .header { height: 60px; background: #409eff; color: #fff; display: flex; align-items: center;
-                  justify-content: space-between; padding: 0 24px; }
-        .main { padding: 24px; }
+        body { margin: 0; font-family: "Microsoft YaHei", sans-serif; }
+        html, body, #app { height: 100%; }
+        .layout { height: 100vh; }
+        .aside {
+            background: #304156;
+            color: #fff;
+            transition: width 0.3s;
+            overflow-x: hidden;
+        }
+        .logo {
+            height: 60px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #fff;
+            font-size: 18px;
+            font-weight: bold;
+            background: #2b3a4f;
+            letter-spacing: 2px;
+        }
+        .el-menu { border-right: none !important; }
+        .el-menu-item, .el-sub-menu__title {
+            color: #bfcbd9 !important;
+        }
+        .el-menu-item:hover, .el-sub-menu__title:hover {
+            background: #263445 !important;
+            color: #fff !important;
+        }
+        .el-menu-item.is-active {
+            background: #409eff !important;
+            color: #fff !important;
+        }
+        .header {
+            background: #fff;
+            border-bottom: 1px solid #e6e6e6;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0 20px;
+        }
+        .main-wrap { background: #f0f2f5; padding: 20px; }
+        .content-card {
+            background: #fff;
+            border-radius: 4px;
+            padding: 24px;
+            min-height: calc(100vh - 120px);
+            box-shadow: 0 1px 2px rgba(0,0,0,0.06);
+        }
+        .collapse-btn { cursor: pointer; font-size: 20px; color: #606266; }
+        .user-info { display: flex; align-items: center; gap: 12px; color: #606266; }
     </style>
 </head>
 <body>
 <div id="app">
-    <div class="header">
-        <strong>HRM 管理员端</strong>
-        <span>
-            你好，{{ username }}
-            <el-button size="small" type="danger" plain @click="logout" style="margin-left:12px">退出</el-button>
-        </span>
-    </div>
-    <div class="main">
-        <el-empty description="首页骨架已就绪，业务页面放这里（如员工管理、部门管理、考勤统计）"></el-empty>
-    </div>
+    <el-container class="layout">
+        <el-aside :width="collapsed ? '64px' : '220px'" class="aside">
+            <div class="logo">{{ collapsed ? 'HRM' : 'HRM 管理系统' }}</div>
+            <el-menu
+                :default-active="activeMenu"
+                :collapse="collapsed"
+                :collapse-transition="false"
+                background-color="#304156"
+                text-color="#bfcbd9"
+                active-text-color="#ffffff"
+                @select="handleMenuSelect">
+                <template v-for="menu in menuTree" :key="menu.id">
+                    <el-sub-menu v-if="menu.children && menu.children.length" :index="String(menu.id)">
+                        <template #title>{{ menu.menuName }}</template>
+                        <el-menu-item
+                            v-for="child in menu.children"
+                            :key="child.id"
+                            :index="child.path ? child.path : String(child.id)">
+                            {{ child.menuName }}
+                        </el-menu-item>
+                    </el-sub-menu>
+                    <el-menu-item v-else :index="menu.path ? menu.path : String(menu.id)">
+                        {{ menu.menuName }}
+                    </el-menu-item>
+                </template>
+            </el-menu>
+        </el-aside>
+
+        <el-container>
+            <el-header class="header">
+                <div style="display:flex;align-items:center;gap:16px">
+                    <span class="collapse-btn" @click="collapsed = !collapsed">
+                        {{ collapsed ? '☰' : '✕' }}
+                    </span>
+                    <el-breadcrumb separator="/">
+                        <el-breadcrumb-item :to="{ path: '/' }">首页</el-breadcrumb-item>
+                        <el-breadcrumb-item v-if="currentMenu">{{ currentMenu }}</el-breadcrumb-item>
+                    </el-breadcrumb>
+                </div>
+                <div class="user-info">
+                    <el-tag type="info" size="small">{{ roleKey }}</el-tag>
+                    <span>{{ username }}</span>
+                    <el-button size="small" type="danger" plain @click="logout">退出</el-button>
+                </div>
+            </el-header>
+
+            <el-main class="main-wrap">
+                <div class="content-card">
+                    <h2 v-if="currentMenu" style="margin-top:0;color:#303133">{{ currentMenu }}</h2>
+                    <el-empty v-else description="欢迎使用 HRM 管理系统，请从左侧选择功能菜单"></el-empty>
+                    <div v-if="activeMenu === '/system/user'" style="margin-top:20px">
+                        <h3>用户管理</h3>
+                        <el-button type="primary">新增用户</el-button>
+                    </div>
+                    <div v-if="activeMenu === '/system/role'" style="margin-top:20px">
+                        <h3>角色管理</h3>
+                        <el-button type="primary">新增角色</el-button>
+                    </div>
+                    <div v-if="activeMenu === '/system/permission'" style="margin-top:20px">
+                        <h3>权限管理</h3>
+                        <el-button type="primary" @click="window.location.href='/pages/permission.html'">
+                            查看权限树
+                        </el-button>
+                    </div>
+                </div>
+            </el-main>
+        </el-container>
+    </el-container>
 </div>
 
 <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
@@ -35,6 +139,52 @@
     createApp({
         setup() {
             const username = ref('');
+            const roleKey = ref('');
+            const menuTree = ref([]);
+            const collapsed = ref(false);
+            const activeMenu = ref('');
+            const currentMenu = ref('');
+
+            const axiosInstance = axios.create({
+                headers: { token: localStorage.getItem('token') || '' }
+            });
+
+            const loadMenuTree = async () => {
+                try {
+                    const { data } = await axiosInstance.get('/system/role/myMenuTree');
+                    if (data.code === '200') {
+                        menuTree.value = data.data || [];
+                    }
+                } catch (e) {
+                    console.error('加载菜单失败', e);
+                }
+            };
+
+            const findMenuName = (tree, path) => {
+                for (const m of tree) {
+                    if ((m.path || String(m.id)) === path) return m.menuName;
+                    if (m.children) {
+                        const found = findMenuName(m.children, path);
+                        if (found) return found;
+                    }
+                }
+                return null;
+            };
+
+            const handleMenuSelect = (index) => {
+                activeMenu.value = index;
+                currentMenu.value = findMenuName(menuTree.value, index) || '';
+            };
+
+            const logout = async () => {
+                try {
+                    await axiosInstance.post('/system/user/logout', {});
+                } catch (e) { }
+                localStorage.removeItem('token');
+                localStorage.removeItem('username');
+                localStorage.removeItem('roleKey');
+                window.location.href = '/pages/login.html';
+            };
 
             onMounted(() => {
                 const token = localStorage.getItem('token');
@@ -42,21 +192,16 @@
                     window.location.href = '/pages/login.html';
                     return;
                 }
-                username.value = localStorage.getItem('username') || '员工';
+                username.value = localStorage.getItem('username') || '管理员';
+                roleKey.value = localStorage.getItem('roleKey') || '';
+                loadMenuTree();
             });
 
-            const logout = async () => {
-                try {
-                    await axios.post('/system/user/logout', {}, { headers: { token: localStorage.getItem('token') } });
-                } catch (e) {
-                    // 忽略退出接口异常，直接清本地缓存
-                }
-                localStorage.removeItem('token');
-                localStorage.removeItem('username');
-                window.location.href = '/pages/login.html';
+            return {
+                username, roleKey, menuTree, collapsed,
+                activeMenu, currentMenu,
+                handleMenuSelect, logout
             };
-
-            return { username, logout };
         }
     }).use(ElementPlus).mount('#app');
 </script>

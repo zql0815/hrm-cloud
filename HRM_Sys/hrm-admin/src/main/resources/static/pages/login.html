@@ -28,7 +28,7 @@
             <el-button type="primary" style="width:100%" :loading="loading" @click="login">登 录</el-button>
         </el-form-item>
     </el-form>
-    <div class="tip">骨架页面：登录成功后 token 存在 localStorage</div>
+    
 </div>
 
 <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
@@ -53,6 +53,7 @@
                     if (data.code === '200') {
                         localStorage.setItem('token', data.data.token);
                         localStorage.setItem('username', data.data.username);
+                        localStorage.setItem('roleKey', data.data.roleKey || '');
                         ElementPlus.ElMessage.success('登录成功');
                         window.location.href = '/index.html';
                     } else {
