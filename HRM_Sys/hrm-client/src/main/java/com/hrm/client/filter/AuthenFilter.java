@@ -30,6 +30,7 @@ public class AuthenFilter implements jakarta.servlet.Filter {
     /** 白名单：登录、注册、退出以及静态资源 */
     private final String[] whiteList = {
             "/auth/login", "/auth/register", "/auth/logout",
+            "/system/user/add",
             ".html", ".js", ".css",
             ".jpg", ".jpeg", ".png", ".gif", ".bmp", ".ico", ".svg"
     };

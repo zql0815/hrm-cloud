@@ -12,7 +12,6 @@ public enum ErrorCodeEnum {
     PASSWORD_ERROR("402", "密码错误"),
     USER_DISABLED("403", "账号已停用"),
     ROLE_DENIED("404", "当前账号无权登录该系统"),
-    USERNAME_ALREADY_EXISTS("405", "用户名已存在"),
     FAIL("500", "操作失败"),
     DATA_NOT_EXIST("501", "部门不存在"),
     DEPT_NAME_EXIST("502", "部门名称已存在"),
@@ -21,7 +20,7 @@ public enum ErrorCodeEnum {
     DEPT_HAS_CHILD("504", "该部门下还有子部门，无法删除"),
     DEPT_HAS_USER("505", "该部门下还有用户，无法删除"),
 
-    ;
+    USERNAME_ALREADY_EXISTS("501", "用户名已存在");
     private String code; //错误码
     private String msg; //错误信息
 
