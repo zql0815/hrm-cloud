@@ -43,19 +43,19 @@ public class SysUserController {
     }
 
     @PostMapping
-    public ResponseResult<Void> add(@RequestBody SysUser sysUser) {
+    public ResponseResult add(@RequestBody SysUser sysUser) {
         sysUserService.add(sysUser);
         return ResponseResult.success(null);
     }
 
     @PutMapping
-    public ResponseResult<Void> update(@RequestBody SysUser sysUser) {
+    public ResponseResult update(@RequestBody SysUser sysUser) {
         sysUserService.update(sysUser);
         return ResponseResult.success(null);
     }
 
     @DeleteMapping("/{id}")
-    public ResponseResult<Void> delete(@PathVariable Integer id) {
+    public ResponseResult delete(@PathVariable Integer id) {
         sysUserService.softDelete(id);
         return ResponseResult.success(null);
     }
