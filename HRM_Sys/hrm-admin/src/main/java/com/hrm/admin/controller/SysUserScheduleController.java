@@ -1,29 +1,26 @@
 package com.hrm.admin.controller;
 
-import com.github.pagehelper.PageInfo;
 import com.hrm.common.dto.ResponseResult;
-import com.hrm.common.entity.SysUser;
-import com.hrm.common.service.SysUserService;
-import org.springframework.web.bind.annotation.GetMapping;
+import com.hrm.common.entity.SysUserSchedule;
+import com.hrm.admin.service.SysUserScheduleService;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
 @RequestMapping("/system/userSchedule")
 public class SysUserScheduleController {
 
-    private final SysUserService sysUserService;
+    private final SysUserScheduleService sysUserScheduleService;
 
-    public SysUserScheduleController(SysUserService sysUserService) {
-        this.sysUserService = sysUserService;
+    public SysUserScheduleController(SysUserScheduleService sysUserScheduleService) {
+        this.sysUserScheduleService = sysUserScheduleService;
     }
 
-    @GetMapping("/list")
-    public ResponseResult<PageInfo<SysUser>> list(
-            @RequestParam(defaultValue = "1") Integer pageNum,
-            @RequestParam(defaultValue = "10") Integer pageSize) {
-        PageInfo<SysUser> pageInfo = sysUserService.page(pageNum, pageSize);
-        return ResponseResult.success(pageInfo);
+    @PostMapping
+    public ResponseResult<Void> add(@RequestBody SysUserSchedule sysUserSchedule) {
+        sysUserScheduleService.add(sysUserSchedule);
+        return ResponseResult.success(null);
     }
 }
