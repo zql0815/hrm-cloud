@@ -1,8 +1,8 @@
-package com.hrm.admin.service.impl;
+package com.hrm.client.service.impl;
 
 import com.hrm.common.entity.SysUserSchedule;
 import com.hrm.common.mapper.SysUserScheduleMapper;
-import com.hrm.admin.service.SysUserScheduleService;
+import com.hrm.client.service.SysUserScheduleService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
