@@ -16,11 +16,13 @@ public class JwtTemplate {
     private Integer expiration;
 
     public String createToken(Map<String, Object> payload) {
-        Long seconds = System.currentTimeMillis() / 1000 + expiration * 60 * 60;
-        payload.put("exp", seconds);
+        return createToken(payload, expiration);
+    }
 
-        String token = JWTUtil.createToken(payload, secret.getBytes());
-        return token;
+    public String createToken(Map<String, Object> payload, int hours) {
+        Long seconds = System.currentTimeMillis() / 1000 + hours * 60 * 60;
+        payload.put("exp", seconds);
+        return JWTUtil.createToken(payload, secret.getBytes());
     }
 
     public Boolean expired(String token){

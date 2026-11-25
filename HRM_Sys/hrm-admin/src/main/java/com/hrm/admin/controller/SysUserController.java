@@ -21,7 +21,7 @@ public class SysUserController {
 
     @PostMapping("/login")
     public ResponseResult<LoginVO> login(@RequestBody LoginDTO loginDTO) {
-        LoginVO vo = sysUserService.login(loginDTO.getUsername(), loginDTO.getPassword(), GlobalConstant.CLIENT_TYPE_ADMIN);
+        LoginVO vo = sysUserService.login(loginDTO, GlobalConstant.CLIENT_TYPE_ADMIN);
         return ResponseResult.success(vo);
     }
 

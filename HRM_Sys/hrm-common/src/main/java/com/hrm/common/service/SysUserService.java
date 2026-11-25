@@ -1,6 +1,7 @@
 package com.hrm.common.service;
 
 import com.github.pagehelper.PageInfo;
+import com.hrm.common.dto.LoginDTO;
 import com.hrm.common.dto.LoginVO;
 import com.hrm.common.entity.SysUser;
 
@@ -17,5 +18,5 @@ public interface SysUserService {
 
     void softDelete(Integer id);
 
-    LoginVO login(String username, String password, String clientType);
+    LoginVO login(LoginDTO loginDTO, String clientType);
 }

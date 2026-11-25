@@ -26,7 +26,7 @@ public class AuthController {
     @Operation(summary = "登录")
     @PostMapping("/login")
     public ResponseResult<LoginVO> login(@RequestBody LoginDTO loginDTO) {
-        LoginVO vo = sysUserService.login(loginDTO.getUsername(), loginDTO.getPassword(), GlobalConstant.CLIENT_TYPE_CLIENT);
+        LoginVO vo = sysUserService.login(loginDTO, GlobalConstant.CLIENT_TYPE_CLIENT);
         return ResponseResult.success(vo);
     }
 

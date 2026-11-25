@@ -3,6 +3,7 @@ package com.hrm.common.service.impl;
 import com.github.pagehelper.PageHelper;
 import com.github.pagehelper.PageInfo;
 import com.hrm.common.config.GlobalConstant;
+import com.hrm.common.dto.LoginDTO;
 import com.hrm.common.dto.LoginVO;
 import com.hrm.common.entity.SysRole;
 import com.hrm.common.entity.SysUser;
@@ -89,7 +90,10 @@ public class SysUserServiceImpl implements SysUserService {
     }
 
     @Override
-    public LoginVO login(String username, String password, String clientType) {
+    public LoginVO login(LoginDTO loginDTO, String clientType) {
+        String username = loginDTO.getUsername();
+        String password = loginDTO.getPassword();
+
         SysUser sysUser = sysUserMapper.selectByUsername(username);
         AssertUtil.throwTf(sysUser == null, ErrorCodeEnum.USER_NOT_FOUND);
         AssertUtil.throwTf(!password.equals(sysUser.getPassword()), ErrorCodeEnum.PASSWORD_ERROR);
@@ -117,7 +121,10 @@ public class SysUserServiceImpl implements SysUserService {
         payload.put("username", sysUser.getUsername());
         payload.put("roleKey", roleKeysStr);
         payload.put("clientType", clientType);
-        String token = jwtTemplate.createToken(payload);
+
+        boolean remember = loginDTO.getRemember() != null && loginDTO.getRemember();
+        int tokenHours = remember ? 3 * 24 : 24;
+        String token = jwtTemplate.createToken(payload, tokenHours);
 
         return new LoginVO(token, Long.valueOf(sysUser.getId()), sysUser.getUsername(), sysUser.getRealName(), roleKeysStr);
     }
