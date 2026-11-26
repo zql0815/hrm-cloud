@@ -123,8 +123,8 @@ public class SysUserServiceImpl implements SysUserService {
         payload.put("clientType", clientType);
 
         boolean remember = loginDTO.getRemember() != null && loginDTO.getRemember();
-        int tokenHours = remember ? 3 * 24 : 24;
-        String token = jwtTemplate.createToken(payload, tokenHours);
+        int tokenSeconds = remember ? 3 * 24 * 3600 : 24 * 3600;
+        String token = jwtTemplate.createTokenBySeconds(payload, tokenSeconds);
 
         return new LoginVO(token, Long.valueOf(sysUser.getId()), sysUser.getUsername(), sysUser.getRealName(), roleKeysStr);
     }

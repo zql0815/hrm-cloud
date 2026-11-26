@@ -1,9 +1,13 @@
 package com.hrm.client.controller;
 
+import com.hrm.client.service.EmailCodeService;
 import com.hrm.common.config.GlobalConstant;
 import com.hrm.common.dto.LoginDTO;
 import com.hrm.common.dto.LoginVO;
 import com.hrm.common.dto.ResponseResult;
+import com.hrm.common.entity.SysUser;
+import com.hrm.common.utils.AssertUtil;
+import com.hrm.common.exception.ErrorCodeEnum;
 import com.hrm.common.service.SysUserService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -12,15 +16,19 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-@Tag(name = "登录", description = "客户端登录 / 退出")
+import java.util.Map;
+
+@Tag(name = "登录", description = "客户端登录 / 退出 / 注册")
 @RestController
 @RequestMapping("/auth")
 public class AuthController {
 
     private final SysUserService sysUserService;
+    private final EmailCodeService emailCodeService;
 
-    public AuthController(SysUserService sysUserService) {
+    public AuthController(SysUserService sysUserService, EmailCodeService emailCodeService) {
         this.sysUserService = sysUserService;
+        this.emailCodeService = emailCodeService;
     }
 
     @Operation(summary = "登录")
@@ -33,7 +41,51 @@ public class AuthController {
     @Operation(summary = "退出登录")
     @PostMapping("/logout")
     public ResponseResult<Void> logout() {
-        // token 由前端自行清除
+        return ResponseResult.success(null);
+    }
+
+    @Operation(summary = "发送邮箱验证码")
+    @PostMapping("/sendEmailCode")
+    public ResponseResult<Void> sendEmailCode(@RequestBody Map<String, String> body) {
+        String email = body.get("email");
+        AssertUtil.throwTf(email == null || email.isBlank(), ErrorCodeEnum.PARAM_ERROR, "邮箱不能为空");
+        emailCodeService.sendCode(email.trim());
+        return ResponseResult.success(null);
+    }
+
+    @Operation(summary = "员工注册")
+    @PostMapping("/register")
+    public ResponseResult<Void> register(@RequestBody Map<String, Object> body) {
+        String username    = (String) body.get("username");
+        String password    = (String) body.get("password");
+        String realName    = (String) body.get("realName");
+        String empNo       = (String) body.get("empNo");
+        String email       = (String) body.get("email");
+        String emailCode   = (String) body.get("emailCode");
+
+        AssertUtil.throwTf(username == null || username.isBlank(), ErrorCodeEnum.PARAM_ERROR, "用户名不能为空");
+        AssertUtil.throwTf(password == null || password.length() < 6, ErrorCodeEnum.PARAM_ERROR, "密码至少6位");
+        AssertUtil.throwTf(email == null || !email.matches("^[\\w.+-]+@[\\w-]+\\.[\\w.-]+$"), ErrorCodeEnum.PARAM_ERROR, "邮箱格式不正确");
+        AssertUtil.throwTf(emailCode == null || !emailCodeService.verifyCode(email, emailCode), ErrorCodeEnum.PARAM_ERROR, "验证码错误或已过期");
+
+        SysUser sysUser = new SysUser();
+        sysUser.setUsername(username);
+        sysUser.setPassword(password);
+        sysUser.setEmpNo(empNo);
+        sysUser.setRealName(realName);
+        sysUser.setEmail(email);
+        sysUser.setStatus(1);
+
+        Object sexObj   = body.get("sex");
+        Object phoneObj  = body.get("phone");
+        Object deptObj   = body.get("deptId");
+        Object postObj   = body.get("postId");
+        if (sexObj   != null) sysUser.setSex(((Number) sexObj).intValue());
+        if (phoneObj != null) sysUser.setPhone((String) phoneObj);
+        if (deptObj  != null) sysUser.setDeptId(((Number) deptObj).longValue());
+        if (postObj  != null) sysUser.setPostId(((Number) postObj).longValue());
+
+        sysUserService.add(sysUser);
         return ResponseResult.success(null);
     }
 }

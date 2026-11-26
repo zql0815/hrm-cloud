@@ -10,4 +10,12 @@ public class AssertUtil {
             throw new BusinessException(errorCodeEnum);
         }
     }
+
+    public static void throwTf(Boolean condition,
+                               ErrorCodeEnum errorCodeEnum,
+                               String message){
+        if (condition){
+            throw new BusinessException(errorCodeEnum, message);
+        }
+    }
 }

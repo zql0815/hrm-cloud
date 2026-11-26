@@ -9,6 +9,19 @@ spring:
     url: jdbc:mysql://192.168.204.111/hr_manage?useUnicode=true&characterEncoding=utf-8&useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true
     username: root
     password: 123456
+  mail:
+    host: smtp.qq.com
+    port: 465
+    username: 2493471782@qq.com
+    password: bfsvoaruanxpdija
+    properties:
+      mail:
+        smtp:
+          auth: true
+          ssl:
+            enable: true
+            trust: smtp.qq.com
+          timeout: 5000
 
 # 实体与 Mapper 都在通用模块里
 mybatis:

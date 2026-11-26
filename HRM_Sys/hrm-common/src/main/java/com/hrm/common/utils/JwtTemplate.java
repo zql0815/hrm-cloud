@@ -20,8 +20,12 @@ public class JwtTemplate {
     }
 
     public String createToken(Map<String, Object> payload, int hours) {
-        Long seconds = System.currentTimeMillis() / 1000 + hours * 60 * 60;
-        payload.put("exp", seconds);
+        return createTokenBySeconds(payload, hours * 60 * 60);
+    }
+
+    public String createTokenBySeconds(Map<String, Object> payload, int seconds) {
+        Long exp = System.currentTimeMillis() / 1000 + seconds;
+        payload.put("exp", exp);
         return JWTUtil.createToken(payload, secret.getBytes());
     }
 
