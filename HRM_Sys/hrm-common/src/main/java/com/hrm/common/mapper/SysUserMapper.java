@@ -12,7 +12,11 @@ public interface SysUserMapper {
     List<SysUser> selectList(@Param("username") String username,
                              @Param("realName") String realName,
                              @Param("phone") String phone,
-                             @Param("status") Integer status);
+                             @Param("status") Integer status,
+                             @Param("empNo") String empNo,
+                             @Param("deptId") Long deptId,
+                             @Param("hireDateStart") String hireDateStart,
+                             @Param("hireDateEnd") String hireDateEnd);
 
     SysUser selectById(@Param("id") Integer id);
 
