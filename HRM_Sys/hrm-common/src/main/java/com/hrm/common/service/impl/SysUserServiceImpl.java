@@ -7,16 +7,20 @@ import com.hrm.common.dto.LoginDTO;
 import com.hrm.common.dto.LoginVO;
 import com.hrm.common.entity.SysRole;
 import com.hrm.common.entity.SysUser;
+import com.hrm.common.entity.SysUserRole;
+import com.hrm.common.entity.SysUserSchedule;
 import com.hrm.common.exception.ErrorCodeEnum;
 import com.hrm.common.mapper.SysRoleMapper;
 import com.hrm.common.mapper.SysUserMapper;
 import com.hrm.common.mapper.SysUserRoleMapper;
+import com.hrm.common.mapper.SysUserScheduleMapper;
 import com.hrm.common.service.SysUserService;
 import com.hrm.common.utils.AssertUtil;
 import com.hrm.common.utils.JwtTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDate;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -27,15 +31,18 @@ public class SysUserServiceImpl implements SysUserService {
     private final SysUserMapper sysUserMapper;
     private final SysUserRoleMapper sysUserRoleMapper;
     private final SysRoleMapper sysRoleMapper;
+    private final SysUserScheduleMapper sysUserScheduleMapper;
     private final JwtTemplate jwtTemplate;
 
     public SysUserServiceImpl(SysUserMapper sysUserMapper,
                               SysUserRoleMapper sysUserRoleMapper,
                               SysRoleMapper sysRoleMapper,
+                              SysUserScheduleMapper sysUserScheduleMapper,
                               JwtTemplate jwtTemplate) {
         this.sysUserMapper = sysUserMapper;
         this.sysUserRoleMapper = sysUserRoleMapper;
         this.sysRoleMapper = sysRoleMapper;
+        this.sysUserScheduleMapper = sysUserScheduleMapper;
         this.jwtTemplate = jwtTemplate;
     }
 
@@ -66,6 +73,22 @@ public class SysUserServiceImpl implements SysUserService {
             sysUser.setStatus(1);
         }
         sysUserMapper.insert(sysUser);
+
+        Long userId = Long.valueOf(sysUser.getId());
+
+        SysRole empRole = sysRoleMapper.selectByRoleKey(GlobalConstant.ROLE_KEY_EMP);
+        if (empRole != null) {
+            SysUserRole userRole = new SysUserRole();
+            userRole.setUserId(userId);
+            userRole.setRoleId(empRole.getId());
+            sysUserRoleMapper.insert(userRole);
+        }
+
+        SysUserSchedule userSchedule = new SysUserSchedule();
+        userSchedule.setUserId(userId);
+        userSchedule.setScheduleId(1L);
+        userSchedule.setEffectiveDate(LocalDate.now());
+        sysUserScheduleMapper.insert(userSchedule);
     }
 
     @Override
