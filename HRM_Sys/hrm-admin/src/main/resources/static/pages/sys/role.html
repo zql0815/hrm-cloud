@@ -1,0 +1,362 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>角色管理</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="stylesheet" href="https://unpkg.com/element-plus/dist/index.css">
+    <style>
+        body { margin: 0; font-family: "Microsoft YaHei", sans-serif; background: #fff; }
+        .page-wrap { padding: 4px; }
+        .search-form { margin-bottom: 16px; }
+        .search-form .el-form-item { margin-bottom: 12px; }
+    </style>
+</head>
+<body>
+<div id="app" class="page-wrap">
+    <el-form :model="searchForm" inline class="search-form">
+        <el-form-item label="角色名称">
+            <el-input v-model="searchForm.roleName" placeholder="请输入角色名称" clearable @keyup.enter="loadRoles"></el-input>
+        </el-form-item>
+        <el-form-item label="角色标识">
+            <el-input v-model="searchForm.roleKey" placeholder="请输入角色标识" clearable @keyup.enter="loadRoles"></el-input>
+        </el-form-item>
+        <el-form-item label="状态">
+            <el-select v-model="searchForm.status" placeholder="全部" clearable style="width:120px">
+                <el-option label="正常" :value="1"></el-option>
+                <el-option label="停用" :value="0"></el-option>
+            </el-select>
+        </el-form-item>
+        <el-form-item>
+            <el-button type="primary" @click="loadRoles">查询</el-button>
+            <el-button @click="resetSearch">重置</el-button>
+        </el-form-item>
+    </el-form>
+
+    <div style="margin-bottom:12px">
+        <el-button type="primary" @click="openAddDialog">新增角色</el-button>
+    </div>
+
+    <el-table :data="roleList" v-loading="loading" border stripe>
+        <el-table-column prop="id" label="ID" width="70" align="center"></el-table-column>
+        <el-table-column prop="roleName" label="角色名称" width="140"></el-table-column>
+        <el-table-column prop="roleKey" label="角色标识" width="140"></el-table-column>
+        <el-table-column prop="description" label="描述" min-width="160"></el-table-column>
+        <el-table-column prop="sort" label="排序" width="80" align="center"></el-table-column>
+        <el-table-column prop="status" label="状态" width="90" align="center">
+            <template #default="scope">
+                <el-tag v-if="scope.row.status === 1" type="success" size="small">正常</el-tag>
+                <el-tag v-else type="danger" size="small">停用</el-tag>
+            </template>
+        </el-table-column>
+        <el-table-column prop="createTime" label="创建时间" width="180"></el-table-column>
+        <el-table-column label="操作" width="220" fixed="right" align="center">
+            <template #default="scope">
+                <el-button type="primary" size="small" link @click="openEditDialog(scope.row)">编辑</el-button>
+                <el-button type="success" size="small" link @click="openBindMenuDialog(scope.row)">分配菜单</el-button>
+                <el-button type="danger" size="small" link @click="handleDelete(scope.row)">删除</el-button>
+            </template>
+        </el-table-column>
+    </el-table>
+
+    <div style="margin-top:16px;display:flex;justify-content:flex-end">
+        <el-pagination
+            v-model:current-page="pageNum"
+            v-model:page-size="pageSize"
+            :page-sizes="[10, 20, 50, 100]"
+            :total="total"
+            layout="total, sizes, prev, pager, next, jumper"
+            background
+            @size-change="loadRoles"
+            @current-change="loadRoles">
+        </el-pagination>
+    </div>
+
+    <el-dialog v-model="dialogVisible" :title="dialogTitle" width="500px" destroy-on-close>
+        <el-form :model="roleForm" :rules="formRules" ref="roleFormRef" label-width="90px">
+            <el-form-item label="角色名称" prop="roleName">
+                <el-input v-model="roleForm.roleName" placeholder="请输入角色名称"></el-input>
+            </el-form-item>
+            <el-form-item label="角色标识" prop="roleKey">
+                <el-input v-model="roleForm.roleKey" placeholder="请输入角色标识 (如 admin)"></el-input>
+            </el-form-item>
+            <el-form-item label="描述">
+                <el-input v-model="roleForm.description" type="textarea" :rows="2" placeholder="请输入描述"></el-input>
+            </el-form-item>
+            <el-form-item label="排序">
+                <el-input-number v-model="roleForm.sort" :min="0" :max="999"></el-input-number>
+            </el-form-item>
+            <el-form-item label="状态">
+                <el-radio-group v-model="roleForm.status">
+                    <el-radio :label="1">正常</el-radio>
+                    <el-radio :label="0">停用</el-radio>
+                </el-radio-group>
+            </el-form-item>
+        </el-form>
+        <template #footer>
+            <el-button @click="dialogVisible = false">取消</el-button>
+            <el-button type="primary" :loading="submitLoading" @click="submitForm">确定</el-button>
+        </template>
+    </el-dialog>
+
+    <el-dialog v-model="bindMenuVisible" title="分配菜单权限" width="500px" destroy-on-close>
+        <div style="margin-bottom:8px;color:#606266;font-size:13px">角色：{{ currentRoleName }}</div>
+        <el-tree
+            ref="menuTreeRef"
+            :data="menuTree"
+            show-checkbox
+            node-key="id"
+            :default-checked-keys="checkedMenuIds"
+            :props="{ label: 'menuName', children: 'children' }"
+            default-expand-all>
+        </el-tree>
+        <template #footer>
+            <el-button @click="bindMenuVisible = false">取消</el-button>
+            <el-button type="primary" :loading="bindMenuLoading" @click="submitBindMenu">确定</el-button>
+        </template>
+    </el-dialog>
+</div>
+
+<script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+<script src="https://unpkg.com/element-plus"></script>
+<script src="https://unpkg.com/axios/dist/axios.min.js"></script>
+<script>
+    const { createApp, ref, reactive, onMounted, nextTick } = Vue;
+
+    createApp({
+        setup() {
+            const axiosInstance = axios.create({
+                headers: { token: localStorage.getItem('token') || '' }
+            });
+
+            const loading = ref(false);
+            const roleList = ref([]);
+            const pageNum = ref(1);
+            const pageSize = ref(10);
+            const total = ref(0);
+
+            const searchForm = reactive({
+                roleName: '',
+                roleKey: '',
+                status: null
+            });
+
+            const dialogVisible = ref(false);
+            const dialogTitle = '新增角色';
+            const submitLoading = ref(false);
+            const roleFormRef = ref(null);
+            const isEdit = ref(false);
+
+            const roleForm = reactive({
+                id: null,
+                roleName: '',
+                roleKey: '',
+                description: '',
+                sort: 0,
+                status: 1
+            });
+
+            const formRules = {
+                roleName: [{ required: true, message: '请输入角色名称', trigger: 'blur' }],
+                roleKey: [{ required: true, message: '请输入角色标识', trigger: 'blur' }]
+            };
+
+            const bindMenuVisible = ref(false);
+            const bindMenuLoading = ref(false);
+            const menuTreeRef = ref(null);
+            const menuTree = ref([]);
+            const checkedMenuIds = ref([]);
+            const currentRoleId = ref(null);
+            const currentRoleName = ref('');
+
+            const loadRoles = async () => {
+                loading.value = true;
+                try {
+                    const { data } = await axiosInstance.get('/system/role/list', {
+                        params: {
+                            pageNum: pageNum.value,
+                            pageSize: pageSize.value,
+                            roleName: searchForm.roleName || null,
+                            roleKey: searchForm.roleKey || null,
+                            status: searchForm.status
+                        }
+                    });
+                    if (data.code === '200') {
+                        roleList.value = data.data.list || [];
+                        total.value = data.data.total || 0;
+                    } else {
+                        ElementPlus.ElMessage.error(data.message || '查询失败');
+                    }
+                } catch (e) {
+                    ElementPlus.ElMessage.error('请求失败');
+                } finally {
+                    loading.value = false;
+                }
+            };
+
+            const resetSearch = () => {
+                searchForm.roleName = '';
+                searchForm.roleKey = '';
+                searchForm.status = null;
+                pageNum.value = 1;
+                loadRoles();
+            };
+
+            const openAddDialog = () => {
+                isEdit.value = false;
+                dialogTitle.value = '新增角色';
+                Object.assign(roleForm, {
+                    id: null, roleName: '', roleKey: '', description: '', sort: 0, status: 1
+                });
+                dialogVisible.value = true;
+                nextTick(() => roleFormRef.value?.clearValidate());
+            };
+
+            const openEditDialog = async (row) => {
+                isEdit.value = true;
+                dialogTitle.value = '编辑角色';
+                try {
+                    const { data } = await axiosInstance.get('/system/role/' + row.id);
+                    if (data.code === '200') {
+                        const r = data.data;
+                        Object.assign(roleForm, {
+                            id: r.id,
+                            roleName: r.roleName || '',
+                            roleKey: r.roleKey || '',
+                            description: r.description || '',
+                            sort: r.sort != null ? r.sort : 0,
+                            status: r.status != null ? r.status : 1
+                        });
+                        dialogVisible.value = true;
+                        nextTick(() => roleFormRef.value?.clearValidate());
+                    }
+                } catch (e) {
+                    ElementPlus.ElMessage.error('获取角色详情失败');
+                }
+            };
+
+            const submitForm = async () => {
+                if (!roleFormRef.value) return;
+                await roleFormRef.value.validate(async (valid) => {
+                    if (!valid) return;
+                    submitLoading.value = true;
+                    try {
+                        let res;
+                        if (isEdit.value) {
+                            res = await axiosInstance.put('/system/role', roleForm);
+                        } else {
+                            res = await axiosInstance.post('/system/role', roleForm);
+                        }
+                        const { data } = res;
+                        if (data.code === '200') {
+                            ElementPlus.ElMessage.success(isEdit.value ? '修改成功' : '新增成功');
+                            dialogVisible.value = false;
+                            loadRoles();
+                        } else {
+                            ElementPlus.ElMessage.error(data.message || '操作失败');
+                        }
+                    } catch (e) {
+                        ElementPlus.ElMessage.error('请求失败');
+                    } finally {
+                        submitLoading.value = false;
+                    }
+                });
+            };
+
+            const handleDelete = (row) => {
+                ElementPlus.ElMessageBox.confirm(
+                    '确定要删除角色 "' + row.roleName + '" 吗？',
+                    '删除确认',
+                    { confirmButtonText: '确定删除', cancelButtonText: '取消', type: 'warning' }
+                ).then(async () => {
+                    try {
+                        const { data } = await axiosInstance.delete('/system/role/' + row.id);
+                        if (data.code === '200') {
+                            ElementPlus.ElMessage.success('删除成功');
+                            loadRoles();
+                        } else {
+                            ElementPlus.ElMessage.error(data.message || '删除失败');
+                        }
+                    } catch (e) {
+                        ElementPlus.ElMessage.error('请求失败');
+                    }
+                }).catch(function() {});
+            };
+
+            const loadMenuTree = async () => {
+                try {
+                    const { data } = await axiosInstance.get('/system/menu/list');
+                    if (data.code === '200') {
+                        menuTree.value = data.data || [];
+                    }
+                } catch (e) {
+                    console.error(e);
+                }
+            };
+
+            const loadCheckedMenuIds = async (roleId) => {
+                try {
+                    const { data } = await axiosInstance.get('/system/role/menu', { params: { roleId } });
+                    if (data.code === '200') {
+                        checkedMenuIds.value = data.data || [];
+                    }
+                } catch (e) {
+                    console.error(e);
+                }
+            };
+
+            const openBindMenuDialog = async (row) => {
+                currentRoleId.value = row.id;
+                currentRoleName.value = row.roleName;
+                if (!menuTree.value.length) {
+                    await loadMenuTree();
+                }
+                await loadCheckedMenuIds(row.id);
+                bindMenuVisible.value = true;
+                nextTick(() => {
+                    if (menuTreeRef.value) {
+                        menuTreeRef.value.setCheckedKeys(checkedMenuIds.value);
+                    }
+                });
+            };
+
+            const submitBindMenu = async () => {
+                bindMenuLoading.value = true;
+                try {
+                    const keys = menuTreeRef.value.getCheckedKeys();
+                    const { data } = await axiosInstance.put('/system/role/menu', {
+                        roleId: currentRoleId.value,
+                        menuIds: keys
+                    });
+                    if (data.code === '200') {
+                        ElementPlus.ElMessage.success('分配成功');
+                        bindMenuVisible.value = false;
+                    } else {
+                        ElementPlus.ElMessage.error(data.message || '分配失败');
+                    }
+                } catch (e) {
+                    ElementPlus.ElMessage.error('请求失败');
+                } finally {
+                    bindMenuLoading.value = false;
+                }
+            };
+
+            onMounted(() => {
+                loadRoles();
+            });
+
+            return {
+                loading, roleList, pageNum, pageSize, total,
+                searchForm, dialogVisible, dialogTitle,
+                submitLoading, roleFormRef, roleForm, formRules,
+                loadRoles, resetSearch, openAddDialog, openEditDialog,
+                submitForm, handleDelete,
+                bindMenuVisible, bindMenuLoading, menuTreeRef, menuTree,
+                checkedMenuIds, currentRoleId, currentRoleName,
+                openBindMenuDialog, submitBindMenu
+            };
+        }
+    }).use(ElementPlus).mount('#app');
+</script>
+</body>
+</html>
