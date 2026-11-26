@@ -43,6 +43,18 @@
             <if test="status != null">
                 and status = #{status}
             </if>
+            <if test="empNo != null and empNo != ''">
+                and emp_no like concat('%', #{empNo}, '%')
+            </if>
+            <if test="deptId != null">
+                and dept_id = #{deptId}
+            </if>
+            <if test="hireDateStart != null and hireDateStart != ''">
+                and hire_date &gt;= #{hireDateStart}
+            </if>
+            <if test="hireDateEnd != null and hireDateEnd != ''">
+                and hire_date &lt;= #{hireDateEnd}
+            </if>
         </where>
         order by id desc
     </select>
