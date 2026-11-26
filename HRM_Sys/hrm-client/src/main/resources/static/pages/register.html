@@ -223,7 +223,7 @@
                         axios.get('/system/dept/all/list'),
                         axios.get('/system/post/all/list')
                     ]);
-                    if (deptRes.code === '200') deptList.value = deptRes.data || [];
+                    if (deptRes.code === '200') deptList.value = (deptRes.data || []).filter(d => d.parentId !== 0);
                     if (postRes.code === '200') postList.value = postRes.data || [];
                 } catch (e) {
                     console.error('加载部门/岗位列表失败', e);

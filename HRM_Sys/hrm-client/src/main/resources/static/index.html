@@ -2,114 +2,954 @@
 <html lang="zh-CN">
 <head>
     <meta charset="UTF-8">
-    <title>HRM 员工客户端 - 首页</title>
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <link rel="stylesheet" href="https://unpkg.com/element-plus/dist/index.css">
+    <title>HR - 员工中心</title>
+    <script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
+    <script src="https://unpkg.com/axios/dist/axios.min.js"></script>
+    <link rel="stylesheet" href="https://unpkg.com/element-plus/dist/index.css"/>
+    <script src="https://unpkg.com/element-plus"></script>
     <style>
-        body { margin: 0; background: #f5f7fa; font-family: "Microsoft YaHei", sans-serif; }
-        .header { height: 60px; background: #409eff; color: #fff; display: flex; align-items: center;
-                  justify-content: space-between; padding: 0 24px; }
-        .header .user-area { display: flex; align-items: center; gap: 12px; }
-        .avatar-wrap { position: relative; cursor: pointer; }
-        .avatar-wrap .avatar-tip {
-            position: absolute; bottom: -24px; left: 50%; transform: translateX(-50%);
-            font-size: 11px; color: #333; background: #fff; padding: 2px 6px;
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+            min-height: 100vh;
+            background: #e8ecf1;
+            color: #1f2430;
+        }
+
+        /* ---------- 整体布局 ---------- */
+        .layout {
+            display: flex;
+            min-height: 100vh;
+        }
+
+        /* ---------- 左侧边栏 ---------- */
+        .sidebar {
+            width: 240px;
+            flex-shrink: 0;
+            background: #fff;
+            border-right: 1px solid #eef0f3;
+            padding: 28px 16px;
+            display: flex;
+            flex-direction: column;
+        }
+        .brand {
+            font-size: 20px;
+            font-weight: 800;
+            letter-spacing: 1px;
+            color: #1f2430;
+            padding: 0 12px 28px;
+            border-bottom: 1px solid #f0f2f5;
+            display: flex;
+            align-items: center;
+        }
+        .brand-mark {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 36px; height: 36px;
+            background: linear-gradient(135deg, #4b6bf5 0%, #7b93ff 100%);
+            color: #fff;
+            border-radius: 10px;
+            margin-right: 10px;
+            font-weight: 800;
+            font-size: 17px;
+            line-height: 1;
+            box-shadow: 0 6px 14px rgba(75, 107, 245, .38);
+            position: relative;
+            overflow: hidden;
+        }
+        .brand-mark::after {
+            content: '';
+            position: absolute;
+            top: -4px; left: -4px; right: 50%; bottom: 50%;
+            background: rgba(255,255,255,.25);
+            border-radius: 0 0 16px 0;
+        }
+        .brand-text { color: #1f2430; }
+        .brand-text b { color: #4b6bf5; font-weight: 800; }
+
+        .nav-list { list-style: none; margin-top: 20px; flex: 1; }
+        .nav-item {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 12px 16px;
+            margin-bottom: 6px;
+            border-radius: 10px;
+            color: #6b7280;
+            font-size: 14px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all .22s;
+        }
+        .nav-item:hover { background: #f3f5ff; color: #4b6bf5; }
+        .nav-item.active {
+            background: linear-gradient(135deg, #4b6bf5, #6b85ff);
+            color: #fff;
+            box-shadow: 0 6px 16px rgba(75, 107, 245, .35);
+        }
+        .nav-icon {
+            width: 20px; height: 20px;
+            display: inline-flex; align-items: center; justify-content: center;
+            font-size: 15px;
+        }
+
+        .sidebar-footer {
+            padding: 14px 12px 0;
+            border-top: 1px solid #f0f2f5;
+        }
+        .logout-btn {
+            width: 100%;
+            padding: 10px;
+            border: none;
+            background: transparent;
+            color: #9aa0aa;
+            font-size: 13px;
+            cursor: pointer;
+            border-radius: 8px;
+            transition: all .2s;
+        }
+        .logout-btn:hover { background: #fef2f2; color: #ef4444; }
+
+        /* ---------- 右侧主区域 ---------- */
+        .main { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+
+        /* 顶部栏 */
+        .topbar {
+            height: 64px;
+            background: #fff;
+            border-bottom: 1px solid #eef0f3;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0 32px;
+        }
+        .page-title { font-size: 18px; font-weight: 700; color: #1f2430; }
+        .user-chip {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            cursor: pointer;
+            padding: 4px 10px 4px 4px;
+            border-radius: 20px;
+            transition: background .2s;
+        }
+        .user-chip:hover { background: #f3f5ff; }
+        .avatar-wrap { position: relative; }
+        .avatar-wrap :deep(.el-avatar) { border: 2px solid #eef2ff; }
+        .avatar-tip {
+            position: absolute; bottom: -22px; left: 50%; transform: translateX(-50%);
+            font-size: 11px; color: #fff; background: #1f2430; padding: 3px 8px;
             border-radius: 4px; white-space: nowrap; opacity: 0; transition: opacity .2s;
-            pointer-events: none; box-shadow: 0 2px 6px rgba(0,0,0,.15);
+            pointer-events: none; z-index: 10;
         }
         .avatar-wrap:hover .avatar-tip { opacity: 1; }
-        .main { padding: 24px; }
+        .user-name { font-size: 14px; font-weight: 600; color: #1f2430; }
+        .user-role { font-size: 12px; color: #9aa0aa; }
+        .hidden-input { display: none; }
+
+        /* 内容区 */
+        .content {
+            flex: 1;
+            padding: 28px 32px;
+            overflow-y: auto;
+        }
+
+        /* ---------- 通用卡片 ---------- */
+        .card {
+            background: #fff;
+            border-radius: 14px;
+            box-shadow: 0 4px 20px rgba(60, 80, 120, .08);
+            padding: 28px;
+        }
+        .card + .card { margin-top: 20px; }
+        .card-title {
+            font-size: 16px;
+            font-weight: 700;
+            color: #1f2430;
+            margin-bottom: 20px;
+            padding-bottom: 12px;
+            border-bottom: 1px solid #f0f2f5;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        /* ---------- 首页：统计卡 ---------- */
+        .stat-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 18px;
+            margin-bottom: 24px;
+        }
+        .stat-card {
+            background: #fff;
+            border-radius: 14px;
+            padding: 22px;
+            box-shadow: 0 4px 20px rgba(60, 80, 120, .08);
+            display: flex;
+            align-items: center;
+            gap: 16px;
+        }
+        .stat-icon {
+            width: 48px; height: 48px;
+            border-radius: 12px;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 22px; color: #fff;
+        }
+        .stat-icon.blue   { background: linear-gradient(135deg, #4b6bf5, #6b85ff); }
+        .stat-icon.green  { background: linear-gradient(135deg, #10b981, #34d399); }
+        .stat-icon.orange { background: linear-gradient(135deg, #f59e0b, #fbbf24); }
+        .stat-icon.pink   { background: linear-gradient(135deg, #ec4899, #f472b6); }
+        .stat-label { font-size: 13px; color: #9aa0aa; }
+        .stat-value { font-size: 24px; font-weight: 800; color: #1f2430; margin-top: 4px; }
+
+        /* ---------- 个人信息 ---------- */
+        .profile-grid {
+            display: grid;
+            grid-template-columns: 120px 1fr;
+            gap: 28px;
+            align-items: start;
+        }
+        .profile-left { text-align: center; }
+        .profile-avatar {
+            width: 100px; height: 100px;
+            border-radius: 50%;
+            background: #eef2ff;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 36px; font-weight: 700; color: #4b6bf5;
+            margin: 0 auto 12px;
+            border: 3px solid #fff;
+            box-shadow: 0 6px 20px rgba(75, 107, 245, .25);
+            overflow: hidden;
+        }
+        .profile-avatar img { width: 100%; height: 100%; object-fit: cover; }
+        .upload-avatar-btn {
+            display: inline-block;
+            padding: 6px 16px;
+            font-size: 12px;
+            color: #4b6bf5;
+            background: #eef2ff;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: all .2s;
+        }
+        .upload-avatar-btn:hover { background: #4b6bf5; color: #fff; }
+
+        .info-row {
+            display: flex;
+            padding: 12px 0;
+            border-bottom: 1px solid #f3f5f9;
+        }
+        .info-row:last-child { border-bottom: none; }
+        .info-label { width: 100px; font-size: 13px; color: #9aa0aa; flex-shrink: 0; }
+        .info-value { font-size: 14px; color: #1f2430; font-weight: 500; }
+
+        /* ---------- 表单 ---------- */
+        .form-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 16px 24px;
+        }
+        .form-actions {
+            margin-top: 24px;
+            display: flex;
+            gap: 12px;
+        }
+        .primary-btn {
+            padding: 12px 32px;
+            background: #4b6bf5;
+            color: #fff;
+            border: none;
+            border-radius: 24px;
+            font-size: 13px;
+            font-weight: 600;
+            letter-spacing: 2px;
+            cursor: pointer;
+            transition: all .25s;
+            box-shadow: 0 8px 20px rgba(75, 107, 245, .32);
+        }
+        .primary-btn:hover { background: #3a59e0; transform: translateY(-1px); }
+        .primary-btn:disabled { opacity: .6; cursor: not-allowed; transform: none; }
+
+        .ghost-btn {
+            padding: 12px 28px;
+            background: #fff;
+            color: #6b7280;
+            border: 1px solid #e2e5ea;
+            border-radius: 24px;
+            font-size: 13px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all .2s;
+        }
+        .ghost-btn:hover { border-color: #4b6bf5; color: #4b6bf5; }
+
+        /* ---------- 列表项 ---------- */
+        .empty-hint { padding: 40px; text-align: center; color: #b6bcc6; font-size: 13px; }
+        .apply-list { display: flex; flex-direction: column; gap: 12px; }
+        .apply-item {
+            display: flex;
+            align-items: center;
+            padding: 16px 20px;
+            background: #fafbfd;
+            border-radius: 10px;
+            border-left: 3px solid #4b6bf5;
+        }
+        .apply-item .meta { flex: 1; }
+        .apply-item .meta .title { font-size: 14px; font-weight: 600; color: #1f2430; }
+        .apply-item .meta .sub { font-size: 12px; color: #9aa0aa; margin-top: 4px; }
+
+        .status-tag {
+            font-size: 12px;
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-weight: 500;
+        }
+        .status-tag.pending  { background: #fef3c7; color: #d97706; }
+        .status-tag.approved { background: #d1fae5; color: #059669; }
+        .status-tag.rejected { background: #fee2e2; color: #dc2626; }
+        .status-tag.draft    { background: #eef2ff; color: #4b6bf5; }
+
+        /* ---------- 公告 ---------- */
+        .notice-item {
+            display: flex;
+            gap: 16px;
+            padding: 18px 20px;
+            border-radius: 10px;
+            background: #fafbfd;
+            margin-bottom: 12px;
+            border-left: 3px solid #e2e5ea;
+            transition: all .2s;
+        }
+        .notice-item:hover { background: #f3f5ff; border-left-color: #4b6bf5; }
+        .notice-left { flex-shrink: 0; padding-top: 2px; }
+        .notice-badge {
+            display: inline-block;
+            font-size: 11px;
+            padding: 4px 10px;
+            border-radius: 20px;
+            font-weight: 600;
+            letter-spacing: 1px;
+        }
+        .notice-badge.urgent { background: #fee2e2; color: #dc2626; }
+        .notice-badge.policy { background: #eef2ff; color: #4b6bf5; }
+        .notice-badge.info   { background: #d1fae5; color: #059669; }
+        .notice-badge.event  { background: #fef3c7; color: #d97706; }
+        .notice-body { flex: 1; min-width: 0; }
+        .notice-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+        .notice-title { font-size: 15px; font-weight: 600; color: #1f2430; }
+        .notice-time { font-size: 12px; color: #b6bcc6; flex-shrink: 0; margin-left: 12px; }
+        .notice-content { font-size: 13px; color: #6b7280; line-height: 1.7; }
+
+        /* element 组件样式覆盖 */
+        :deep(.el-input__wrapper),
+        :deep(.el-textarea__inner),
+        :deep(.el-select__wrapper) {
+            border-radius: 8px !important;
+        }
+        :deep(.el-form-item__label) { font-size: 13px !important; color: #6b7280 !important; }
+
+        @media (max-width: 900px) {
+            .sidebar { width: 70px; padding: 20px 8px; }
+            .brand, .nav-item span:not(.nav-icon), .sidebar-footer span { display: none; }
+            .nav-item { justify-content: center; padding: 12px; }
+            .profile-grid { grid-template-columns: 1fr; }
+            .form-grid { grid-template-columns: 1fr; }
+        }
     </style>
 </head>
 <body>
-<div id="app">
-    <div class="header">
-        <strong>HRM 员工客户端</strong>
-        <div class="user-area">
-            <div class="avatar-wrap" @click="$refs.fileInput.click()">
-                <el-avatar :size="36"
-                           :src="avatarUrl"
-                           style="border:2px solid #fff">
-                    {{ username ? username.charAt(0).toUpperCase() : 'U' }}
-                </el-avatar>
-                <span class="avatar-tip">点击上传头像</span>
-                <input ref="fileInput" type="file" accept="image/*"
-                       style="display:none" @change="onAvatarChange">
+    <div id="app">
+        <div class="layout">
+            <!-- 侧边栏 -->
+            <aside class="sidebar">
+                <div class="brand"><span class="brand-mark">H</span><span class="brand-text">H<b>R</b>M</span></div>
+                <ul class="nav-list">
+                    <li v-for="m in menus" :key="m.key"
+                        class="nav-item"
+                        :class="{ active: active === m.key }"
+                        @click="switchMenu(m.key)">
+                        <span class="nav-icon">{{ m.icon }}</span>
+                        <span>{{ m.label }}</span>
+                    </li>
+                </ul>
+                <div class="sidebar-footer">
+                    <button class="logout-btn" @click="logout">
+                        <span>⎋ 退出登录</span>
+                    </button>
+                </div>
+            </aside>
+
+            <!-- 主区域 -->
+            <div class="main">
+                <header class="topbar">
+                    <div class="page-title">{{ currentTitle }}</div>
+                    <div class="user-chip" @click="$refs.fileInput.click()">
+                        <div class="avatar-wrap">
+                            <el-avatar :size="36" :src="avatarUrl" style="background:#eef2ff;color:#4b6bf5">
+                                {{ username ? username.charAt(0).toUpperCase() : 'U' }}
+                            </el-avatar>
+                            <span class="avatar-tip">点击上传头像</span>
+                        </div>
+                        <div style="line-height:1.2">
+                            <div class="user-name">{{ profile.realName || username || '员工' }}</div>
+                            <div class="user-role">{{ profile.postName || '—' }}</div>
+                        </div>
+                        <input ref="fileInput" type="file" accept="image/*" class="hidden-input" @change="onAvatarChange">
+                    </div>
+                </header>
+
+                <div class="content">
+                    <!-- 首页仪表盘 -->
+                    <template v-if="active === 'home'">
+                        <div class="stat-grid">
+                            <div class="stat-card" v-for="s in stats" :key="s.label">
+                                <div class="stat-icon" :class="s.cls">{{ s.icon }}</div>
+                                <div>
+                                    <div class="stat-label">{{ s.label }}</div>
+                                    <div class="stat-value">{{ s.value }}</div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="card">
+                            <div class="card-title">我的最近申请</div>
+                            <div class="empty-hint">暂无申请记录，快去左侧菜单提交吧～</div>
+                        </div>
+                    </template>
+
+                    <!-- 个人信息 -->
+                    <template v-if="active === 'profile'">
+                        <div class="card">
+                            <div class="card-title">个人资料</div>
+                            <div class="profile-grid">
+                                <div class="profile-left">
+                                    <div class="profile-avatar">
+                                        <img v-if="avatarUrl" :src="avatarUrl" alt="">
+                                        <span v-else>{{ (profile.realName || username || '?').charAt(0) }}</span>
+                                    </div>
+                                    <button class="upload-avatar-btn" @click="$refs.fileInput.click()">更换头像</button>
+                                </div>
+                                <div>
+                                    <div class="info-row"><span class="info-label">用户名</span><span class="info-value">{{ profile.username || '—' }}</span></div>
+                                    <div class="info-row"><span class="info-label">真实姓名</span><span class="info-value">{{ profile.realName || '—' }}</span></div>
+                                    <div class="info-row"><span class="info-label">工号</span><span class="info-value">{{ profile.empNo || '—' }}</span></div>
+                                    <div class="info-row"><span class="info-label">性别</span><span class="info-value">{{ sexText }}</span></div>
+                                    <div class="info-row"><span class="info-label">部门</span><span class="info-value">{{ profile.deptName || '—' }}</span></div>
+                                    <div class="info-row"><span class="info-label">岗位</span><span class="info-value">{{ profile.postName || '—' }}</span></div>
+                                    <div class="info-row"><span class="info-label">手机号</span><span class="info-value">{{ profile.phone || '—' }}</span></div>
+                                    <div class="info-row"><span class="info-label">邮箱</span><span class="info-value">{{ profile.email || '—' }}</span></div>
+                                </div>
+                            </div>
+                        </div>
+                    </template>
+
+                    <!-- 加班申请 -->
+                    <template v-if="active === 'overtime'">
+                        <div class="card">
+                            <div class="card-title">
+                                加班申请
+                                <el-button size="small" type="primary" plain @click="overtimeDialog = true">＋ 新建申请</el-button>
+                            </div>
+                            <el-table :data="overtimeList" stripe style="width:100%" empty-text="暂无加班申请记录">
+                                <el-table-column prop="overtimeDate" label="加班日期" width="130"></el-table-column>
+                                <el-table-column prop="startTime" label="开始时间" width="100"></el-table-column>
+                                <el-table-column prop="endTime" label="结束时间" width="100"></el-table-column>
+                                <el-table-column prop="reason" label="加班原因" show-overflow-tooltip></el-table-column>
+                                <el-table-column label="状态" width="100">
+                                    <template #default="{ row }">
+                                        <span class="status-tag pending" v-if="row.status === 0">待审批</span>
+                                        <span class="status-tag approved" v-else-if="row.status === 1">已通过</span>
+                                        <span class="status-tag rejected" v-else-if="row.status === 2">已拒绝</span>
+                                        <span class="status-tag" v-else>—</span>
+                                    </template>
+                                </el-table-column>
+                                <el-table-column label="操作" width="100" v-if="false">
+                                    <template #default="{ row }">
+                                        <el-button size="small" link type="primary" @click="cancelOvertime(row)">撤销</el-button>
+                                    </template>
+                                </el-table-column>
+                            </el-table>
+                        </div>
+
+                        <el-dialog v-model="overtimeDialog" title="加班申请" width="520px" :close-on-click-modal="false">
+                            <el-form :model="overtimeForm" label-width="90px">
+                                <el-form-item label="加班日期">
+                                    <el-date-picker v-model="overtimeForm.overtimeDate" type="date" placeholder="选择日期" value-format="YYYY-MM-DD" style="width:100%"></el-date-picker>
+                                </el-form-item>
+                                <div class="form-grid">
+                                    <el-form-item label="开始时间">
+                                        <el-time-picker v-model="overtimeForm.startTime" placeholder="开始" style="width:100%"></el-time-picker>
+                                    </el-form-item>
+                                    <el-form-item label="结束时间">
+                                        <el-time-picker v-model="overtimeForm.endTime" placeholder="结束" style="width:100%"></el-time-picker>
+                                    </el-form-item>
+                                </div>
+                                <el-form-item label="加班原因">
+                                    <el-input v-model="overtimeForm.reason" type="textarea" :rows="3" placeholder="请简要说明加班原因"></el-input>
+                                </el-form-item>
+                            </el-form>
+                            <template #footer>
+                                <button class="ghost-btn" @click="overtimeDialog = false">取消</button>
+                                <button class="primary-btn" :disabled="submitting" @click="submitOvertime">提交申请</button>
+                            </template>
+                        </el-dialog>
+                    </template>
+
+                    <!-- 请假申请 -->
+                    <template v-if="active === 'leave'">
+                        <div class="card">
+                            <div class="card-title">
+                                请假申请
+                                <el-button size="small" type="primary" plain>＋ 新建申请</el-button>
+                            </div>
+                            <div class="empty-hint">请假申请模块即将上线…</div>
+                        </div>
+                    </template>
+
+                    <!-- 差旅申请 -->
+                    <template v-if="active === 'trip'">
+                        <div class="card">
+                            <div class="card-title">
+                                差旅申请
+                                <el-button size="small" type="primary" plain>＋ 新建申请</el-button>
+                            </div>
+                            <div class="empty-hint">差旅申请模块即将上线…</div>
+                        </div>
+                    </template>
+
+                    <!-- 补卡申请 -->
+                    <template v-if="active === 'repair'">
+                        <div class="card">
+                            <div class="card-title">
+                                补卡申请
+                                <el-button size="small" type="primary" plain>＋ 新建申请</el-button>
+                            </div>
+                            <div class="empty-hint">补卡申请模块即将上线…</div>
+                        </div>
+                    </template>
+
+                    <!-- 我的考勤 -->
+                    <template v-if="active === 'attendance'">
+                        <div class="stat-grid">
+                            <div class="stat-card">
+                                <div class="stat-icon green">✓</div>
+                                <div>
+                                    <div class="stat-label">本月正常</div>
+                                    <div class="stat-value">{{ attendance.normal || 0 }} 天</div>
+                                </div>
+                            </div>
+                            <div class="stat-card">
+                                <div class="stat-icon orange">!</div>
+                                <div>
+                                    <div class="stat-label">迟到次数</div>
+                                    <div class="stat-value">{{ attendance.late || 0 }} 次</div>
+                                </div>
+                            </div>
+                            <div class="stat-card">
+                                <div class="stat-icon pink">✗</div>
+                                <div>
+                                    <div class="stat-label">缺卡次数</div>
+                                    <div class="stat-value">{{ attendance.miss || 0 }} 次</div>
+                                </div>
+                            </div>
+                            <div class="stat-card">
+                                <div class="stat-icon blue">○</div>
+                                <div>
+                                    <div class="stat-label">早退次数</div>
+                                    <div class="stat-value">{{ attendance.early || 0 }} 次</div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="card">
+                            <div class="card-title">
+                                本月打卡记录
+                                <el-radio-group v-model="attendanceRange" size="small">
+                                    <el-radio-button label="week">本周</el-radio-button>
+                                    <el-radio-button label="month">本月</el-radio-button>
+                                </el-radio-group>
+                            </div>
+                            <el-table :data="attendanceList" stripe style="width:100%" empty-text="暂无打卡记录">
+                                <el-table-column prop="date" label="日期" width="120"></el-table-column>
+                                <el-table-column prop="checkIn" label="上班打卡" width="140"></el-table-column>
+                                <el-table-column prop="checkOut" label="下班打卡" width="140"></el-table-column>
+                                <el-table-column prop="workHours" label="工时" width="100"></el-table-column>
+                                <el-table-column label="状态">
+                                    <template #default="{ row }">
+                                        <span v-if="row.status === 'normal'" class="status-tag approved">正常</span>
+                                        <span v-else-if="row.status === 'late'" class="status-tag pending">迟到</span>
+                                        <span v-else-if="row.status === 'early'" class="status-tag pending">早退</span>
+                                        <span v-else-if="row.status === 'miss'" class="status-tag rejected">缺卡</span>
+                                        <span v-else-if="row.status === 'leave'" class="status-tag draft">请假</span>
+                                        <span v-else class="status-tag">—</span>
+                                    </template>
+                                </el-table-column>
+                                <el-table-column prop="remark" label="备注" show-overflow-tooltip></el-table-column>
+                            </el-table>
+                        </div>
+                    </template>
+
+                    <!-- 离职申请 -->
+                    <template v-if="active === 'quit'">
+                        <div class="card">
+                            <div class="card-title">
+                                离职申请
+                                <el-button size="small" type="primary" plain @click="quitDialog = true">＋ 新建申请</el-button>
+                            </div>
+                            <el-table :data="quitList" stripe style="width:100%" empty-text="暂无离职申请记录">
+                                <el-table-column prop="applyDate" label="申请日期" width="130"></el-table-column>
+                                <el-table-column prop="expectedDate" label="预计离职日" width="130"></el-table-column>
+                                <el-table-column prop="type" label="离职类型" width="120"></el-table-column>
+                                <el-table-column prop="reason" label="离职原因" show-overflow-tooltip></el-table-column>
+                                <el-table-column label="状态" width="100">
+                                    <template #default="{ row }">
+                                        <span class="status-tag pending" v-if="row.status === 0">待审批</span>
+                                        <span class="status-tag approved" v-else-if="row.status === 1">已通过</span>
+                                        <span class="status-tag rejected" v-else-if="row.status === 2">已拒绝</span>
+                                        <span v-else class="status-tag">—</span>
+                                    </template>
+                                </el-table-column>
+                            </el-table>
+                        </div>
+
+                        <el-dialog v-model="quitDialog" title="离职申请" width="520px" :close-on-click-modal="false">
+                            <el-form :model="quitForm" label-width="100px">
+                                <el-form-item label="申请日期">
+                                    <el-date-picker v-model="quitForm.applyDate" type="date" placeholder="选择日期" value-format="YYYY-MM-DD" style="width:100%"></el-date-picker>
+                                </el-form-item>
+                                <el-form-item label="预计离职日">
+                                    <el-date-picker v-model="quitForm.expectedDate" type="date" placeholder="选择日期" value-format="YYYY-MM-DD" style="width:100%"></el-date-picker>
+                                </el-form-item>
+                                <el-form-item label="离职类型">
+                                    <el-select v-model="quitForm.type" placeholder="请选择离职类型" style="width:100%">
+                                        <el-option label="主动辞职" value="主动辞职"></el-option>
+                                        <el-option label="合同到期" value="合同到期"></el-option>
+                                        <el-option label="协商解除" value="协商解除"></el-option>
+                                        <el-option label="辞退" value="辞退"></el-option>
+                                        <el-option label="其他" value="其他"></el-option>
+                                    </el-select>
+                                </el-form-item>
+                                <el-form-item label="离职原因">
+                                    <el-input v-model="quitForm.reason" type="textarea" :rows="4" placeholder="请详细说明离职原因"></el-input>
+                                </el-form-item>
+                                <el-form-item label="交接说明">
+                                    <el-input v-model="quitForm.handover" type="textarea" :rows="2" placeholder="请简要说明工作交接安排"></el-input>
+                                </el-form-item>
+                            </el-form>
+                            <template #footer>
+                                <button class="ghost-btn" @click="quitDialog = false">取消</button>
+                                <button class="primary-btn" :disabled="submitting" @click="submitQuit">提交申请</button>
+                            </template>
+                        </el-dialog>
+                    </template>
+
+                    <!-- 公告通知 -->
+                    <template v-if="active === 'notice'">
+                        <div class="card">
+                            <div class="card-title">公告通知</div>
+                            <div v-if="noticeList.length === 0" class="empty-hint">暂无公告</div>
+                            <div v-for="(n, idx) in noticeList" :key="idx" class="notice-item">
+                                <div class="notice-left">
+                                    <span class="notice-badge" :class="n.type">{{ n.typeLabel }}</span>
+                                </div>
+                                <div class="notice-body">
+                                    <div class="notice-head">
+                                        <span class="notice-title">{{ n.title }}</span>
+                                        <span class="notice-time">{{ n.time }}</span>
+                                    </div>
+                                    <div class="notice-content">{{ n.content }}</div>
+                                </div>
+                            </div>
+                        </div>
+                    </template>
+                </div>
             </div>
-            <span>你好，{{ username }}</span>
-            <el-button size="small" type="danger" plain @click="logout">退出</el-button>
         </div>
     </div>
-    <div class="main">
-        <el-empty description="首页骨架已就绪，业务页面放这里（如我的考勤、请假申请、个人信息）"></el-empty>
-    </div>
-</div>
 
-<script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
-<script src="https://unpkg.com/element-plus"></script>
-<script src="https://unpkg.com/axios/dist/axios.min.js"></script>
 <script>
-    const { createApp, ref, computed, onMounted } = Vue;
+    const { createApp, ref, reactive, computed, onMounted, markRaw } = Vue
+    const { ElMessage, ElMessageBox } = ElementPlus
 
     createApp({
         setup() {
-            const username = ref('');
-            const avatar = ref('');
-            const fileInput = ref(null);
+            const TOKEN = 'token'
+            const menus = [
+                { key: 'home',     label: '工作台',   icon: '⌂' },
+                { key: 'profile',  label: '个人信息', icon: '◉' },
+                { key: 'attendance', label: '我的考勤', icon: '✦' },
+                { key: 'overtime', label: '加班申请', icon: '⏱' },
+                { key: 'leave',    label: '请假申请', icon: '✎' },
+                { key: 'trip',     label: '差旅申请', icon: '✈' },
+                { key: 'repair',   label: '补卡申请', icon: '↺' },
+                { key: 'quit',     label: '离职申请', icon: '⥁' },
+                { key: 'notice',   label: '公告通知', icon: 'ⓘ' },
+            ]
+            const titleMap = {
+                home: '工作台', profile: '个人信息', attendance: '我的考勤',
+                overtime: '加班申请', leave: '请假申请', trip: '差旅申请',
+                repair: '补卡申请', quit: '离职申请', notice: '公告通知',
+            }
 
-            const avatarUrl = computed(() => avatar.value || '');
+            const active = ref('home')
+            const username = ref('')
+            const userId = ref(null)
+            const profile = reactive({})
+            const avatar = ref('')
+            const avatarUrl = computed(() => avatar.value || '')
+            const fileInput = ref(null)
+            const currentTitle = computed(() => titleMap[active.value] || '工作台')
+
+            const sexText = computed(() => {
+                if (profile.sex === 1) return '男'
+                if (profile.sex === 0) return '女'
+                return '保密'
+            })
+
+            const stats = computed(() => [
+                { label: '本月加班', value: overtimeList.value.length + ' 次', icon: '⏱', cls: 'blue' },
+                { label: '剩余年假', value: '10 天', icon: '✎', cls: 'green' },
+                { label: '出差天数', value: '0 天', icon: '✈', cls: 'orange' },
+                { label: '补卡次数', value: '0 次', icon: '↺', cls: 'pink' },
+            ])
+
+            // 加班
+            const overtimeList = ref([])
+            const overtimeDialog = ref(false)
+            const submitting = ref(false)
+            const overtimeForm = reactive({
+                overtimeDate: '',
+                startTime: '',
+                endTime: '',
+                reason: ''
+            })
+
+            // 我的考勤
+            const attendance = reactive({ normal: 18, late: 2, miss: 1, early: 1 })
+            const attendanceRange = ref('month')
+            const attendanceList = ref([
+                { date: '2026-11-24', checkIn: '08:52', checkOut: '18:05', workHours: '9h', status: 'normal', remark: '' },
+                { date: '2026-11-23', checkIn: '09:12', checkOut: '18:10', workHours: '8.8h', status: 'late', remark: '地铁延误' },
+                { date: '2026-11-22', checkIn: '08:45', checkOut: '17:30', workHours: '8.3h', status: 'early', remark: '—' },
+                { date: '2026-11-21', checkIn: '08:58', checkOut: '18:02', workHours: '9h', status: 'normal', remark: '' },
+                { date: '2026-11-20', checkIn: '—', checkOut: '—', workHours: '—', status: 'leave', remark: '年假' },
+                { date: '2026-11-19', checkIn: '08:50', checkOut: '—', workHours: '—', status: 'miss', remark: '下班未打卡' },
+            ])
+
+            // 离职申请
+            const quitList = ref([
+                { applyDate: '2026-11-15', expectedDate: '2026-12-15', type: '主动辞职', reason: '个人职业发展规划调整', status: 0 },
+            ])
+            const quitDialog = ref(false)
+            const quitForm = reactive({
+                applyDate: '',
+                expectedDate: '',
+                type: '',
+                reason: '',
+                handover: ''
+            })
+
+            // 公告通知（mock）
+            const noticeList = ref([
+                { type: 'urgent', typeLabel: '紧急', title: '关于 11 月 30 日机房维护的通知', time: '2026-11-25 10:30', content: '11 月 30 日 22:00 - 24:00 将进行机房年度维护，期间所有系统暂停访问，请提前做好工作安排。' },
+                { type: 'policy', typeLabel: '制度', title: '2026 年年终奖发放说明', time: '2026-11-22 14:00', content: '本年度年终奖将于 12 月 25 日随工资一起发放，计算基准为 11 月 30 日在岗员工。具体系数请参考《年终奖管理办法》。' },
+                { type: 'info', typeLabel: '通知', title: '员工健康体检安排', time: '2026-11-18 09:15', content: '本年度员工体检时间为 12 月 1 日 - 12 月 20 日，请登录 OA 系统自行预约。逾期未预约视为自动放弃。' },
+                { type: 'event', typeLabel: '活动', title: '迎新晚会报名', time: '2026-11-15 16:45', content: '2026 年迎新晚会将于 12 月 20 日举办，欢迎各位同事报名参加表演节目，报名截止 12 月 10 日。' },
+            ])
+
+            const switchMenu = (key) => {
+                active.value = key
+                if (key === 'overtime') loadOvertimeList()
+            }
+
+            const submitQuit = async () => {
+                if (!quitForm.applyDate) return ElMessage.warning('请选择申请日期')
+                if (!quitForm.expectedDate) return ElMessage.warning('请选择预计离职日')
+                if (!quitForm.type) return ElMessage.warning('请选择离职类型')
+                if (!quitForm.reason) return ElMessage.warning('请填写离职原因')
+
+                submitting.value = true
+                try {
+                    const payload = {
+                        userId: userId.value,
+                        applyDate: quitForm.applyDate,
+                        expectedDate: quitForm.expectedDate,
+                        type: quitForm.type,
+                        reason: quitForm.reason,
+                        handover: quitForm.handover
+                    }
+                    // 后端暂无离职接口，先走 mock 逻辑
+                    // const { data } = await axios.post('/quit/apply', payload, { headers: { token: localStorage.getItem(TOKEN) } })
+                    // if (data.code === '200') { ... } else { ElMessage.error(data.message || '提交失败') }
+
+                    // Mock 成功
+                    quitList.value.unshift({ ...payload, status: 0 })
+                    ElMessage.success('离职申请已提交，请等待审批')
+                    quitDialog.value = false
+                    Object.assign(quitForm, { applyDate: '', expectedDate: '', type: '', reason: '', handover: '' })
+                } catch (e) {
+                    ElMessage.error((e && e.message) || '提交失败，请检查网络')
+                } finally {
+                    submitting.value = false
+                }
+            }
+
+            const loadProfile = async () => {
+                if (!userId.value) return
+                try {
+                    const { data } = await axios.get(`/system/user/${userId.value}`, {
+                        headers: { token: localStorage.getItem(TOKEN) }
+                    })
+                    if (data.code === '200' && data.data) {
+                        Object.assign(profile, data.data)
+                        avatar.value = data.data.avatar || ''
+                        localStorage.setItem('avatar', avatar.value)
+
+                        try {
+                            const [deptRes, postRes] = await Promise.all([
+                                axios.get('/system/dept/all/list', { headers: { token: localStorage.getItem(TOKEN) } }),
+                                axios.get('/system/post/all/list', { headers: { token: localStorage.getItem(TOKEN) } })
+                            ])
+                            const deptList = (deptRes.data && deptRes.data.data) || []
+                            const postList = (postRes.data && postRes.data.data) || []
+                            if (profile.deptId != null) {
+                                const dept = deptList.find(d => String(d.id) === String(profile.deptId))
+                                if (dept) profile.deptName = dept.deptName
+                            }
+                            if (profile.postId != null) {
+                                const post = postList.find(p => String(p.id) === String(profile.postId))
+                                if (post) profile.postName = post.postName
+                            }
+                        } catch (err) {
+                            console.warn('加载部门/岗位列表失败', err)
+                        }
+                    }
+                } catch (e) { console.warn('加载个人信息失败', e) }
+            }
+
+            const loadOvertimeList = async () => {
+                if (!userId.value) return
+                try {
+                    const { data } = await axios.get('/overtime/self/list', {
+                        params: { userId: userId.value },
+                        headers: { token: localStorage.getItem(TOKEN) }
+                    })
+                    if (data.code === '200') overtimeList.value = data.data || []
+                } catch (e) { console.warn('加载加班列表失败', e) }
+            }
+
+            const submitOvertime = async () => {
+                if (!overtimeForm.overtimeDate) return ElMessage.warning('请选择加班日期')
+                if (!overtimeForm.startTime || !overtimeForm.endTime) return ElMessage.warning('请填写起止时间')
+                if (!overtimeForm.reason) return ElMessage.warning('请填写加班原因')
+
+                submitting.value = true
+                try {
+                    const payload = {
+                        userId: userId.value,
+                        overtimeDate: overtimeForm.overtimeDate,
+                        startTime: overtimeForm.startTime,
+                        endTime: overtimeForm.endTime,
+                        reason: overtimeForm.reason
+                    }
+                    const { data } = await axios.post('/overtime/apply', payload, {
+                        headers: { token: localStorage.getItem(TOKEN) }
+                    })
+                    if (data.code === '200') {
+                        ElMessage.success('加班申请已提交')
+                        overtimeDialog.value = false
+                        Object.assign(overtimeForm, { overtimeDate: '', startTime: '', endTime: '', reason: '' })
+                        loadOvertimeList()
+                    } else {
+                        ElMessage.error(data.message || '提交失败')
+                    }
+                } catch (e) {
+                    ElMessage.error((e && e.message) || '提交失败，请检查网络')
+                } finally {
+                    submitting.value = false
+                }
+            }
+
+            const cancelOvertime = async (row) => {
+                try {
+                    await ElMessageBox.confirm('确定撤销该申请吗？', '提示', { type: 'warning' })
+                    const { data } = await axios.post('/overtime/cancel', { id: row.id }, {
+                        headers: { token: localStorage.getItem(TOKEN) }
+                    })
+                    if (data.code === '200') { ElMessage.success('已撤销'); loadOvertimeList() }
+                    else ElMessage.error(data.message || '撤销失败')
+                } catch {}
+            }
 
             const onAvatarChange = async (e) => {
-                const file = e.target.files[0];
-                if (!file) return;
-
-                const fd = new FormData();
-                fd.append('avatar', file);
-
+                const file = e.target.files && e.target.files[0]
+                if (!file) return
+                const fd = new FormData()
+                fd.append('avatar', file)
                 try {
                     const { data } = await axios.post('/system/user/avatar', fd, {
                         headers: {
-                            token: localStorage.getItem('token'),
+                            token: localStorage.getItem(TOKEN),
                             'Content-Type': 'multipart/form-data'
                         }
-                    });
+                    })
                     if (data.code === '200') {
-                        avatar.value = data.data;
-                        localStorage.setItem('avatar', data.data);
-                        ElementPlus.ElMessage.success('头像更新成功');
+                        avatar.value = data.data
+                        localStorage.setItem('avatar', data.data)
+                        ElMessage.success('头像更新成功')
                     } else {
-                        ElementPlus.ElMessage.error(data.message || '上传失败');
+                        ElMessage.error(data.message || '上传失败')
                     }
                 } catch (err) {
-                    ElementPlus.ElMessage.error('上传失败，请检查网络');
+                    ElMessage.error('上传失败，请检查网络')
                 }
-
-                e.target.value = '';
-            };
-
-            onMounted(() => {
-                const token = localStorage.getItem('token');
-                if (!token) {
-                    window.location.href = '/pages/login.html';
-                    return;
-                }
-                username.value = localStorage.getItem('username') || '员工';
-                avatar.value = localStorage.getItem('avatar') || '';
-            });
+                e.target.value = ''
+            }
 
             const logout = async () => {
-                try {
-                    await axios.post('/auth/logout', {}, { headers: { token: localStorage.getItem('token') } });
-                } catch (e) {}
-                localStorage.removeItem('token');
-                localStorage.removeItem('username');
-                localStorage.removeItem('avatar');
-                window.location.href = '/pages/login.html';
-            };
+                try { await axios.post('/auth/logout', {}, { headers: { token: localStorage.getItem(TOKEN) } }) } catch {}
+                localStorage.removeItem(TOKEN)
+                localStorage.removeItem('username')
+                localStorage.removeItem('avatar')
+                location.href = '/pages/login.html'
+            }
 
-            return { username, avatar, avatarUrl, fileInput, onAvatarChange, logout };
+            onMounted(() => {
+                const token = localStorage.getItem(TOKEN)
+                if (!token) { location.href = '/pages/login.html'; return }
+                username.value = localStorage.getItem('username') || '员工'
+                avatar.value = localStorage.getItem('avatar') || ''
+
+                // 尝试解析 token 中的 userId
+                try {
+                    const parts = token.split('.')
+                    if (parts.length === 3) {
+                        const payload = JSON.parse(atob(parts[1].replace(/-/g, '+').replace(/_/g, '/')))
+                        userId.value = payload.userId || payload.uid || payload.id || null
+                    }
+                } catch {}
+
+                loadProfile()
+            })
+
+            return {
+                active, menus, currentTitle,
+                username, userId, profile, avatar, avatarUrl, fileInput, sexText,
+                stats,
+                overtimeList, overtimeDialog, overtimeForm, submitting,
+                attendance, attendanceRange, attendanceList,
+                quitList, quitDialog, quitForm,
+                noticeList,
+                switchMenu, onAvatarChange, logout,
+                submitOvertime, cancelOvertime, submitQuit
+            }
         }
-    }).use(ElementPlus).mount('#app');
+    }).use(ElementPlus).mount('#app')
 </script>
 </body>
 </html>
