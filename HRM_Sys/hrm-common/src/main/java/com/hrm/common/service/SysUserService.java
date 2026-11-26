@@ -5,10 +5,15 @@ import com.hrm.common.dto.LoginDTO;
 import com.hrm.common.dto.LoginVO;
 import com.hrm.common.entity.SysUser;
 
+import java.util.List;
+
 public interface SysUserService {
     PageInfo<SysUser> page(int pageNum, int pageSize);
 
     PageInfo<SysUser> page(int pageNum, int pageSize, String username, String realName, String phone, Integer status);
+
+    PageInfo<SysUser> page(int pageNum, int pageSize, String username, String realName, String phone, Integer status,
+                           String empNo, Long deptId, String hireDateStart, String hireDateEnd);
 
     SysUser getById(Integer id);
 
@@ -21,4 +26,6 @@ public interface SysUserService {
     LoginVO login(LoginDTO loginDTO, String clientType);
 
     void updateAvatar(Integer id, String avatarUrl);
+
+    void bindRoles(Long userId, List<Long> roleIds);
 }
