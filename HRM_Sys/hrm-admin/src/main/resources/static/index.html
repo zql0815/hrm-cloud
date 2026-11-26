@@ -57,6 +57,14 @@
         }
         .collapse-btn { cursor: pointer; font-size: 20px; color: #606266; }
         .user-info { display: flex; align-items: center; gap: 12px; color: #606266; }
+        .avatar-wrap { position: relative; cursor: pointer; }
+        .avatar-wrap .avatar-tip {
+            position: absolute; bottom: -24px; left: 50%; transform: translateX(-50%);
+            font-size: 11px; color: #333; background: #fff; padding: 2px 6px;
+            border-radius: 4px; white-space: nowrap; opacity: 0; transition: opacity .2s;
+            pointer-events: none; box-shadow: 0 2px 6px rgba(0,0,0,.15);
+        }
+        .avatar-wrap:hover .avatar-tip { opacity: 1; }
         .empty-page {
             height: calc(100vh - 96px);
             background: #fff;
@@ -112,6 +120,14 @@
                 <div class="user-info">
                     <el-tag type="info" size="small">{{ roleKey }}</el-tag>
                     <span>{{ username }}</span>
+                    <div class="avatar-wrap" @click="$refs.fileInput.click()">
+                        <el-avatar :size="34" :src="avatarUrl">
+                            {{ username ? username.charAt(0).toUpperCase() : 'U' }}
+                        </el-avatar>
+                        <span class="avatar-tip">点击上传头像</span>
+                        <input ref="fileInput" type="file" accept="image/*"
+                               style="display:none" @change="onAvatarChange">
+                    </div>
                     <el-button size="small" type="danger" plain @click="logout">退出</el-button>
                 </div>
             </el-header>
@@ -136,10 +152,14 @@
         setup() {
             const username = ref('');
             const roleKey = ref('');
+            const avatar = ref('');
             const menuTree = ref([]);
             const collapsed = ref(false);
             const activeMenu = ref('/system/user');
             const currentMenu = ref('');
+            const fileInput = ref(null);
+
+            const avatarUrl = computed(() => avatar.value || '');
 
             const axiosInstance = axios.create({
                 headers: { token: localStorage.getItem('token') || '' }
@@ -151,9 +171,7 @@
                 '/system/dept': '/pages/dept.html'
             };
 
-            const currentPageSrc = computed(() => {
-                return pageMap[activeMenu.value] || '';
-            });
+            const currentPageSrc = computed(() => pageMap[activeMenu.value] || '');
 
             const loadMenuTree = async () => {
                 try {
@@ -183,10 +201,39 @@
                 currentMenu.value = findMenuName(menuTree.value, index) || '';
             };
 
+            const onAvatarChange = async (e) => {
+                const file = e.target.files[0];
+                if (!file) return;
+
+                const fd = new FormData();
+                fd.append('avatar', file);
+
+                try {
+                    const { data } = await axios.post('/system/user/avatar', fd, {
+                        headers: {
+                            token: localStorage.getItem('token'),
+                            'Content-Type': 'multipart/form-data'
+                        }
+                    });
+                    if (data.code === '200') {
+                        avatar.value = data.data;
+                        localStorage.setItem('avatar', data.data);
+                        ElementPlus.ElMessage.success('头像更新成功');
+                    } else {
+                        ElementPlus.ElMessage.error(data.message || '上传失败');
+                    }
+                } catch (err) {
+                    ElementPlus.ElMessage.error('上传失败，请检查网络');
+                }
+
+                e.target.value = '';
+            };
+
             const logout = async () => {
                 localStorage.removeItem('token');
                 localStorage.removeItem('username');
                 localStorage.removeItem('roleKey');
+                localStorage.removeItem('avatar');
                 window.location.href = '/pages/login.html';
             };
 
@@ -198,13 +245,14 @@
                 }
                 username.value = localStorage.getItem('username') || '管理员';
                 roleKey.value = localStorage.getItem('roleKey') || '';
+                avatar.value = localStorage.getItem('avatar') || '';
                 loadMenuTree();
             });
 
             return {
-                username, roleKey, menuTree, collapsed,
+                username, roleKey, avatar, avatarUrl, fileInput, menuTree, collapsed,
                 activeMenu, currentMenu, currentPageSrc,
-                handleMenuSelect, logout
+                handleMenuSelect, onAvatarChange, logout
             };
         }
     }).use(ElementPlus).mount('#app');

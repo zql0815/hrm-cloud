@@ -1,9 +1,13 @@
-server:
+﻿server:
   port: 8080
 
 spring:
   application:
     name: hrm-client
+  servlet:
+    multipart:
+      max-file-size: 10MB
+      max-request-size: 50MB
   datasource:
     driver-class-name: com.mysql.cj.jdbc.Driver
     url: jdbc:mysql://192.168.204.111/hr_manage?useUnicode=true&characterEncoding=utf-8&useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true
@@ -23,7 +27,7 @@ spring:
             trust: smtp.qq.com
           timeout: 5000
 
-# 实体与 Mapper 都在通用模块里
+# 瀹炰綋涓?Mapper 閮藉湪閫氱敤妯″潡閲?
 mybatis:
   mapper-locations: classpath:mappers/*.xml
   type-aliases-package: com.hrm.common.entity
@@ -37,9 +41,13 @@ pagehelper:
 
 jwt:
   secret: hrm-software-2401
-  expiration: 24   # 过期时间，单位小时
+  expiration: 24   # 杩囨湡鏃堕棿锛屽崟浣嶅皬鏃?
 
 knife4j:
   enable: true
   setting:
     language: zh_cn
+
+upload:
+  access-prefix: /imgs/
+  avatar-path: ${user.dir}/../imgs/

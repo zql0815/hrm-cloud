@@ -12,7 +12,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 
 @RestController
-@RequestMapping("/api/trip")
+@RequestMapping("/trip")
 public class BusinessTripApplyController {
     @Autowired
     private BusinessTripApplyService businessTripApplyService;

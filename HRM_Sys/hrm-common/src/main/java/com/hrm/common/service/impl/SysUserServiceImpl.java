@@ -149,6 +149,16 @@ public class SysUserServiceImpl implements SysUserService {
         int tokenSeconds = remember ? 3 * 24 * 3600 : 24 * 3600;
         String token = jwtTemplate.createTokenBySeconds(payload, tokenSeconds);
 
-        return new LoginVO(token, Long.valueOf(sysUser.getId()), sysUser.getUsername(), sysUser.getRealName(), roleKeysStr);
+        return new LoginVO(token, Long.valueOf(sysUser.getId()), sysUser.getUsername(), sysUser.getRealName(), roleKeysStr, sysUser.getAvatar());
+    }
+
+    @Override
+    public void updateAvatar(Integer id, String avatarUrl) {
+        SysUser existUser = sysUserMapper.selectById(id);
+        AssertUtil.throwTf(existUser == null, ErrorCodeEnum.USER_NOT_FOUND);
+        SysUser update = new SysUser();
+        update.setId(id);
+        update.setAvatar(avatarUrl);
+        sysUserMapper.updateById(update);
     }
 }

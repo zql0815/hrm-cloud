@@ -18,16 +18,12 @@ import org.springframework.stereotype.Component;
 
 import java.io.IOException;
 
-/**
- * 登录鉴权过滤器：白名单直接放行，其余请求校验请求头 token
- */
 @Component
 public class AuthenFilter implements jakarta.servlet.Filter {
 
     @Autowired
     private JwtTemplate jwtTemplate;
 
-    /** 白名单：登录、注册、退出以及静态资源 */
     private final String[] whiteList = {
             "/system/user/login",
             ".html", ".js", ".css",
@@ -35,6 +31,9 @@ public class AuthenFilter implements jakarta.servlet.Filter {
     };
 
     private boolean isWhiteList(String uri) {
+        if (uri.startsWith("/imgs/")) {
+            return true;
+        }
         for (String item : whiteList) {
             if (uri.endsWith(item)) {
                 return true;
@@ -56,11 +55,8 @@ public class AuthenFilter implements jakarta.servlet.Filter {
 
         String token = req.getHeader("token");
         try {
-            // 令牌是否为空
             AssertUtil.throwTf(token == null || token.isBlank(), ErrorCodeEnum.TOKEN_IS_EMPTY);
-            // 令牌是否被篡改
             AssertUtil.throwTf(!jwtTemplate.verifyToken(token), ErrorCodeEnum.TOKEN_IS_ERROR);
-            // 令牌是否过期
             AssertUtil.throwTf(jwtTemplate.expired(token), ErrorCodeEnum.TOKEN_EXPIRED);
         } catch (BusinessException bex) {
             asyncResponse((HttpServletResponse) response, bex.getErrorCodeEnum());

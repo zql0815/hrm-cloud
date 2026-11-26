@@ -14,6 +14,7 @@ public class SysPostServiceImpl implements SysPostService {
     public SysPostServiceImpl(SysPostMapper sysPostMapper) {
         this.sysPostMapper = sysPostMapper;
     }
+
     @Override
     public List<SysPost> getAll() {
         return sysPostMapper.selectAll();

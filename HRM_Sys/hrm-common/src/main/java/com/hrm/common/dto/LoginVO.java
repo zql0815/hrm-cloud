@@ -13,4 +13,5 @@ public class LoginVO {
     private String username;
     private String realName;
     private String roleKey;
+    private String avatar;
 }

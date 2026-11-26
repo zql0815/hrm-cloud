@@ -9,6 +9,15 @@
         body { margin: 0; background: #f5f7fa; font-family: "Microsoft YaHei", sans-serif; }
         .header { height: 60px; background: #409eff; color: #fff; display: flex; align-items: center;
                   justify-content: space-between; padding: 0 24px; }
+        .header .user-area { display: flex; align-items: center; gap: 12px; }
+        .avatar-wrap { position: relative; cursor: pointer; }
+        .avatar-wrap .avatar-tip {
+            position: absolute; bottom: -24px; left: 50%; transform: translateX(-50%);
+            font-size: 11px; color: #333; background: #fff; padding: 2px 6px;
+            border-radius: 4px; white-space: nowrap; opacity: 0; transition: opacity .2s;
+            pointer-events: none; box-shadow: 0 2px 6px rgba(0,0,0,.15);
+        }
+        .avatar-wrap:hover .avatar-tip { opacity: 1; }
         .main { padding: 24px; }
     </style>
 </head>
@@ -16,10 +25,20 @@
 <div id="app">
     <div class="header">
         <strong>HRM 员工客户端</strong>
-        <span>
-            你好，{{ username }}
-            <el-button size="small" type="danger" plain @click="logout" style="margin-left:12px">退出</el-button>
-        </span>
+        <div class="user-area">
+            <div class="avatar-wrap" @click="$refs.fileInput.click()">
+                <el-avatar :size="36"
+                           :src="avatarUrl"
+                           style="border:2px solid #fff">
+                    {{ username ? username.charAt(0).toUpperCase() : 'U' }}
+                </el-avatar>
+                <span class="avatar-tip">点击上传头像</span>
+                <input ref="fileInput" type="file" accept="image/*"
+                       style="display:none" @change="onAvatarChange">
+            </div>
+            <span>你好，{{ username }}</span>
+            <el-button size="small" type="danger" plain @click="logout">退出</el-button>
+        </div>
     </div>
     <div class="main">
         <el-empty description="首页骨架已就绪，业务页面放这里（如我的考勤、请假申请、个人信息）"></el-empty>
@@ -30,11 +49,43 @@
 <script src="https://unpkg.com/element-plus"></script>
 <script src="https://unpkg.com/axios/dist/axios.min.js"></script>
 <script>
-    const { createApp, ref, onMounted } = Vue;
+    const { createApp, ref, computed, onMounted } = Vue;
 
     createApp({
         setup() {
             const username = ref('');
+            const avatar = ref('');
+            const fileInput = ref(null);
+
+            const avatarUrl = computed(() => avatar.value || '');
+
+            const onAvatarChange = async (e) => {
+                const file = e.target.files[0];
+                if (!file) return;
+
+                const fd = new FormData();
+                fd.append('avatar', file);
+
+                try {
+                    const { data } = await axios.post('/system/user/avatar', fd, {
+                        headers: {
+                            token: localStorage.getItem('token'),
+                            'Content-Type': 'multipart/form-data'
+                        }
+                    });
+                    if (data.code === '200') {
+                        avatar.value = data.data;
+                        localStorage.setItem('avatar', data.data);
+                        ElementPlus.ElMessage.success('头像更新成功');
+                    } else {
+                        ElementPlus.ElMessage.error(data.message || '上传失败');
+                    }
+                } catch (err) {
+                    ElementPlus.ElMessage.error('上传失败，请检查网络');
+                }
+
+                e.target.value = '';
+            };
 
             onMounted(() => {
                 const token = localStorage.getItem('token');
@@ -43,20 +94,20 @@
                     return;
                 }
                 username.value = localStorage.getItem('username') || '员工';
+                avatar.value = localStorage.getItem('avatar') || '';
             });
 
             const logout = async () => {
                 try {
                     await axios.post('/auth/logout', {}, { headers: { token: localStorage.getItem('token') } });
-                } catch (e) {
-                    // 忽略退出接口异常，直接清本地缓存
-                }
+                } catch (e) {}
                 localStorage.removeItem('token');
                 localStorage.removeItem('username');
+                localStorage.removeItem('avatar');
                 window.location.href = '/pages/login.html';
             };
 
-            return { username, logout };
+            return { username, avatar, avatarUrl, fileInput, onAvatarChange, logout };
         }
     }).use(ElementPlus).mount('#app');
 </script>

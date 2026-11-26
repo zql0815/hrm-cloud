@@ -19,4 +19,6 @@ public interface SysUserService {
     void softDelete(Integer id);
 
     LoginVO login(LoginDTO loginDTO, String clientType);
+
+    void updateAvatar(Integer id, String avatarUrl);
 }

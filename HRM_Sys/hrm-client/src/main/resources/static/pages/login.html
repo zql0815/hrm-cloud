@@ -32,7 +32,6 @@
         </el-form-item>
     </el-form>
     <div class="link-login">没有账号？<a href="/pages/register.html">立即注册</a></div>
-
 </div>
 
 <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
@@ -63,6 +62,11 @@
                     if (data.code === '200') {
                         localStorage.setItem('token', data.data.token);
                         localStorage.setItem('username', data.data.username);
+                        if (data.data.avatar) {
+                            localStorage.setItem('avatar', data.data.avatar);
+                        } else {
+                            localStorage.removeItem('avatar');
+                        }
 
                         if (form.remember) {
                             localStorage.setItem('remember_username', form.username);
