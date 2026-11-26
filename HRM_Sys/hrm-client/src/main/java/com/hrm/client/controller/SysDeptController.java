@@ -12,15 +12,15 @@ import java.util.List;
 @RestController
 @RequestMapping("/system/dept")
 public class SysDeptController {
+
     private final SysDeptService sysDeptService;
 
     public SysDeptController(SysDeptService sysDeptService) {
         this.sysDeptService = sysDeptService;
     }
 
-    @GetMapping("/all/list")
-    public ResponseResult getAll() {
-        List<SysDept> depts = sysDeptService.getAll();
-        return ResponseResult.success(depts);
+    @GetMapping("/list")
+    public ResponseResult<List<SysDept>> list() {
+        return ResponseResult.success(sysDeptService.getAll());
     }
 }

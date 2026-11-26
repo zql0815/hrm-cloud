@@ -19,9 +19,8 @@ public class SysPostController {
         this.sysPostService = sysPostService;
     }
 
-    @GetMapping("/all/list")
-    public ResponseResult getAll() {
-        List<SysPost> posts = sysPostService.getAll();
-        return ResponseResult.success(posts);
+    @GetMapping("/list")
+    public ResponseResult<List<SysPost>> list() {
+        return ResponseResult.success(sysPostService.getAll());
     }
 }
