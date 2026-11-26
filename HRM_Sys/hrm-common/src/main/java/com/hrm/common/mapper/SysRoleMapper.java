@@ -16,4 +16,14 @@ public interface SysRoleMapper {
     List<SysRole> selectAll();
 
     List<SysRole> selectByUserId(@Param("userId") Long userId);
+
+    List<SysRole> selectList(@Param("roleName") String roleName,
+                             @Param("roleKey") String roleKey,
+                             @Param("status") Integer status);
+
+    void insert(SysRole sysRole);
+
+    void update(SysRole sysRole);
+
+    void softDeleteById(Long id);
 }

@@ -53,10 +53,15 @@ public class SysUserServiceImpl implements SysUserService {
 
     @Override
     public PageInfo<SysUser> page(int pageNum, int pageSize, String username, String realName, String phone, Integer status) {
+        return page(pageNum, pageSize, username, realName, phone, status, null, null, null, null);
+    }
+
+    @Override
+    public PageInfo<SysUser> page(int pageNum, int pageSize, String username, String realName, String phone, Integer status,
+                                   String empNo, Long deptId, String hireDateStart, String hireDateEnd) {
         PageHelper.startPage(pageNum, pageSize);
-        List<SysUser> sysUsers = sysUserMapper.selectList(username, realName, phone, status);
-        PageInfo<SysUser> pageInfo = new PageInfo(sysUsers);
-        return pageInfo;
+        List<SysUser> sysUsers = sysUserMapper.selectList(username, realName, phone, status, empNo, deptId, hireDateStart, hireDateEnd);
+        return new PageInfo<>(sysUsers);
     }
 
     @Override
@@ -160,5 +165,17 @@ public class SysUserServiceImpl implements SysUserService {
         update.setId(id);
         update.setAvatar(avatarUrl);
         sysUserMapper.updateById(update);
+    }
+
+    @Override
+    @Transactional
+    public void bindRoles(Long userId, List<Long> roleIds) {
+        SysUser exist = sysUserMapper.selectById(userId.intValue());
+        AssertUtil.throwTf(exist == null, ErrorCodeEnum.USER_NOT_FOUND);
+
+        sysUserRoleMapper.deleteByUserId(userId);
+        if (roleIds != null && !roleIds.isEmpty()) {
+            sysUserRoleMapper.batchInsert(userId, roleIds);
+        }
     }
 }

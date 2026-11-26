@@ -90,17 +90,36 @@
                 active-text-color="#ffffff"
                 @select="handleMenuSelect">
                 <template v-for="menu in menuTree" :key="menu.id">
-                    <el-sub-menu v-if="menu.children && menu.children.length" :index="String(menu.id)">
-                        <template #title>{{ menu.menuName }}</template>
-                        <el-menu-item
-                            v-for="child in menu.children"
-                            :key="child.id"
-                            :index="child.path ? child.path : String(child.id)">
-                            {{ child.menuName }}
-                        </el-menu-item>
+                    <el-sub-menu v-if="hasVisibleChildren(menu)" :index="String(menu.id)">
+                        <template #title>
+                            <el-icon v-if="menu.icon"><component :is="'icon-' + menu.icon" /></el-icon>
+                            <span>{{ menu.menuName }}</span>
+                        </template>
+                        <template v-for="child in menu.children" :key="child.id">
+                            <el-sub-menu v-if="hasVisibleChildren(child)" :index="String(child.id)">
+                                <template #title>
+                                    <el-icon v-if="child.icon"><component :is="'icon-' + child.icon" /></el-icon>
+                                    <span>{{ child.menuName }}</span>
+                                </template>
+                                <el-menu-item
+                                    v-for="gc in child.children"
+                                    :key="gc.id"
+                                    :index="gc.path ? gc.path : String(gc.id)">
+                                    <el-icon v-if="gc.icon"><component :is="'icon-' + gc.icon" /></el-icon>
+                                    <span>{{ gc.menuName }}</span>
+                                </el-menu-item>
+                            </el-sub-menu>
+                            <el-menu-item
+                                v-else
+                                :index="child.path ? child.path : String(child.id)">
+                                <el-icon v-if="child.icon"><component :is="'icon-' + child.icon" /></el-icon>
+                                <span>{{ child.menuName }}</span>
+                            </el-menu-item>
+                        </template>
                     </el-sub-menu>
                     <el-menu-item v-else :index="menu.path ? menu.path : String(menu.id)">
-                        {{ menu.menuName }}
+                        <el-icon v-if="menu.icon"><component :is="'icon-' + menu.icon" /></el-icon>
+                        <span>{{ menu.menuName }}</span>
                     </el-menu-item>
                 </template>
             </el-menu>
@@ -143,8 +162,9 @@
 </div>
 
 <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
-<script src="https://unpkg.com/element-plus"></script>
-<script src="https://unpkg.com/axios/dist/axios.min.js"></script>
+    <script src="https://unpkg.com/element-plus"></script>
+    <script src="https://unpkg.com/@element-plus/icons-vue"></script>
+    <script src="https://unpkg.com/axios/dist/axios.min.js"></script>
 <script>
     const { createApp, ref, computed, onMounted } = Vue;
 
@@ -168,7 +188,12 @@
             const pageMap = {
                 '/system/user': '/pages/sys/user.html',
                 '/system/role': '/pages/sys/role.html',
-                '/system/dept': '/pages/dept.html'
+                '/system/dept': '/pages/sys/dept.html',
+                '/emp/info': '/pages/emp/info.html'
+            };
+
+            const hasVisibleChildren = (menu) => {
+                return !!(menu.children && menu.children.length > 0);
             };
 
             const currentPageSrc = computed(() => pageMap[activeMenu.value] || '');
@@ -252,10 +277,10 @@
             return {
                 username, roleKey, avatar, avatarUrl, fileInput, menuTree, collapsed,
                 activeMenu, currentMenu, currentPageSrc,
-                handleMenuSelect, onAvatarChange, logout
+                handleMenuSelect, onAvatarChange, logout, hasVisibleChildren
             };
         }
-    }).use(ElementPlus).mount('#app');
+    }).use(ElementPlus).use(ElementPlusIconsVue).mount('#app');
 </script>
 </body>
 </html>

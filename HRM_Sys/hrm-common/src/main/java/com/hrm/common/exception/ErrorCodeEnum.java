@@ -19,6 +19,12 @@ public enum ErrorCodeEnum {
     PARAM_ERROR("400", "参数错误"),
     DEPT_HAS_CHILD("504", "该部门下还有子部门，无法删除"),
     DEPT_HAS_USER("505", "该部门下还有用户，无法删除"),
+    ROLE_NOT_FOUND("506", "角色不存在"),
+    ROLE_KEY_EXISTS("507", "角色标识已存在"),
+    ROLE_HAS_USER("508", "该角色下还有用户，无法删除"),
+    MENU_NOT_FOUND("509", "菜单不存在"),
+    MENU_NAME_EXIST("510", "同级菜单名称已存在"),
+    MENU_HAS_CHILD("511", "该菜单下还有子菜单，无法删除"),
 
     USERNAME_ALREADY_EXISTS("501", "用户名已存在");
     private String code; //错误码
