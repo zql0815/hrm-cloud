@@ -9,13 +9,11 @@ import com.hrm.common.entity.SysUser;
 import com.hrm.common.service.SysUserService;
 import com.hrm.common.utils.JwtTemplate;
 import lombok.SneakyThrows;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
-import java.io.File;
+import java.util.Base64;
 import java.util.Map;
-import java.util.UUID;
 
 @RestController
 @RequestMapping("/system/user")
@@ -23,12 +21,6 @@ public class SysUserController {
 
     private final SysUserService sysUserService;
     private final JwtTemplate jwtTemplate;
-
-    @Value("${upload.access-prefix}")
-    private String accessPrefix;
-
-    @Value("${upload.avatar-path}")
-    private String avatarPath;
 
     public SysUserController(SysUserService sysUserService, JwtTemplate jwtTemplate) {
         this.sysUserService = sysUserService;
@@ -83,23 +75,17 @@ public class SysUserController {
         Map<String, Object> payload = jwtTemplate.parseToken(token);
         Integer userId = Integer.valueOf(payload.get(GlobalConstant.USER_ID).toString());
 
-        File dir = new File(avatarPath);
-        if (!dir.exists()) {
-            dir.mkdirs();
+        String contentType = avatarFile.getContentType();
+        if (contentType == null || !contentType.startsWith("image/")) {
+            return ResponseResult.failure("请上传图片文件");
         }
 
-        String originalFilename = avatarFile.getOriginalFilename();
-        String ext = "";
-        if (originalFilename != null && originalFilename.contains(".")) {
-            ext = originalFilename.substring(originalFilename.lastIndexOf("."));
-        }
-        String fileName = UUID.randomUUID().toString().replace("-", "") + ext;
-        File target = new File(dir, fileName);
-        avatarFile.transferTo(target);
+        byte[] bytes = avatarFile.getBytes();
+        String base64 = Base64.getEncoder().encodeToString(bytes);
+        String dataUrl = "data:" + contentType + ";base64," + base64;
 
-        String avatarUrl = accessPrefix + fileName;
-        sysUserService.updateAvatar(userId, avatarUrl);
+        sysUserService.updateAvatar(userId, dataUrl);
 
-        return ResponseResult.success(avatarUrl);
+        return ResponseResult.success(dataUrl);
     }
 }
