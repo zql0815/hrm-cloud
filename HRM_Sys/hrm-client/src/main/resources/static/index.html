@@ -810,25 +810,6 @@
                         Object.assign(profile, data.data)
                         avatar.value = data.data.avatar || ''
                         localStorage.setItem('avatar', avatar.value)
-
-                        try {
-                            const [deptRes, postRes] = await Promise.all([
-                                axios.get('/system/dept/all/list', { headers: { token: localStorage.getItem(TOKEN) } }),
-                                axios.get('/system/post/all/list', { headers: { token: localStorage.getItem(TOKEN) } })
-                            ])
-                            const deptList = (deptRes.data && deptRes.data.data) || []
-                            const postList = (postRes.data && postRes.data.data) || []
-                            if (profile.deptId != null) {
-                                const dept = deptList.find(d => String(d.id) === String(profile.deptId))
-                                if (dept) profile.deptName = dept.deptName
-                            }
-                            if (profile.postId != null) {
-                                const post = postList.find(p => String(p.id) === String(profile.postId))
-                                if (post) profile.postName = post.postName
-                            }
-                        } catch (err) {
-                            console.warn('加载部门/岗位列表失败', err)
-                        }
                     }
                 } catch (e) { console.warn('加载个人信息失败', e) }
             }

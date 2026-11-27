@@ -29,4 +29,7 @@ public class SysUser {
     private LocalDateTime createTime;// 创建时间
     private LocalDateTime updateTime;// 更新时间
     private Integer isDeleted;      // 逻辑删除标识，0-未删除，1-已删除
+
+    private String deptName;        // 部门名称（非数据库字段，JOIN 查询得出）
+    private String postName;        // 岗位名称（非数据库字段，JOIN 查询得出）
 }

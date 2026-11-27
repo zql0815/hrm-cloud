@@ -25,6 +25,8 @@
         <result column="create_time" property="createTime"/>
         <result column="update_time" property="updateTime"/>
         <result column="is_deleted" property="isDeleted"/>
+        <result column="dept_name" property="deptName"/>
+        <result column="post_name" property="postName"/>
     </resultMap>
 
     <select id="selectList" resultMap="SysUserMap">
@@ -60,7 +62,11 @@
     </select>
 
     <select id="selectById" resultMap="SysUserMap">
-        select * from sys_user where id = #{id} and is_deleted = 0
+        SELECT u.*, d.dept_name, p.post_name
+        FROM sys_user u
+        LEFT JOIN sys_dept d ON u.dept_id = d.id AND d.is_deleted = 0
+        LEFT JOIN sys_post p ON u.post_id = p.id AND p.is_deleted = 0
+        WHERE u.id = #{id} AND u.is_deleted = 0
     </select>
 
     <select id="selectByUsername" resultMap="SysUserMap">
