@@ -181,8 +181,11 @@
 
             const avatarUrl = computed(() => avatar.value || '');
 
-            const axiosInstance = axios.create({
-                headers: { token: localStorage.getItem('token') || '' }
+            const axiosInstance = axios.create();
+            axiosInstance.interceptors.request.use(config => {
+                const token = localStorage.getItem('token');
+                if (token) config.headers.token = token;
+                return config;
             });
 
             const pageMap = {
@@ -234,12 +237,7 @@
                 fd.append('avatar', file);
 
                 try {
-                    const { data } = await axios.post('/system/user/avatar', fd, {
-                        headers: {
-                            token: localStorage.getItem('token'),
-                            'Content-Type': 'multipart/form-data'
-                        }
-                    });
+                    const { data } = await axiosInstance.post('/system/user/avatar', fd);
                     if (data.code === '200') {
                         avatar.value = data.data;
                         localStorage.setItem('avatar', data.data);
@@ -263,6 +261,15 @@
             };
 
             onMounted(() => {
+                const params = new URLSearchParams(window.location.search);
+                if (params.get('token')) {
+                    localStorage.setItem('token', params.get('token'));
+                    if (params.get('username')) localStorage.setItem('username', params.get('username'));
+                    if (params.get('roleKey')) localStorage.setItem('roleKey', params.get('roleKey'));
+                    if (params.get('avatar')) localStorage.setItem('avatar', params.get('avatar'));
+                    window.history.replaceState({}, '', window.location.pathname);
+                }
+
                 const token = localStorage.getItem('token');
                 if (!token) {
                     window.location.href = '/pages/login.html';
