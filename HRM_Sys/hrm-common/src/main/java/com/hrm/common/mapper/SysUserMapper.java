@@ -9,6 +9,8 @@ import java.util.Set;
 
 @Mapper
 public interface SysUserMapper {
+    SysUser selectByEmail(@Param("email") String email);
+
     List<SysUser> selectList(@Param("username") String username,
                              @Param("realName") String realName,
                              @Param("phone") String phone,

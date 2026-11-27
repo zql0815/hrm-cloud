@@ -25,7 +25,8 @@ public class AuthenFilter implements jakarta.servlet.Filter {
     private JwtTemplate jwtTemplate;
 
     private final String[] whiteList = {
-            "/auth/login", "/auth/register", "/auth/logout", "/auth/sendEmailCode",
+            "/auth/login", "/auth/register", "/auth/logout",
+            "/auth/sendEmailCode", "/auth/sendResetCode", "/auth/resetPassword",
             "/system/user/add",
             "/system/dept/all/list",
             "/system/post/all/list",

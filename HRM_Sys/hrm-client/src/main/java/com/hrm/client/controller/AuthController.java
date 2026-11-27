@@ -31,6 +31,39 @@ public class AuthController {
         this.emailCodeService = emailCodeService;
     }
 
+    @Operation(summary = "重置密码")
+    @PostMapping("/resetPassword")
+    public ResponseResult<Void> resetPassword(@RequestBody Map<String, String> body) {
+        String email       = body.get("email");
+        String emailCode   = body.get("emailCode");
+        String newPassword = body.get("newPassword");
+
+        // 参数校验
+        AssertUtil.throwTf(email == null || !email.matches("^[\\w.+-]+@[\\w-]+\\.[\\w.-]+$"),
+                ErrorCodeEnum.PARAM_ERROR, "邮箱格式不正确");
+        AssertUtil.throwTf(newPassword == null || newPassword.length() < 6,
+                ErrorCodeEnum.PARAM_ERROR, "新密码至少6位");
+        AssertUtil.throwTf(emailCode == null || !emailCodeService.verifyCode(email, emailCode),
+                ErrorCodeEnum.PARAM_ERROR, "验证码错误或已过期");
+
+        sysUserService.resetPassword(email, newPassword);
+        return ResponseResult.success(null);
+    }
+
+    @Operation(summary = "发送重置密码验证码")
+    @PostMapping("/sendResetCode")
+    public ResponseResult<Void> sendResetCode(@RequestBody Map<String, String> body) {
+        String email = body.get("email");
+        AssertUtil.throwTf(email == null || email.isBlank(), ErrorCodeEnum.PARAM_ERROR, "邮箱不能为空");
+
+        // 先确认这个邮箱对应的用户存在
+        SysUser user = sysUserService.getByEmail(email);
+        AssertUtil.throwTf(user == null, ErrorCodeEnum.USER_NOT_FOUND, "该邮箱未注册");
+
+        emailCodeService.sendCode(email);  // 复用已有的发送逻辑
+        return ResponseResult.success(null);
+    }
+
     @Operation(summary = "登录")
     @PostMapping("/login")
     public ResponseResult<LoginVO> login(@RequestBody LoginDTO loginDTO) {

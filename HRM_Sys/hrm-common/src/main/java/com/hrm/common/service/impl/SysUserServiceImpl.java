@@ -47,6 +47,17 @@ public class SysUserServiceImpl implements SysUserService {
     }
 
     @Override
+    public void resetPassword(String email, String newPassword) {
+        SysUser sysUser = sysUserMapper.selectByEmail(email);
+        AssertUtil.throwTf(sysUser == null, ErrorCodeEnum.USER_NOT_FOUND, "该邮箱未注册");
+
+        SysUser update = new SysUser();
+        update.setId(sysUser.getId());
+        update.setPassword(newPassword);
+        sysUserMapper.updateById(update);
+    }
+
+    @Override
     public PageInfo<SysUser> page(int pageNum, int pageSize) {
         return page(pageNum, pageSize, null, null, null, null);
     }
@@ -177,5 +188,10 @@ public class SysUserServiceImpl implements SysUserService {
         if (roleIds != null && !roleIds.isEmpty()) {
             sysUserRoleMapper.batchInsert(userId, roleIds);
         }
+    }
+
+    @Override
+    public SysUser getByEmail(String email) {
+        return sysUserMapper.selectByEmail(email);
     }
 }
