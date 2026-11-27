@@ -29,6 +29,11 @@
         <result column="post_name" property="postName"/>
     </resultMap>
 
+    <select id="selectByEmail" resultMap="SysUserMap">
+        select * from sys_user
+        where email = #{email} and is_deleted = 0
+    </select>
+
     <select id="selectList" resultMap="SysUserMap">
         select * from sys_user
         <where>

@@ -40,6 +40,7 @@
             text-align: center;
             padding: 50px 40px;
             overflow: hidden;
+            transition: background .35s ease;
         }
         .side::before, .side::after {
             content: '';
@@ -49,9 +50,39 @@
             border-radius: 50%;
             background: #eef1f5;
             z-index: 0;
+            transition: background .35s ease;
         }
         .side::before { top: -130px; left: -130px; }
         .side::after { bottom: -130px; right: -130px; }
+
+        .side.reset-side {
+            background: linear-gradient(135deg, #f0f9ff 0%, #fff 70%);
+        }
+        .side.reset-side::before,
+        .side.reset-side::after {
+            background: #dbeafe;
+        }
+        .side.reset-side .side-title {
+            color: #3b6ea5;
+        }
+        .side.reset-side .pill-btn {
+            background: #90cdf4;
+            border-color: #90cdf4;
+        }
+        .side.reset-side .pill-btn:hover {
+            background: #63b3ed;
+            border-color: #63b3ed;
+            box-shadow: 0 8px 20px rgba(144,205,244,.35);
+        }
+
+        .form-side.reset-form-side::before {
+            content: '';
+            position: absolute;
+            top: 0; left: 0;
+            width: 4px; height: 100%;
+            background: linear-gradient(180deg, #90cdf4, #dbeafe);
+        }
+        .form-side { position: relative; }
 
         .side-inner { position: relative; z-index: 1; max-width: 300px; }
         .side-title { font-size: 30px; font-weight: 800; color: #1f2430; letter-spacing: 1px; }
@@ -150,6 +181,60 @@
         }
         .submit-btn:hover { background: #3a59e0; transform: translateY(-1px); }
 
+        .submit-btn-warm {
+            background: #90cdf4;
+            box-shadow: 0 8px 22px rgba(144,205,244,.32);
+        }
+        .submit-btn-warm:hover {
+            background: #63b3ed;
+        }
+        .code-mini-warm {
+            color: #63b3ed;
+            background: #f0f9ff;
+        }
+        .code-mini-warm:hover:not(:disabled) {
+            background: #90cdf4;
+            color: #fff;
+        }
+
+        .forgot-title {
+            font-size: 24px;
+            color: #3b6ea5;
+        }
+        .forgot-banner {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            padding: 12px 20px;
+            margin-bottom: 20px;
+            background: #f0f9ff;
+            border: 1px solid #dbeafe;
+            border-radius: 10px;
+            font-size: 12.5px;
+            color: #5a8ab5;
+        }
+        .forgot-step {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .forgot-step b {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 20px; height: 20px;
+            border-radius: 50%;
+            background: #90cdf4;
+            color: #fff;
+            font-size: 11px;
+            font-weight: 700;
+        }
+        .forgot-arrow {
+            color: #90cdf4;
+            font-weight: 700;
+        }
+
         .back-home {
             position: absolute;
             top: 22px; left: 26px;
@@ -169,24 +254,29 @@
     <a href="/index.html" class="back-home">← 返回首页</a>
     <div id="app">
         <div class="auth-wrap">
-            <div class="side">
+            <div class="side" :class="{ 'reset-side': activeTab === 'reset' }">
                 <div class="side-inner">
                     <template v-if="activeTab === 'register'">
-                        <div class="side-title">Welcome Back !</div>
-                        <p class="side-desc">已有账号？点击下方按钮，登录你的员工账号</p>
-                        <button class="pill-btn" @click="activeTab = 'login'">SIGN IN</button>
-                    </template>
-                    <template v-else>
                         <div class="side-title">Hello, Friend !</div>
                         <p class="side-desc">填写个人信息，加入公司，开启你的 HRM 之旅</p>
+                        <button class="pill-btn" @click="activeTab = 'login'">SIGN IN</button>
+                    </template>
+                    <template v-else-if="activeTab === 'reset'">
+                        <div class="side-title">Remember now ?</div>
+                        <p class="side-desc">想起密码了？点击下方返回登录页面</p>
+                        <button class="pill-btn" @click="activeTab = 'login'">BACK TO LOGIN</button>
+                    </template>
+                    <template v-else>
+                        <div class="side-title">Welcome Back !</div>
+                        <p class="side-desc">已有账号？点击下方按钮，登录你的员工账号</p>
                         <button class="pill-btn" @click="activeTab = 'register'">SIGN UP</button>
                     </template>
                 </div>
             </div>
 
-            <div class="form-side">
+            <div class="form-side" :class="{ 'reset-form-side': activeTab === 'reset' }">
                 <template v-if="activeTab === 'register'">
-                    <div class="form-title">Create Account</div>
+                    <div class="form-title">注册账户</div>
                     <div class="social-row">
                         <span class="social-circle">f</span>
                         <span class="social-circle">in</span>
@@ -224,6 +314,40 @@
                     </el-form>
                 </template>
 
+                <template v-else-if="activeTab === 'reset'">
+                    <div class="form-title forgot-title">找回密码</div>
+                    <div class="forgot-banner">
+                        <span class="forgot-step"><b>1</b> 输入邮箱</span>
+                        <span class="forgot-arrow">→</span>
+                        <span class="forgot-step"><b>2</b> 邮箱验证码</span>
+                        <span class="forgot-arrow">→</span>
+                        <span class="forgot-step"><b>3</b> 设置新密码</span>
+                    </div>
+
+                    <el-form class="auth-form" :model="resetForm" label-width="78px">
+                        <el-form-item label="邮箱">
+                            <el-input v-model="resetForm.email" placeholder="请输入注册时的邮箱" clearable></el-input>
+                        </el-form-item>
+                        <el-form-item label="验证码">
+                            <div class="code-row">
+                                <el-input v-model="resetForm.emailCode" placeholder="请输入验证码" maxlength="6"></el-input>
+                                <button type="button" class="code-mini code-mini-warm" :disabled="resetCountdown > 0" @click="sendResetCode">
+                                    {{ resetCountdown > 0 ? resetCountdown + 's' : '获取验证码' }}
+                                </button>
+                            </div>
+                        </el-form-item>
+                        <el-form-item label="新密码">
+                            <el-input v-model="resetForm.newPassword" type="password" placeholder="至少6位" show-password></el-input>
+                        </el-form-item>
+                        <el-form-item label="确认密码">
+                            <el-input v-model="resetForm.confirmPassword" type="password" placeholder="再输一次" show-password></el-input>
+                        </el-form-item>
+                        <el-form-item>
+                            <el-button class="submit-btn submit-btn-warm" :loading="resetLoading" @click="resetPassword">确 认 重 置</el-button>
+                        </el-form-item>
+                    </el-form>
+                </template>
+
                 <template v-else>
                     <div class="form-title">HRM 员工客户端</div>
                     <div class="social-row">
@@ -241,7 +365,10 @@
                             <el-input v-model="loginForm.password" type="password" placeholder="请输入密码" show-password @keyup.enter="login"></el-input>
                         </el-form-item>
                         <el-form-item>
-                            <el-checkbox v-model="loginForm.remember">记住我（72小时）</el-checkbox>
+                            <div style="display:flex; justify-content:space-between; width:100%;">
+                                <el-checkbox v-model="loginForm.remember">记住我</el-checkbox>
+                                <span style="color:#4b6bf5; cursor:pointer; font-size:13px;" @click="activeTab = 'reset'">忘记密码？</span>
+                            </div>
                         </el-form-item>
                         <el-form-item>
                             <el-button class="submit-btn" :loading="loginLoading" @click="login">登 录</el-button>
@@ -372,10 +499,68 @@
                 }
             };
 
+            const resetLoading = ref(false);
+            const resetCountdown = ref(0);
+            let resetTimer = null;
+
+            const resetForm = reactive({
+                email: '',
+                emailCode: '',
+                newPassword: '',
+                confirmPassword: ''
+            });
+
+            const sendResetCode = async () => {
+                const email = resetForm.email;
+                if (!email) { ElMessage.warning('请先输入邮箱'); return; }
+                if (!/^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/.test(email)) {
+                    ElMessage.warning('邮箱格式不正确'); return;
+                }
+                try {
+                    const { data } = await axios.post('/auth/sendResetCode', { email });
+                    if (data.code === '200') {
+                        ElMessage.success('验证码已发送，请查收邮箱');
+                        resetCountdown.value = 60;
+                        resetTimer = setInterval(() => {
+                            resetCountdown.value--;
+                            if (resetCountdown.value <= 0) clearInterval(resetTimer);
+                        }, 1000);
+                    } else {
+                        ElMessage.error(data.message || '发送失败');
+                    }
+                } catch (e) {
+                    ElMessage.error('发送失败，请检查后台服务是否启动');
+                }
+            };
+
+            const resetPassword = async () => {
+                const { email, emailCode, newPassword, confirmPassword } = resetForm;
+                if (!email) { ElMessage.warning('请输入邮箱'); return; }
+                if (!emailCode) { ElMessage.warning('请输入验证码'); return; }
+                if (!newPassword || newPassword.length < 6) { ElMessage.warning('新密码至少6位'); return; }
+                if (newPassword !== confirmPassword) { ElMessage.warning('两次密码输入不一致'); return; }
+
+                resetLoading.value = true;
+                try {
+                    const { data } = await axios.post('/auth/resetPassword', { email, emailCode, newPassword });
+                    if (data.code === '200') {
+                        ElMessage.success('密码重置成功，请重新登录');
+                        activeTab.value = 'login';
+                        Object.assign(resetForm, { email: '', emailCode: '', newPassword: '', confirmPassword: '' });
+                    } else {
+                        ElMessage.error(data.message || '重置失败');
+                    }
+                } catch (e) {
+                    ElMessage.error('重置失败，请检查后台服务');
+                } finally {
+                    resetLoading.value = false;
+                }
+            };
+
             return {
-                activeTab,
-                loginForm, loginLoading, login,
-                regForm, regLoading, codeCountdown, sendCode, register
+                activeTab, loginForm, loginLoading, login,
+                regForm, regLoading, codeCountdown, sendCode, register,
+                resetForm, resetLoading, resetCountdown, sendResetCode, resetPassword
             };
         }
     }).use(ElementPlus).mount('#app');
