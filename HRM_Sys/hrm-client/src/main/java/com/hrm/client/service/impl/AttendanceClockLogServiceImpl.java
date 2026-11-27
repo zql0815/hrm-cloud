@@ -22,7 +22,7 @@ public class AttendanceClockLogServiceImpl implements AttendanceClockLogService 
     }
 
     @Override
-    public List<AttendanceClockLog> selectByUserAndDate(Integer userId, LocalDateTime startTime, LocalDateTime endTime) {
+    public List<AttendanceClockLog> selectByUserAndDate(Long userId, LocalDateTime startTime, LocalDateTime endTime) {
         return attendanceClockLogMapper.selectByUserAndDate(userId, startTime, endTime);
     }
 }

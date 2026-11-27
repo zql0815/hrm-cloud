@@ -19,6 +19,7 @@ public class GlobalConstant {
     public static final String ROLE_KEY_LEADER = "leader";
     public static final String ROLE_KEY_EMP = "emp";
 
+
     private GlobalConstant() {
     }
 }

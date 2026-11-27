@@ -14,7 +14,7 @@ public interface AttendanceClockLogMapper {
 
 
 
-    List<AttendanceClockLog> selectByUserAndDate(@Param("userId") Integer userId,
+    List<AttendanceClockLog> selectByUserAndDate(@Param("userId") Long userId,
                                                   @Param("startTime") LocalDateTime startTime,
                                                   @Param("endTime") LocalDateTime endTime);
 

@@ -9,7 +9,7 @@ import org.springframework.web.bind.annotation.*;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.time.LocalTime;
+
 import java.util.List;
 
 @RestController
@@ -32,7 +32,7 @@ public class AttendanceClockLogController {
      * GET /attendanceClockLog/list?userId=1&date=2026-11-27
      */
     @GetMapping("/list")
-    public ResponseResult<List<AttendanceClockLog>> list(@RequestParam Integer userId,
+    public ResponseResult<List<AttendanceClockLog>> list(@RequestParam Long userId,
                                                           @RequestParam @DateTimeFormat(pattern = "yyyy-MM-dd") LocalDate date) {
         LocalDateTime startTime = date.atStartOfDay();
         LocalDateTime endTime = date.plusDays(1).atStartOfDay();
