@@ -5,6 +5,7 @@ import com.hrm.common.config.GlobalConstant;
 import com.hrm.common.dto.LoginDTO;
 import com.hrm.common.dto.LoginVO;
 import com.hrm.common.dto.ResponseResult;
+import com.hrm.common.dto.SysUserQueryDTO;
 import com.hrm.common.entity.SysUser;
 import com.hrm.common.service.SysUserService;
 import com.hrm.common.utils.JwtTemplate;
@@ -34,15 +35,8 @@ public class SysUserController {
     }
 
     @GetMapping("/list")
-    public ResponseResult<PageInfo<SysUser>> list(
-            @RequestParam(defaultValue = "1") Integer pageNum,
-            @RequestParam(defaultValue = "10") Integer pageSize,
-            @RequestParam(required = false) String username,
-            @RequestParam(required = false) String realName,
-            @RequestParam(required = false) String phone,
-            @RequestParam(required = false) Integer status) {
-        PageInfo<SysUser> pageInfo = sysUserService.page(pageNum, pageSize, username, realName, phone, status);
-        return ResponseResult.success(pageInfo);
+    public ResponseResult<PageInfo<SysUser>> list(SysUserQueryDTO query) {
+        return ResponseResult.success(sysUserService.page(query));
     }
 
     @GetMapping("/{id}")

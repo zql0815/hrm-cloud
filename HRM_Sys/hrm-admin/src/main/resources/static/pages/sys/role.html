@@ -6,38 +6,56 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <link rel="stylesheet" href="https://unpkg.com/element-plus/dist/index.css">
     <style>
-        body { margin: 0; font-family: "Microsoft YaHei", sans-serif; background: #fff; }
-        .page-wrap { padding: 4px; }
-        .search-form { margin-bottom: 16px; }
-        .search-form .el-form-item { margin-bottom: 12px; }
+        body { margin: 0; font-family: "Microsoft YaHei", sans-serif; background: #f0f2f5; }
+        html, body, #app { height: 100%; }
+        .page { padding: 20px; }
+        .toolbar {
+            background: #fff;
+            padding: 16px 20px;
+            border-radius: 4px;
+            margin-bottom: 16px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            box-shadow: 0 1px 2px rgba(0,0,0,0.06);
+        }
+        .table-wrap {
+            background: #fff;
+            padding: 20px;
+            border-radius: 4px;
+            box-shadow: 0 1px 2px rgba(0,0,0,0.06);
+        }
+        .search-form { margin-bottom: 0; }
+        .search-form .el-form-item { margin-bottom: 0; }
     </style>
 </head>
 <body>
-<div id="app" class="page-wrap">
-    <el-form :model="searchForm" inline class="search-form">
-        <el-form-item label="角色名称">
-            <el-input v-model="searchForm.roleName" placeholder="请输入角色名称" clearable @keyup.enter="loadRoles"></el-input>
-        </el-form-item>
-        <el-form-item label="角色标识">
-            <el-input v-model="searchForm.roleKey" placeholder="请输入角色标识" clearable @keyup.enter="loadRoles"></el-input>
-        </el-form-item>
-        <el-form-item label="状态">
-            <el-select v-model="searchForm.status" placeholder="全部" clearable style="width:120px">
-                <el-option label="正常" :value="1"></el-option>
-                <el-option label="停用" :value="0"></el-option>
-            </el-select>
-        </el-form-item>
-        <el-form-item>
-            <el-button type="primary" @click="loadRoles">查询</el-button>
-            <el-button @click="resetSearch">重置</el-button>
-        </el-form-item>
-    </el-form>
+<div id="app">
+    <div class="page">
+        <div class="toolbar">
+            <el-form :model="searchForm" inline class="search-form">
+                <el-form-item label="角色名称">
+                    <el-input v-model="searchForm.roleName" placeholder="请输入角色名称" clearable @keyup.enter="loadRoles"></el-input>
+                </el-form-item>
+                <el-form-item label="角色标识">
+                    <el-input v-model="searchForm.roleKey" placeholder="请输入角色标识" clearable @keyup.enter="loadRoles"></el-input>
+                </el-form-item>
+                <el-form-item label="状态">
+                    <el-select v-model="searchForm.status" placeholder="全部" clearable style="width:120px">
+                        <el-option label="正常" :value="1"></el-option>
+                        <el-option label="停用" :value="0"></el-option>
+                    </el-select>
+                </el-form-item>
+                <el-form-item>
+                    <el-button type="primary" @click="loadRoles">查询</el-button>
+                    <el-button @click="resetSearch">重置</el-button>
+                </el-form-item>
+            </el-form>
+            <el-button type="primary" @click="openAddDialog">+ 新增角色</el-button>
+        </div>
 
-    <div style="margin-bottom:12px">
-        <el-button type="primary" @click="openAddDialog">新增角色</el-button>
-    </div>
-
-    <el-table :data="roleList" v-loading="loading" border stripe>
+        <div class="table-wrap">
+            <el-table :data="roleList" v-loading="loading" border stripe>
         <el-table-column prop="id" label="ID" width="70" align="center"></el-table-column>
         <el-table-column prop="roleName" label="角色名称" width="140"></el-table-column>
         <el-table-column prop="roleKey" label="角色标识" width="140"></el-table-column>
@@ -57,19 +75,21 @@
                 <el-button type="danger" size="small" link @click="handleDelete(scope.row)">删除</el-button>
             </template>
         </el-table-column>
-    </el-table>
+        </el-table>
 
-    <div style="margin-top:16px;display:flex;justify-content:flex-end">
-        <el-pagination
-            v-model:current-page="pageNum"
-            v-model:page-size="pageSize"
-            :page-sizes="[10, 20, 50, 100]"
-            :total="total"
-            layout="total, sizes, prev, pager, next, jumper"
-            background
-            @size-change="loadRoles"
-            @current-change="loadRoles">
-        </el-pagination>
+            <div style="margin-top:16px;display:flex;justify-content:flex-end">
+                <el-pagination
+                    v-model:current-page="pageNum"
+                    v-model:page-size="pageSize"
+                    :page-sizes="[10, 20, 50, 100]"
+                    :total="total"
+                    layout="total, sizes, prev, pager, next, jumper"
+                    background
+                    @size-change="loadRoles"
+                    @current-change="loadRoles">
+                </el-pagination>
+            </div>
+        </div>
     </div>
 
     <el-dialog v-model="dialogVisible" :title="dialogTitle" width="500px" destroy-on-close>

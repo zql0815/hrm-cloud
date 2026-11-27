@@ -5,6 +5,7 @@ import com.github.pagehelper.PageInfo;
 import com.hrm.common.config.GlobalConstant;
 import com.hrm.common.dto.LoginDTO;
 import com.hrm.common.dto.LoginVO;
+import com.hrm.common.dto.SysUserQueryDTO;
 import com.hrm.common.entity.SysRole;
 import com.hrm.common.entity.SysUser;
 import com.hrm.common.entity.SysUserRole;
@@ -58,20 +59,11 @@ public class SysUserServiceImpl implements SysUserService {
     }
 
     @Override
-    public PageInfo<SysUser> page(int pageNum, int pageSize) {
-        return page(pageNum, pageSize, null, null, null, null);
-    }
-
-    @Override
-    public PageInfo<SysUser> page(int pageNum, int pageSize, String username, String realName, String phone, Integer status) {
-        return page(pageNum, pageSize, username, realName, phone, status, null, null, null, null);
-    }
-
-    @Override
-    public PageInfo<SysUser> page(int pageNum, int pageSize, String username, String realName, String phone, Integer status,
-                                   String empNo, Long deptId, String hireDateStart, String hireDateEnd) {
-        PageHelper.startPage(pageNum, pageSize);
-        List<SysUser> sysUsers = sysUserMapper.selectList(username, realName, phone, status, empNo, deptId, hireDateStart, hireDateEnd);
+    public PageInfo<SysUser> page(SysUserQueryDTO query) {
+        PageHelper.startPage(query.getPageNum(), query.getPageSize());
+        List<SysUser> sysUsers = sysUserMapper.selectList(
+                query.getUsername(), query.getRealName(), query.getPhone(), query.getStatus(),
+                query.getEmpNo(), query.getDeptId(), query.getHireDateStart(), query.getHireDateEnd());
         return new PageInfo<>(sysUsers);
     }
 
