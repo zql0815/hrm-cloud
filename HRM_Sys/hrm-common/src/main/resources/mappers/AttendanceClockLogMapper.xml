@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.hrm.common.mapper.AttendanceClockLogMapper">
+
+    <resultMap id="clockLogMap" type="com.hrm.common.entity.AttendanceClockLog">
+        <id     column="id"            property="id"/>
+        <result column="attendance_id" property="attendanceId"/>
+        <result column="user_id"       property="userId"/>
+        <result column="clock_time"    property="clockTime"/>
+        <result column="clock_type"    property="clockType"/>
+        <result column="location"      property="location"/>
+        <result column="source"        property="source"/>
+        <result column="create_time"   property="createTime"/>
+    </resultMap>
+
+    <!-- 新增打卡记录 -->
+    <insert id="insert" parameterType="com.hrm.common.entity.AttendanceClockLog"
+            useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO attendance_clock_log
+        (attendance_id, user_id, clock_time, clock_type, location, source, create_time)
+        VALUES
+        (#{attendanceId}, #{userId}, #{clockTime}, #{clockType}, #{location}, #{source}, NOW())
+    </insert>
+
+    <!-- 查询某用户某天的所有打卡（按时间升序） -->
+    <select id="selectByUserAndDate" resultMap="clockLogMap">
+        SELECT * FROM attendance_clock_log
+        WHERE user_id = #{userId}
+          AND clock_time BETWEEN #{startTime} AND #{endTime}
+        ORDER BY clock_time ASC
+    </select>
+
+
+
+</mapper>
