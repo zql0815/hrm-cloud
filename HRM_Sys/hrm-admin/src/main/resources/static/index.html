@@ -133,8 +133,10 @@
 
             const avatarUrl = computed(() => avatar.value || '');
 
-            const axiosInstance = axios.create({
-                headers: { token: localStorage.getItem('token') || '' }
+            const axiosInstance = axios.create();
+            axiosInstance.interceptors.request.use(config => {
+                config.headers.token = localStorage.getItem('token') || '';
+                return config;
             });
 
             const pageMap = {
@@ -268,6 +270,7 @@
             };
 
             onMounted(() => {
+                // 从URL参数中获取token、username、roleKey
                 const params = new URLSearchParams(window.location.search);
                 const urlToken = params.get('token');
                 const urlUsername = params.get('username');
