@@ -1,0 +1,191 @@
+/* =====================================================================
+   HRM 员工门户 · 接口层
+   所有请求均按 hrm-client（端口 8080）现有 Controller 约定：
+   - 统一响应 { code, message, data }，成功 code = "200"
+   - 鉴权通过请求头 token 传递（登录后写入 localStorage）
+   - code 以 8 开头代表登录态失效，跳转登录页
+   ===================================================================== */
+(function () {
+    'use strict';
+
+    var TOKEN_KEY = 'token';
+
+    var http = axios.create({
+        baseURL: '',
+        timeout: 20000
+    });
+
+    http.interceptors.request.use(function (cfg) {
+        var token = localStorage.getItem(TOKEN_KEY);
+        if (token) cfg.headers.token = token;
+        return cfg;
+    }, function (err) {
+        return Promise.reject(err);
+    });
+
+    var redirecting = false;
+
+    http.interceptors.response.use(function (res) {
+        var body = res.data;
+
+        // 非统一响应体（例如静态资源）直接返回
+        if (!body || typeof body !== 'object' || !('code' in body)) return body;
+
+        var code = String(body.code);
+
+        if (code === '200') return body.data;
+
+        if (code.charAt(0) === '8') {
+            if (!redirecting) {
+                redirecting = true;
+                try {
+                    sessionStorage.setItem('hrm_auth_msg', body.message || '登录状态已失效，请重新登录');
+                } catch (e) { /* ignore */ }
+                setTimeout(function () {
+                    localStorage.removeItem(TOKEN_KEY);
+                    localStorage.removeItem('username');
+                    localStorage.removeItem('realName');
+                    localStorage.removeItem('userId');
+                    location.href = '/pages/login.html';
+                }, 1200);
+            }
+            return new Promise(function () { /* 中止后续 then */ });
+        }
+
+        var e = new Error(body.message || '请求失败');
+        e.code = code;
+        return Promise.reject(e);
+    }, function (error) {
+        var msg = '网络异常，请确认后端服务已启动';
+        if (error && error.response) msg = '请求失败（HTTP ' + error.response.status + '）';
+        var e = new Error(msg);
+        e.code = '-1';
+        e.original = error;
+        return Promise.reject(e);
+    });
+
+    /* ---------------- 登录态工具 ---------------- */
+    function decodeToken(token) {
+        try {
+            var part = String(token || '').split('.')[1];
+            if (!part) return {};
+            var b64 = part.replace(/-/g, '+').replace(/_/g, '/');
+            while (b64.length % 4) b64 += '=';
+            var text = atob(b64);
+            return JSON.parse(text);
+        } catch (e) {
+            return {};
+        }
+    }
+
+    function tokenExpired(token) {
+        var payload = decodeToken(token);
+        if (!payload.exp) return true;
+        return payload.exp * 1000 <= Date.now();
+    }
+
+    /* ---------------- 业务接口 ---------------- */
+
+    // 登录 / 注册
+    function login(username, password, remember) {
+        return http.post('/auth/login', { username: username, password: password, remember: !!remember });
+    }
+    function logout() {
+        return http.post('/auth/logout', {});
+    }
+    function sendEmailCode(email) {
+        return http.post('/auth/sendEmailCode', { email: email });
+    }
+    function register(payload) {
+        return http.post('/auth/register', payload);
+    }
+    function sendResetCode(email) {
+        return http.post('/auth/sendResetCode', { email: email });
+    }
+    function resetPassword(payload) {
+        return http.post('/auth/resetPassword', payload);
+    }
+
+    // 员工
+    function userList(params) {
+        return http.get('/system/user/list', { params: params || {} });
+    }
+    function userDetail(id) {
+        return http.get('/system/user/' + id);
+    }
+    function userAdd(user) {
+        return http.post('/system/user/add', user);
+    }
+    function userUpdate(user) {
+        return http.put('/system/user', user);
+    }
+    function userDelete(id) {
+        return http.delete('/system/user/' + id);
+    }
+    function uploadAvatar(file) {
+        var fd = new FormData();
+        fd.append('avatar', file);
+        return http.post('/system/user/avatar', fd, { headers: { 'Content-Type': 'multipart/form-data' } });
+    }
+
+    // 部门 / 岗位
+    function deptList() {
+        return http.get('/system/dept/list');
+    }
+    function postList() {
+        return http.get('/system/post/list');
+    }
+
+    // 加班
+    function overtimeAll() {
+        return http.get('/overtime/all/list');
+    }
+    function overtimeMine(userId) {
+        return http.get('/overtime/self/list', { params: { userId: userId } });
+    }
+    function overtimeDetail(id) {
+        return http.get('/overtime/' + id);
+    }
+    function overtimeApply(apply) {
+        return http.post('/overtime/apply', apply);
+    }
+    function overtimeReedit(apply) {
+        return http.put('/overtime/reedit', apply);
+    }
+    function overtimeCancel(id) {
+        return http.post('/overtime/cancel', { id: id });
+    }
+
+    // 出差
+    function tripPage(pageNum, pageSize) {
+        return http.get('/trip/all/list', { params: { pageNum: pageNum, pageSize: pageSize } });
+    }
+
+    window.API = {
+        TOKEN_KEY: TOKEN_KEY,
+        http: http,
+        decodeToken: decodeToken,
+        tokenExpired: tokenExpired,
+        login: login,
+        logout: logout,
+        sendEmailCode: sendEmailCode,
+        register: register,
+        sendResetCode: sendResetCode,
+        resetPassword: resetPassword,
+        userList: userList,
+        userDetail: userDetail,
+        userAdd: userAdd,
+        userUpdate: userUpdate,
+        userDelete: userDelete,
+        uploadAvatar: uploadAvatar,
+        deptList: deptList,
+        postList: postList,
+        overtimeAll: overtimeAll,
+        overtimeMine: overtimeMine,
+        overtimeDetail: overtimeDetail,
+        overtimeApply: overtimeApply,
+        overtimeReedit: overtimeReedit,
+        overtimeCancel: overtimeCancel,
+        tripPage: tripPage
+    };
+})();

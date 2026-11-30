@@ -12,9 +12,14 @@
         .search-form .el-form-item { margin-bottom: 12px; }
 
     </style>
+    <link rel="stylesheet" href="/css/admin.css">
 </head>
 <body>
 <div id="app" class="page-wrap">
+    <h2 class="adm-title">用户管理</h2>
+    <p class="adm-sub">账号、状态维护，可按用户名、姓名、手机号筛选。</p>
+
+    <div class="toolbar">
     <el-form :model="searchForm" inline class="search-form">
         <el-form-item label="用户名">
             <el-input v-model="searchForm.username" placeholder="请输入用户名" clearable @keyup.enter="loadUsers"></el-input>
@@ -36,7 +41,9 @@
             <el-button @click="resetSearch">重置</el-button>
         </el-form-item>
     </el-form>
+    </div>
 
+    <div class="table-wrap">
     <el-table :data="userList" v-loading="loading" border stripe>
         <el-table-column prop="id" label="ID" width="70" align="center"></el-table-column>
         <el-table-column prop="username" label="用户名" width="120"></el-table-column>
@@ -66,7 +73,7 @@
         </el-table-column>
     </el-table>
 
-    <div style="margin-top:16px;display:flex;justify-content:flex-end">
+    <div class="pager">
         <el-pagination
             v-model:current-page="pageNum"
             v-model:page-size="pageSize"
@@ -77,6 +84,7 @@
             @size-change="loadUsers"
             @current-change="loadUsers">
         </el-pagination>
+    </div>
     </div>
 
     <el-dialog v-model="dialogVisible" :title="dialogTitle" width="560px" destroy-on-close>
@@ -122,6 +130,7 @@
 
 <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
 <script src="https://unpkg.com/element-plus"></script>
+<script src="https://unpkg.com/element-plus/dist/locale/zh-cn.js"></script>
 <script src="https://unpkg.com/axios/dist/axios.min.js"></script>
 <script>
     const { createApp, ref, reactive, onMounted, computed, nextTick } = Vue;
@@ -291,7 +300,7 @@
                 submitForm, handleDelete
             };
         }
-    }).use(ElementPlus).mount('#app');
+    }).use(ElementPlus, { locale: ElementPlusLocaleZhCn }).mount('#app');
 </script>
 </body>
 </html>

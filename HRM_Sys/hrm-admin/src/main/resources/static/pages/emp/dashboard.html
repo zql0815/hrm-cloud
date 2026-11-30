@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>概览</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="stylesheet" href="https://unpkg.com/element-plus/dist/index.css">
+    <link rel="stylesheet" href="/css/admin.css">
+</head>
+<body>
+<div id="app" class="page">
+    <h2 class="adm-title">概览</h2>
+    <p class="adm-sub">在职、试用与部门分布来自系统人员与组织数据；后端尚未开放的模块显示为「—」。</p>
+
+    <div class="stat-grid">
+        <div class="adm-card stat-card">
+            <div class="s-label"><span class="dot" style="background:#14161A"></span>员工总数</div>
+            <div class="s-val">{{ stats.total }}<small>人</small></div>
+            <div class="s-foot">本月入职 {{ stats.newHire }} 人</div>
+        </div>
+        <div class="adm-card stat-card">
+            <div class="s-label"><span class="dot" style="background:var(--green)"></span>在职</div>
+            <div class="s-val">{{ stats.active }}<small>人</small></div>
+            <div class="s-foot">本月转正 {{ stats.formal }} 人</div>
+        </div>
+        <div class="adm-card stat-card">
+            <div class="s-label"><span class="dot" style="background:var(--amber)"></span>试用期</div>
+            <div class="s-val">{{ stats.probation }}<small>人</small></div>
+            <div class="s-foot">未填写转正日期</div>
+        </div>
+        <div class="adm-card stat-card">
+            <div class="s-label"><span class="dot" style="background:var(--red)"></span>离职 / 停用</div>
+            <div class="s-val">{{ stats.left }}<small>人</small></div>
+            <div class="s-foot">本月离职 {{ stats.resigned }} 人</div>
+        </div>
+    </div>
+
+    <div class="split-2">
+        <div class="col-left">
+        <div class="adm-card">
+            <div class="adm-row" style="margin-bottom:12px">
+                <div>
+                    <div style="font-size:13px;font-weight:650">部门人数分布</div>
+                    <div class="adm-muted" style="font-size:10.5px;margin-top:2px">按员工所属部门统计，共 {{ depts.length }} 个部门</div>
+                </div>
+            </div>
+            <div class="bar-list">
+                <div class="bar-row" v-for="d in deptBars" :key="d.name">
+                    <div class="bar-top">
+                        <span>{{ d.name }}</span>
+                        <span class="adm-muted">{{ d.count }} 人 · {{ d.pct }}%</span>
+                    </div>
+                    <div class="bar-track">
+                        <div class="bar-fill" :style="{ width: d.pct + '%', background: d.color }"></div>
+                    </div>
+                </div>
+                <div class="adm-muted" v-if="!deptBars.length" style="font-size:11.5px;padding:10px 0">暂无部门数据</div>
+            </div>
+        </div>
+
+        <div class="adm-card">
+            <div class="adm-row" style="margin-bottom:10px">
+                <div style="font-size:13px;font-weight:650">最新入职</div>
+                <span class="adm-spacer"></span>
+                <span class="adm-muted" style="font-size:10.5px">最多显示 6 人</span>
+            </div>
+            <table class="mini-table">
+                <thead><tr><th>员工</th><th>部门 / 岗位</th><th>入职日期</th><th>状态</th></tr></thead>
+                <tbody>
+                <tr v-for="u in latest" :key="u.id">
+                    <td>
+                        <span style="display:inline-flex;align-items:center;gap:8px">
+                            <span style="width:24px;height:24px;border-radius:50%;background:#EEF0F3;display:inline-flex;align-items:center;justify-content:center;font-size:10.5px;font-weight:600">
+                                {{ (u.realName || u.username || '?').charAt(0).toUpperCase() }}
+                            </span>
+                            {{ u.realName || u.username }}
+                        </span>
+                    </td>
+                    <td>{{ deptName(u) }} <span class="adm-muted">· {{ u.postName || '—' }}</span></td>
+                    <td>{{ (u.hireDate || '') ? String(u.hireDate).slice(0, 10) : '—' }}</td>
+                    <td>
+                        <el-tag size="small" :type="statusTag(u).type">{{ statusTag(u).text }}</el-tag>
+                    </td>
+                </tr>
+                </tbody>
+            </table>
+            <div class="adm-muted" v-if="!latest.length" style="font-size:11.5px;padding:12px 0">暂无员工数据</div>
+        </div>
+        </div>
+
+        <div class="adm-card">
+            <div style="font-size:13px;font-weight:650;margin-bottom:10px">申请概况</div>
+            <table class="mini-table">
+                <thead><tr><th>类型</th><th>总数</th><th>待审批</th><th>已通过</th></tr></thead>
+                <tbody>
+                <tr v-for="a in applyRows" :key="a.name">
+                    <td>{{ a.name }}</td>
+                    <td>{{ a.total }}</td>
+                    <td>{{ a.pending }}</td>
+                    <td>{{ a.approved }}</td>
+                </tr>
+                </tbody>
+            </table>
+            <div class="adm-muted" style="font-size:10.5px;line-height:1.7;margin-top:10px">
+                加班、出差读取现有记录；请假、补卡后端接口尚未开放，暂以「—」表示。
+            </div>
+        </div>
+    </div>
+
+    <div class="adm-card" style="margin-top:12px">
+        <div style="font-size:13px;font-weight:650;margin-bottom:10px">常用入口</div>
+        <div class="quick-grid">
+            <a class="quick" href="/pages/emp/info.html">
+                <span class="q-ico">档</span>
+                <div><b>员工档案</b><small>新增 · 编辑 · 删除</small></div>
+            </a>
+            <a class="quick" href="/pages/emp/approval.html">
+                <span class="q-ico">批</span>
+                <div><b>审批中心</b><small>加班 · 出差 · 请假 · 补卡</small></div>
+            </a>
+            <a class="quick" href="/pages/sys/post.html">
+                <span class="q-ico">岗</span>
+                <div><b>岗位管理</b><small>岗位编码与在岗人数</small></div>
+            </a>
+            <a class="quick" href="/pages/sys/role.html">
+                <span class="q-ico">权</span>
+                <div><b>角色管理</b><small>菜单与权限分配</small></div>
+            </a>
+        </div>
+    </div>
+</div>
+
+<script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+<script src="https://unpkg.com/element-plus"></script>
+<script src="https://unpkg.com/element-plus/dist/locale/zh-cn.js"></script>
+<script src="https://unpkg.com/axios/dist/axios.min.js"></script>
+<script>
+    const { createApp, ref, reactive, computed, onMounted } = Vue;
+
+    createApp({
+        setup() {
+            const axiosInstance = axios.create({
+                headers: { token: localStorage.getItem('token') || '' }
+            });
+
+            const users = ref([]);
+            const depts = ref([]);
+            const overtime = ref([]);
+            const trips = ref(null); // null 表示接口不可用
+
+            const monthOf = (v) => {
+                const s = String(v || '').slice(0, 7);
+                const d = new Date();
+                const now = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
+                return s === now;
+            };
+
+            const stats = computed(() => {
+                const list = users.value;
+                return {
+                    total: list.length,
+                    active: list.filter(u => u.status === 1 && !u.resignDate).length,
+                    probation: list.filter(u => !u.formalDate && !u.resignDate && u.status === 1).length,
+                    left: list.filter(u => !!u.resignDate || u.status === 0).length,
+                    newHire: list.filter(u => monthOf(u.hireDate)).length,
+                    formal: list.filter(u => monthOf(u.formalDate)).length,
+                    resigned: list.filter(u => monthOf(u.resignDate)).length
+                };
+            });
+
+            const deptName = (u) => {
+                if (u.deptName) return u.deptName;
+                const d = depts.value.find(x => x.id === u.deptId);
+                return d ? (d.deptName || d.name) : '未分配';
+            };
+
+            const deptBars = computed(() => {
+                const total = users.value.length || 1;
+                const colors = ['#12AC5F', '#EF8C25', '#D2582A', '#6E737B', '#8A9099'];
+                const map = {};
+                users.value.forEach(u => {
+                    const n = deptName(u);
+                    map[n] = (map[n] || 0) + 1;
+                });
+                return Object.keys(map)
+                    .map((name, i) => ({
+                        name,
+                        count: map[name],
+                        pct: Math.round(map[name] / total * 100),
+                        color: colors[i % colors.length]
+                    }))
+                    .sort((a, b) => b.count - a.count)
+                    .slice(0, 6);
+            });
+
+            const applyRows = computed(() => {
+                const stat = (list) => {
+                    const pending = list.filter(o => {
+                        const v = String(o.auditStatus == null ? 'pending' : o.auditStatus).toLowerCase();
+                        return ['pending', '', 'null'].indexOf(v) > -1;
+                    }).length;
+                    const approved = list.filter(o => ['1', 'pass', 'approved', '通过'].indexOf(String(o.auditStatus).toLowerCase()) > -1).length;
+                    return { total: list.length, pending, approved };
+                };
+                return [
+                    { name: '加班', ...stat(overtime.value) },
+                    { name: '出差', total: trips.value === null ? '—' : trips.value.length, pending: trips.value === null ? '—' : stat(trips.value).pending, approved: trips.value === null ? '—' : stat(trips.value).approved },
+                    { name: '请假', total: '—', pending: '—', approved: '—' },
+                    { name: '补卡', total: '—', pending: '—', approved: '—' }
+                ];
+            });
+
+            const latest = computed(() => {
+                const list = users.value.slice().sort((a, b) => String(b.hireDate || '').localeCompare(String(a.hireDate || '')));
+                return list.slice(0, 6);
+            });
+
+            const statusTag = (u) => {
+                if (u.resignDate) return { text: '离职', type: 'danger' };
+                if (u.status === 0) return { text: '停用', type: 'info' };
+                if (!u.formalDate) return { text: '试用', type: 'primary' };
+                return { text: '在职', type: 'success' };
+            };
+
+            const load = async () => {
+                try {
+                    const { data } = await axiosInstance.get('/system/user/list', { params: { pageNum: 1, pageSize: 500 } });
+                    if (data.code === '200') users.value = data.data.list || [];
+                } catch (e) { users.value = []; }
+
+                try {
+                    const { data } = await axiosInstance.get('/system/dept/list');
+                    if (data.code === '200') depts.value = data.data || [];
+                } catch (e) { depts.value = []; }
+
+                try {
+                    const { data } = await axiosInstance.get('/overtime/all/list');
+                    if (data.code === '200' && Array.isArray(data.data)) overtime.value = data.data;
+                } catch (e) { overtime.value = []; }
+
+                try {
+                    const { data } = await axiosInstance.get('/trip/all/list', { params: { pageNum: 1, pageSize: 500 } });
+                    if (data.code === '200' && data.data) trips.value = data.data.list || [];
+                    else trips.value = null;
+                } catch (e) { trips.value = null; }
+            };
+
+            onMounted(load);
+
+            return { users, depts, stats, deptBars, applyRows, latest, deptName, statusTag };
+        }
+    }).use(ElementPlus, { locale: ElementPlusLocaleZhCn }).mount('#app');
+</script>
+</body>
+</html>

@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>岗位管理</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="stylesheet" href="https://unpkg.com/element-plus/dist/index.css">
+    <style>
+        body { margin: 0; font-family: "Microsoft YaHei", sans-serif; background: #fff; }
+        .page-wrap { padding: 4px; }
+        .tip-bar { margin-bottom: 14px; }
+        .toolbar { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+    </style>
+    <link rel="stylesheet" href="/css/admin.css">
+</head>
+<body>
+<div id="app" class="page-wrap">
+    <h2 class="adm-title">岗位管理</h2>
+    <p class="adm-sub">维护岗位名称、编码与职级说明。后端岗位接口就绪前，数据保存在本机浏览器。</p>
+
+    <el-alert class="tip-bar" type="warning" :closable="false" show-icon
+              title="管理端岗位接口尚未开放，本页为静态演示：新增、编辑、删除仅保存在本机浏览器，刷新或换设备不会同步。">
+    </el-alert>
+
+    <div class="toolbar">
+        <div style="display:flex;align-items:center;gap:10px">
+            <el-input v-model="keyword" placeholder="搜索岗位名称 / 描述" clearable style="width:240px"></el-input>
+            <el-button @click="load">刷新</el-button>
+            <el-button type="primary" @click="openAdd">新增岗位</el-button>
+        </div>
+        <span style="font-size:11.5px;color:var(--ink-3)">共 {{ filtered.length }} 个岗位</span>
+    </div>
+
+    <div class="table-wrap">
+    <el-table :data="filtered" border stripe>
+        <el-table-column prop="id" label="ID" width="80" align="center"></el-table-column>
+        <el-table-column prop="name" label="岗位名称" width="180"></el-table-column>
+        <el-table-column prop="code" label="岗位编码" width="150"></el-table-column>
+        <el-table-column prop="desc" label="岗位描述" min-width="240" show-overflow-tooltip></el-table-column>
+        <el-table-column prop="count" label="在岗人数" width="110" align="center"></el-table-column>
+        <el-table-column label="操作" width="150" align="center">
+            <template #default="{ row }">
+                <el-button link type="primary" @click="openEdit(row)">编辑</el-button>
+                <el-button link type="danger" @click="remove(row)">删除</el-button>
+            </template>
+        </el-table-column>
+    </el-table>
+    </div>
+
+    <el-dialog v-model="dialogVisible" :title="dialogTitle" width="520px" destroy-on-close>
+        <el-form :model="form" label-width="88px">
+            <el-form-item label="岗位名称" required>
+                <el-input v-model="form.name" placeholder="例如：Java 开发工程师"></el-input>
+            </el-form-item>
+            <el-form-item label="岗位编码">
+                <el-input v-model="form.code" placeholder="例如：POST_JAVA"></el-input>
+            </el-form-item>
+            <el-form-item label="在岗人数">
+                <el-input-number v-model="form.count" :min="0" :max="9999"></el-input-number>
+            </el-form-item>
+            <el-form-item label="岗位描述">
+                <el-input v-model="form.desc" type="textarea" :rows="3" placeholder="职责范围、汇报关系等"></el-input>
+            </el-form-item>
+        </el-form>
+        <template #footer>
+            <el-button @click="dialogVisible = false">取消</el-button>
+            <el-button type="primary" @click="save">保存</el-button>
+        </template>
+    </el-dialog>
+</div>
+
+<script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+<script src="https://unpkg.com/element-plus"></script>
+<script src="https://unpkg.com/element-plus/dist/locale/zh-cn.js"></script>
+<script>
+    const { createApp, ref, reactive, computed, onMounted } = Vue;
+    const STORE_KEY = 'hrm_admin_posts_local';
+
+    createApp({
+        setup() {
+            const list = ref([]);
+            const keyword = ref('');
+            const dialogVisible = ref(false);
+            const dialogTitle = ref('新增岗位');
+            const form = reactive({ id: null, name: '', code: '', count: 0, desc: '' });
+
+            const seed = [
+                { id: 1, name: '人力资源专员', code: 'POST_HR', count: 3, desc: '招聘、入离职、员工关系' },
+                { id: 2, name: 'Java 开发工程师', code: 'POST_JAVA', count: 12, desc: '后端服务与接口开发' },
+                { id: 3, name: '前端开发工程师', code: 'POST_FE', count: 8, desc: '门户与管理端页面开发' },
+                { id: 4, name: '测试工程师', code: 'POST_QA', count: 4, desc: '功能测试与回归' }
+            ];
+
+            const load = () => {
+                try {
+                    const raw = localStorage.getItem(STORE_KEY);
+                    list.value = raw ? JSON.parse(raw) : seed.slice();
+                } catch (e) {
+                    list.value = seed.slice();
+                }
+                if (!localStorage.getItem(STORE_KEY)) {
+                    localStorage.setItem(STORE_KEY, JSON.stringify(list.value));
+                }
+            };
+
+            const persist = () => {
+                try { localStorage.setItem(STORE_KEY, JSON.stringify(list.value)); } catch (e) { /* ignore */ }
+            };
+
+            const filtered = computed(() => {
+                const kw = keyword.value.trim().toLowerCase();
+                if (!kw) return list.value;
+                return list.value.filter(p => ((p.name || '') + ' ' + (p.code || '') + ' ' + (p.desc || '')).toLowerCase().indexOf(kw) > -1);
+            });
+
+            const openAdd = () => {
+                dialogTitle.value = '新增岗位';
+                Object.assign(form, { id: null, name: '', code: '', count: 0, desc: '' });
+                dialogVisible.value = true;
+            };
+
+            const openEdit = (row) => {
+                dialogTitle.value = '编辑岗位';
+                Object.assign(form, { id: row.id, name: row.name, code: row.code, count: row.count, desc: row.desc });
+                dialogVisible.value = true;
+            };
+
+            const save = () => {
+                if (!form.name.trim()) {
+                    ElementPlus.ElMessage.warning('请填写岗位名称');
+                    return;
+                }
+                if (form.id) {
+                    const idx = list.value.findIndex(p => p.id === form.id);
+                    if (idx > -1) {
+                        list.value[idx] = { ...list.value[idx], ...form, name: form.name.trim() };
+                    }
+                } else {
+                    const maxId = list.value.reduce((m, p) => Math.max(m, p.id || 0), 0);
+                    list.value.push({ ...form, id: maxId + 1, name: form.name.trim() });
+                }
+                persist();
+                dialogVisible.value = false;
+                ElementPlus.ElMessage.success('已保存到本机（接口未接入）');
+            };
+
+            const remove = async (row) => {
+                try {
+                    await ElementPlus.ElMessageBox.confirm('确认删除岗位「' + row.name + '」？', '提示', { type: 'warning' });
+                    list.value = list.value.filter(p => p.id !== row.id);
+                    persist();
+                    ElementPlus.ElMessage.success('已删除');
+                } catch (e) { /* 取消 */ }
+            };
+
+            onMounted(load);
+
+            return { list, keyword, filtered, dialogVisible, dialogTitle, form, load, openAdd, openEdit, save, remove };
+        }
+    }).use(ElementPlus, { locale: ElementPlusLocaleZhCn }).mount('#app');
+</script>
+</body>
+</html>

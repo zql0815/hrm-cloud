@@ -24,20 +24,26 @@
             border-radius: 4px;
             box-shadow: 0 1px 2px rgba(0,0,0,0.06);
         }
-        .emp-name-cell { font-weight: 500; color: #303133; }
+        .emp-name-cell { font-weight: 500; color: var(--ink); }
         .emp-info-inline { display: flex; align-items: center; gap: 10px; }
         .action-btns { display: flex; gap: 8px; }
+        .search-row .el-date-editor { width: 260px !important; }
+        .pager { display: flex; justify-content: flex-end; margin-top: 12px; }
     </style>
+    <link rel="stylesheet" href="/css/admin.css">
 </head>
 <body>
 <div id="app">
     <div class="page">
+        <h2 class="adm-title">员工档案</h2>
+        <p class="adm-sub">人事信息维护入口：新增、编辑、删除员工档案，可按姓名、工号、手机号、部门与入职时间筛选。</p>
+
         <div class="toolbar">
             <div class="toolbar-row">
                 <div class="search-row">
-                    <el-input v-model="searchForm.realName" placeholder="真实姓名" clearable style="width:160px" @keyup.enter="loadList"></el-input>
-                    <el-input v-model="searchForm.empNo" placeholder="员工编号" clearable style="width:140px" @keyup.enter="loadList"></el-input>
-                    <el-input v-model="searchForm.phone" placeholder="手机号" clearable style="width:150px" @keyup.enter="loadList"></el-input>
+                    <el-input v-model="searchForm.realName" placeholder="真实姓名" clearable style="width:150px" @keyup.enter="loadList"></el-input>
+                    <el-input v-model="searchForm.empNo" placeholder="员工编号" clearable style="width:130px" @keyup.enter="loadList"></el-input>
+                    <el-input v-model="searchForm.phone" placeholder="手机号" clearable style="width:140px" @keyup.enter="loadList"></el-input>
                     <el-tree-select
                         v-model="searchForm.deptId"
                         :data="deptTree"
@@ -46,9 +52,9 @@
                         clearable
                         check-strictly
                         node-key="id"
-                        style="width:180px">
+                        style="width:160px">
                     </el-tree-select>
-                    <el-select v-model="searchForm.status" placeholder="状态" clearable style="width:110px">
+                    <el-select v-model="searchForm.status" placeholder="状态" clearable style="width:100px">
                         <el-option label="正常" :value="1"></el-option>
                         <el-option label="停用" :value="0"></el-option>
                     </el-select>
@@ -58,13 +64,14 @@
                         range-separator="至"
                         start-placeholder="入职开始"
                         end-placeholder="入职结束"
-                        value-format="YYYY-MM-DD"
-                        style="width:260px">
+                        value-format="YYYY-MM-DD">
                     </el-date-picker>
+                </div>
+                <div class="toolbar-actions">
                     <el-button type="primary" @click="loadList">查询</el-button>
                     <el-button @click="resetSearch">重置</el-button>
+                    <el-button type="primary" @click="openAdd">+ 新增员工</el-button>
                 </div>
-                <el-button type="primary" @click="openAdd">+ 新增员工</el-button>
             </div>
         </div>
 
@@ -130,7 +137,7 @@
                 </el-table-column>
             </el-table>
 
-            <div style="margin-top:16px;display:flex;justify-content:flex-end">
+            <div class="pager">
                 <el-pagination
                     v-model:current-page="pageNum"
                     v-model:page-size="pageSize"
@@ -257,6 +264,7 @@
 
 <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
 <script src="https://unpkg.com/element-plus"></script>
+<script src="https://unpkg.com/element-plus/dist/locale/zh-cn.js"></script>
 <script src="https://unpkg.com/axios/dist/axios.min.js"></script>
 <script>
     const { createApp, ref, reactive, onMounted, nextTick } = Vue;
@@ -493,7 +501,7 @@
                 openAdd, openEdit, handleSubmit, handleDelete
             };
         }
-    }).use(ElementPlus).mount('#app');
+    }).use(ElementPlus, { locale: ElementPlusLocaleZhCn }).mount('#app');
 </script>
 </body>
 </html>

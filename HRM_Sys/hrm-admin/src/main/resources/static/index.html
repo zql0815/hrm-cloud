@@ -2,170 +2,121 @@
 <html lang="zh-CN">
 <head>
     <meta charset="UTF-8">
-    <title>HRM 管理员端</title>
+    <title>HRM 管理端</title>
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <link rel="stylesheet" href="https://unpkg.com/element-plus/dist/index.css">
-    <style>
-        body { margin: 0; font-family: "Microsoft YaHei", sans-serif; }
-        html, body, #app { height: 100%; }
-        .layout { height: 100vh; }
-        .aside {
-            background: #304156;
-            color: #fff;
-            transition: width 0.3s;
-            overflow-x: hidden;
-        }
-        .logo {
-            height: 60px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            color: #fff;
-            font-size: 18px;
-            font-weight: bold;
-            background: #2b3a4f;
-            letter-spacing: 2px;
-        }
-        .el-menu { border-right: none !important; }
-        .el-menu-item, .el-sub-menu__title {
-            color: #bfcbd9 !important;
-        }
-        .el-menu-item:hover, .el-sub-menu__title:hover {
-            background: #263445 !important;
-            color: #fff !important;
-        }
-        .el-menu-item.is-active {
-            background: #409eff !important;
-            color: #fff !important;
-        }
-        .header {
-            background: #fff;
-            border-bottom: 1px solid #e6e6e6;
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            padding: 0 20px;
-        }
-        .main-wrap { background: #f0f2f5; padding: 16px; overflow: hidden; }
-        .main-wrap iframe {
-            width: 100%;
-            height: calc(100vh - 96px);
-            border: none;
-            background: #fff;
-            border-radius: 4px;
-            box-shadow: 0 1px 2px rgba(0,0,0,0.06);
-        }
-        .collapse-btn { cursor: pointer; font-size: 20px; color: #606266; }
-        .user-info { display: flex; align-items: center; gap: 12px; color: #606266; }
-        .avatar-wrap { position: relative; cursor: pointer; }
-        .avatar-wrap .avatar-tip {
-            position: absolute; bottom: -24px; left: 50%; transform: translateX(-50%);
-            font-size: 11px; color: #333; background: #fff; padding: 2px 6px;
-            border-radius: 4px; white-space: nowrap; opacity: 0; transition: opacity .2s;
-            pointer-events: none; box-shadow: 0 2px 6px rgba(0,0,0,.15);
-        }
-        .avatar-wrap:hover .avatar-tip { opacity: 1; }
-        .empty-page {
-            height: calc(100vh - 96px);
-            background: #fff;
-            border-radius: 4px;
-            box-shadow: 0 1px 2px rgba(0,0,0,0.06);
-            display: flex;
-            align-items: center;
-            justify-content: center;
-        }
-    </style>
+    <link rel="stylesheet" href="/css/admin.css">
 </head>
 <body>
 <div id="app">
-    <el-container class="layout">
-<!--        侧边栏菜单 -->
-        <el-aside :width="collapsed ? '64px' : '220px'" class="aside">
-            <div class="logo">{{ collapsed ? 'HRM' : 'HRM 管理系统' }}</div>
-            <el-menu
-                :default-active="activeMenu"
-                :collapse="collapsed"
-                :collapse-transition="false"
-                background-color="#304156"
-                text-color="#bfcbd9"
-                active-text-color="#ffffff"
-                @select="handleMenuSelect">
-                <template v-for="menu in menuTree" :key="menu.id">
-                    <el-sub-menu v-if="hasVisibleChildren(menu)" :index="String(menu.id)">
-                        <template #title>
-                            <el-icon v-if="menu.icon"><component :is="'icon-' + menu.icon" /></el-icon>
-                            <span>{{ menu.menuName }}</span>
-                        </template>
-                        <template v-for="child in menu.children" :key="child.id">
-                            <el-sub-menu v-if="hasVisibleChildren(child)" :index="String(child.id)">
-                                <template #title>
-                                    <el-icon v-if="child.icon"><component :is="'icon-' + child.icon" /></el-icon>
-                                    <span>{{ child.menuName }}</span>
-                                </template>
+    <div class="adm-shell">
+        <!-- 侧栏 -->
+        <aside class="adm-rail" :class="{ collapsed: collapsed }">
+            <div class="adm-brand">
+                <span class="mark">
+                    <svg viewBox="0 0 24 24">
+                        <rect x="4" y="4" width="7" height="7" rx="1.6"></rect>
+                        <rect x="13" y="4" width="7" height="7" rx="1.6" opacity=".55"></rect>
+                        <rect x="4" y="13" width="7" height="7" rx="1.6" opacity=".55"></rect>
+                        <rect x="13" y="13" width="7" height="7" rx="1.6"></rect>
+                    </svg>
+                </span>
+                <div class="word">
+                    <b>hrm</b>
+                    <small>Admin Console</small>
+                </div>
+            </div>
+
+            <div class="menu-cap">MENU</div>
+
+            <div class="adm-nav">
+                <el-menu
+                    :default-active="activeMenu"
+                    :collapse="collapsed"
+                    :collapse-transition="false"
+                    @select="handleMenuSelect">
+                    <template v-for="menu in menuTree" :key="menu.id">
+                        <el-sub-menu v-if="hasVisibleChildren(menu)" :index="String(menu.id)">
+                            <template #title>
+                                <span>{{ menu.menuName }}</span>
+                            </template>
+                            <template v-for="child in menu.children" :key="child.id">
+                                <el-sub-menu v-if="hasVisibleChildren(child)" :index="String(child.id)">
+                                    <template #title>
+                                        <span>{{ child.menuName }}</span>
+                                    </template>
+                                    <el-menu-item
+                                        v-for="gc in child.children"
+                                        :key="gc.id"
+                                        :index="gc.path ? gc.path : String(gc.id)">
+                                        <span>{{ gc.menuName }}</span>
+                                    </el-menu-item>
+                                </el-sub-menu>
                                 <el-menu-item
-                                    v-for="gc in child.children"
-                                    :key="gc.id"
-                                    :index="gc.path ? gc.path : String(gc.id)">
-                                    <el-icon v-if="gc.icon"><component :is="'icon-' + gc.icon" /></el-icon>
-                                    <span>{{ gc.menuName }}</span>
+                                    v-else
+                                    :index="child.path ? child.path : String(child.id)">
+                                    <span>{{ child.menuName }}</span>
                                 </el-menu-item>
-                            </el-sub-menu>
-                            <el-menu-item
-                                v-else
-                                :index="child.path ? child.path : String(child.id)">
-                                <el-icon v-if="child.icon"><component :is="'icon-' + child.icon" /></el-icon>
-                                <span>{{ child.menuName }}</span>
-                            </el-menu-item>
-                        </template>
-                    </el-sub-menu>
-                    <el-menu-item v-else :index="menu.path ? menu.path : String(menu.id)">
-                        <el-icon v-if="menu.icon"><component :is="'icon-' + menu.icon" /></el-icon>
-                        <span>{{ menu.menuName }}</span>
-                    </el-menu-item>
-                </template>
-            </el-menu>
-        </el-aside>
+                            </template>
+                        </el-sub-menu>
+                        <el-menu-item v-else :index="menu.path ? menu.path : String(menu.id)">
+                            <span>{{ menu.menuName }}</span>
+                        </el-menu-item>
+                    </template>
+                </el-menu>
+            </div>
 
-        <el-container>
-            <el-header class="header">
-                <div style="display:flex;align-items:center;gap:16px">
-                    <span class="collapse-btn" @click="collapsed = !collapsed">
-                        {{ collapsed ? '☰' : '✕' }}
+            <div class="adm-rail-foot">
+                <div class="adm-workcard">
+                    <span class="ava">
+                        <img v-if="avatarUrl" :src="avatarUrl" alt="">
+                        <span v-else>{{ (username || 'A').charAt(0).toUpperCase() }}</span>
                     </span>
-                    <el-breadcrumb separator="/">
-                        <el-breadcrumb-item :to="{ path: '/' }">首页</el-breadcrumb-item>
-                        <el-breadcrumb-item v-if="currentMenu">{{ currentMenu }}</el-breadcrumb-item>
-                    </el-breadcrumb>
-                </div>
-                <div class="user-info">
-                    <el-tag type="info" size="small">{{ roleKey }}</el-tag>
-                    <span>{{ username }}</span>
-                    <div class="avatar-wrap" @click="$refs.fileInput.click()">
-                        <el-avatar :size="34" :src="avatarUrl">
-                            {{ username ? username.charAt(0).toUpperCase() : 'U' }}
-                        </el-avatar>
-                        <span class="avatar-tip">点击上传头像</span>
-                        <input ref="fileInput" type="file" accept="image/*"
-                               style="display:none" @change="onAvatarChange">
+                    <div class="txt">
+                        <b>{{ username || '管理员' }}</b>
+                        <small>{{ (roleKey || 'admin').toUpperCase() }}</small>
                     </div>
-                    <el-button size="small" type="danger" plain @click="logout">退出</el-button>
                 </div>
-            </el-header>
+            </div>
+        </aside>
 
-            <el-main class="main-wrap">
-                <iframe v-if="currentPageSrc" :src="currentPageSrc" :key="activeMenu"></iframe>
-                <div v-else class="empty-page">
-                    <el-empty description="欢迎使用 HRM 管理系统，请从左侧选择功能菜单"></el-empty>
+        <!-- 主区 -->
+        <div class="adm-main">
+            <header class="adm-top">
+                <div class="toggle" @click="collapsed = !collapsed" :title="collapsed ? '展开菜单' : '收起菜单'">
+                    <span>{{ collapsed ? '»' : '☰' }}</span>
                 </div>
-            </el-main>
-        </el-container>
-    </el-container>
+                <div class="adm-crumb">
+                    <a href="javascript:;" @click="goHome">首页</a>
+                    <span v-if="currentMenu"> / <b>{{ currentMenu }}</b></span>
+                </div>
+
+                <div class="adm-top-right">
+                    <span class="adm-role">{{ (roleKey || 'admin').toUpperCase() }}</span>
+                    <div class="adm-user" @click="$refs.fileInput.click()" title="点击更换头像">
+                        <span class="ava">
+                            <img v-if="avatarUrl" :src="avatarUrl" alt="">
+                            <span v-else>{{ (username || 'A').charAt(0).toUpperCase() }}</span>
+                        </span>
+                        <span>{{ username || '管理员' }}</span>
+                    </div>
+                    <input ref="fileInput" type="file" accept="image/*" style="display:none" @change="onAvatarChange">
+                    <button class="adm-logout" @click="logout">退出</button>
+                </div>
+            </header>
+
+            <div class="adm-content">
+                <iframe class="adm-frame" v-if="currentPageSrc" :src="currentPageSrc" :key="activeMenu"></iframe>
+                <div class="adm-empty" v-else>从左侧选择功能菜单</div>
+            </div>
+        </div>
+    </div>
 </div>
 
 <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
-    <script src="https://unpkg.com/element-plus"></script>
-    <script src="https://unpkg.com/@element-plus/icons-vue"></script>
-    <script src="https://unpkg.com/axios/dist/axios.min.js"></script>
+<script src="https://unpkg.com/element-plus"></script>
+<script src="https://unpkg.com/@element-plus/icons-vue"></script>
+<script src="https://unpkg.com/axios/dist/axios.min.js"></script>
 <script>
     const { createApp, ref, computed, onMounted } = Vue;
 
@@ -176,42 +127,87 @@
             const avatar = ref('');
             const menuTree = ref([]);
             const collapsed = ref(false);
-            const activeMenu = ref('/system/user');
+            const activeMenu = ref('/emp/dashboard');
             const currentMenu = ref('');
             const fileInput = ref(null);
 
             const avatarUrl = computed(() => avatar.value || '');
 
-            const axiosInstance = axios.create();
-            axiosInstance.interceptors.request.use(config => {
-                const token = localStorage.getItem('token');
-                if (token) config.headers.token = token;
-                return config;
+            const axiosInstance = axios.create({
+                headers: { token: localStorage.getItem('token') || '' }
             });
 
             const pageMap = {
+                '/emp/dashboard': '/pages/emp/dashboard.html',
                 '/system/user': '/pages/sys/user.html',
+                '/emp/info': '/pages/emp/info.html',
                 '/system/role': '/pages/sys/role.html',
                 '/system/dept': '/pages/sys/dept.html',
-                '/emp/info': '/pages/emp/info.html'
+                '/system/post': '/pages/sys/post.html',
+                '/emp/approval': '/pages/emp/approval.html'
             };
 
-            const hasVisibleChildren = (menu) => {
-                return !!(menu.children && menu.children.length > 0);
+            // 菜单来自数据库，路径不一定和 pageMap 完全一致：按关键字兜底
+            const guessPage = (path) => {
+                const p = String(path || '').toLowerCase();
+                if (p.indexOf('overtime') > -1 || p.indexOf('trip') > -1 || p.indexOf('leave') > -1 ||
+                    p.indexOf('clock') > -1 || p.indexOf('approval') > -1 || p.indexOf('audit') > -1) {
+                    return '/pages/emp/approval.html';
+                }
+                if (p.indexOf('post') > -1) return '/pages/sys/post.html';
+                if (p.indexOf('dashboard') > -1 || p.indexOf('index') > -1 || p.indexOf('home') > -1) return '/pages/emp/dashboard.html';
+                if (p.indexOf('info') > -1 || p.indexOf('emp') > -1) return '/pages/emp/info.html';
+                return '';
             };
 
-            const currentPageSrc = computed(() => pageMap[activeMenu.value] || '');
+            const hasVisibleChildren = (menu) => !!(menu.children && menu.children.length);
+
+            const currentPageSrc = computed(() => pageMap[activeMenu.value] || guessPage(activeMenu.value) || '');
+
+            // 数据库菜单未必包含这几个入口，补齐固定项，保证业务可进入
+            const EXT_MENUS = [
+                { id: 'ext-overview', menuName: '概览', path: '/emp/dashboard' },
+                {
+                    id: 'ext-hr', menuName: '员工事务', path: '',
+                    children: [{ id: 'ext-approval', menuName: '审批中心', path: '/emp/approval' }]
+                },
+                {
+                    id: 'ext-sys', menuName: '组织设置', path: '',
+                    children: [{ id: 'ext-post', menuName: '岗位管理', path: '/system/post' }]
+                }
+            ];
+
+            const mergeExtMenus = (tree) => {
+                const out = (tree || []).slice();
+                const paths = new Set();
+                const walk = (arr) => arr.forEach(m => {
+                    if (m.path) paths.add(m.path);
+                    if (m.children) walk(m.children);
+                });
+                walk(out);
+                EXT_MENUS.forEach(ext => {
+                    if (!ext.children) {
+                        if (!paths.has(ext.path)) out.unshift(ext);
+                        return;
+                    }
+                    const missing = ext.children.filter(c => !paths.has(c.path));
+                    if (missing.length) out.push({ ...ext, children: missing });
+                });
+                return out;
+            };
 
             const loadMenuTree = async () => {
                 try {
                     const { data } = await axiosInstance.get('/system/role/myMenuTree');
                     if (data.code === '200') {
-                        menuTree.value = data.data || [];
-                        currentMenu.value = findMenuName(menuTree.value, activeMenu.value) || '';
+                        menuTree.value = mergeExtMenus(data.data || []);
+                    } else {
+                        menuTree.value = mergeExtMenus([]);
                     }
                 } catch (e) {
-                    console.error('加载菜单失败', e);
+                    menuTree.value = mergeExtMenus([]);
                 }
+                currentMenu.value = findMenuName(menuTree.value, activeMenu.value) || '';
             };
 
             const findMenuName = (tree, path) => {
@@ -230,6 +226,11 @@
                 currentMenu.value = findMenuName(menuTree.value, index) || '';
             };
 
+            const goHome = () => {
+                activeMenu.value = '/emp/dashboard';
+                currentMenu.value = findMenuName(menuTree.value, '/emp/dashboard') || '概览';
+            };
+
             const onAvatarChange = async (e) => {
                 const file = e.target.files[0];
                 if (!file) return;
@@ -238,16 +239,21 @@
                 fd.append('avatar', file);
 
                 try {
-                    const { data } = await axiosInstance.post('/system/user/avatar', fd);
+                    const { data } = await axios.post('/system/user/avatar', fd, {
+                        headers: {
+                            token: localStorage.getItem('token'),
+                            'Content-Type': 'multipart/form-data'
+                        }
+                    });
                     if (data.code === '200') {
                         avatar.value = data.data;
                         localStorage.setItem('avatar', data.data);
-                        ElementPlus.ElMessage.success('头像更新成功');
+                        ElementPlus.ElMessage.success('头像已更新');
                     } else {
                         ElementPlus.ElMessage.error(data.message || '上传失败');
                     }
                 } catch (err) {
-                    ElementPlus.ElMessage.error('上传失败，请检查网络');
+                    ElementPlus.ElMessage.error('上传失败，请检查服务是否启动');
                 }
 
                 e.target.value = '';
@@ -262,15 +268,6 @@
             };
 
             onMounted(() => {
-                const params = new URLSearchParams(window.location.search);
-                if (params.get('token')) {
-                    localStorage.setItem('token', params.get('token'));
-                    if (params.get('username')) localStorage.setItem('username', params.get('username'));
-                    if (params.get('roleKey')) localStorage.setItem('roleKey', params.get('roleKey'));
-                    if (params.get('avatar')) localStorage.setItem('avatar', params.get('avatar'));
-                    window.history.replaceState({}, '', window.location.pathname);
-                }
-
                 const token = localStorage.getItem('token');
                 if (!token) {
                     window.location.href = '/pages/login.html';
@@ -285,7 +282,7 @@
             return {
                 username, roleKey, avatar, avatarUrl, fileInput, menuTree, collapsed,
                 activeMenu, currentMenu, currentPageSrc,
-                handleMenuSelect, onAvatarChange, logout, hasVisibleChildren
+                handleMenuSelect, goHome, onAvatarChange, logout, hasVisibleChildren
             };
         }
     }).use(ElementPlus).use(ElementPlusIconsVue).mount('#app');

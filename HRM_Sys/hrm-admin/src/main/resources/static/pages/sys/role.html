@@ -6,56 +6,44 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <link rel="stylesheet" href="https://unpkg.com/element-plus/dist/index.css">
     <style>
-        body { margin: 0; font-family: "Microsoft YaHei", sans-serif; background: #f0f2f5; }
-        html, body, #app { height: 100%; }
-        .page { padding: 20px; }
-        .toolbar {
-            background: #fff;
-            padding: 16px 20px;
-            border-radius: 4px;
-            margin-bottom: 16px;
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            box-shadow: 0 1px 2px rgba(0,0,0,0.06);
-        }
-        .table-wrap {
-            background: #fff;
-            padding: 20px;
-            border-radius: 4px;
-            box-shadow: 0 1px 2px rgba(0,0,0,0.06);
-        }
-        .search-form { margin-bottom: 0; }
-        .search-form .el-form-item { margin-bottom: 0; }
+        body { margin: 0; font-family: "Microsoft YaHei", sans-serif; background: #fff; }
+        .page-wrap { padding: 4px; }
+        .search-form { margin-bottom: 16px; }
+        .search-form .el-form-item { margin-bottom: 12px; }
     </style>
+    <link rel="stylesheet" href="/css/admin.css">
 </head>
 <body>
-<div id="app">
-    <div class="page">
-        <div class="toolbar">
-            <el-form :model="searchForm" inline class="search-form">
-                <el-form-item label="角色名称">
-                    <el-input v-model="searchForm.roleName" placeholder="请输入角色名称" clearable @keyup.enter="loadRoles"></el-input>
-                </el-form-item>
-                <el-form-item label="角色标识">
-                    <el-input v-model="searchForm.roleKey" placeholder="请输入角色标识" clearable @keyup.enter="loadRoles"></el-input>
-                </el-form-item>
-                <el-form-item label="状态">
-                    <el-select v-model="searchForm.status" placeholder="全部" clearable style="width:120px">
-                        <el-option label="正常" :value="1"></el-option>
-                        <el-option label="停用" :value="0"></el-option>
-                    </el-select>
-                </el-form-item>
-                <el-form-item>
-                    <el-button type="primary" @click="loadRoles">查询</el-button>
-                    <el-button @click="resetSearch">重置</el-button>
-                </el-form-item>
-            </el-form>
+<div id="app" class="page-wrap">
+    <h2 class="adm-title">角色管理</h2>
+    <p class="adm-sub">角色决定登录后的菜单与权限范围；可在此新增角色、分配菜单。</p>
+
+    <div class="toolbar">
+        <el-form :model="searchForm" inline class="search-form">
+            <el-form-item label="角色名称">
+                <el-input v-model="searchForm.roleName" placeholder="请输入角色名称" clearable @keyup.enter="loadRoles"></el-input>
+            </el-form-item>
+            <el-form-item label="角色标识">
+                <el-input v-model="searchForm.roleKey" placeholder="请输入角色标识" clearable @keyup.enter="loadRoles"></el-input>
+            </el-form-item>
+            <el-form-item label="状态">
+                <el-select v-model="searchForm.status" placeholder="全部" clearable style="width:120px">
+                    <el-option label="正常" :value="1"></el-option>
+                    <el-option label="停用" :value="0"></el-option>
+                </el-select>
+            </el-form-item>
+            <el-form-item>
+                <el-button type="primary" @click="loadRoles">查询</el-button>
+                <el-button @click="resetSearch">重置</el-button>
+            </el-form-item>
+        </el-form>
+        <div class="toolbar-actions">
             <el-button type="primary" @click="openAddDialog">+ 新增角色</el-button>
         </div>
+    </div>
 
-        <div class="table-wrap">
-            <el-table :data="roleList" v-loading="loading" border stripe>
+    <div class="table-wrap">
+    <el-table :data="roleList" v-loading="loading" border stripe>
         <el-table-column prop="id" label="ID" width="70" align="center"></el-table-column>
         <el-table-column prop="roleName" label="角色名称" width="140"></el-table-column>
         <el-table-column prop="roleKey" label="角色标识" width="140"></el-table-column>
@@ -75,21 +63,20 @@
                 <el-button type="danger" size="small" link @click="handleDelete(scope.row)">删除</el-button>
             </template>
         </el-table-column>
-        </el-table>
+    </el-table>
 
-            <div style="margin-top:16px;display:flex;justify-content:flex-end">
-                <el-pagination
-                    v-model:current-page="pageNum"
-                    v-model:page-size="pageSize"
-                    :page-sizes="[10, 20, 50, 100]"
-                    :total="total"
-                    layout="total, sizes, prev, pager, next, jumper"
-                    background
-                    @size-change="loadRoles"
-                    @current-change="loadRoles">
-                </el-pagination>
-            </div>
-        </div>
+    <div class="pager">
+        <el-pagination
+            v-model:current-page="pageNum"
+            v-model:page-size="pageSize"
+            :page-sizes="[10, 20, 50, 100]"
+            :total="total"
+            layout="total, sizes, prev, pager, next, jumper"
+            background
+            @size-change="loadRoles"
+            @current-change="loadRoles">
+        </el-pagination>
+    </div>
     </div>
 
     <el-dialog v-model="dialogVisible" :title="dialogTitle" width="500px" destroy-on-close>
@@ -139,6 +126,7 @@
 
 <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
 <script src="https://unpkg.com/element-plus"></script>
+<script src="https://unpkg.com/element-plus/dist/locale/zh-cn.js"></script>
 <script src="https://unpkg.com/axios/dist/axios.min.js"></script>
 <script>
     const { createApp, ref, reactive, onMounted, nextTick } = Vue;
@@ -376,7 +364,7 @@
                 openBindMenuDialog, submitBindMenu
             };
         }
-    }).use(ElementPlus).mount('#app');
+    }).use(ElementPlus, { locale: ElementPlusLocaleZhCn }).mount('#app');
 </script>
 </body>
 </html>
