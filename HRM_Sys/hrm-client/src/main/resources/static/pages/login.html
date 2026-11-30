@@ -274,6 +274,7 @@
                 </div>
             </div>
 
+<!--        登录/注册表单 -->
             <div class="form-side" :class="{ 'reset-form-side': activeTab === 'reset' }">
                 <template v-if="activeTab === 'register'">
                     <div class="form-title">注册账户</div>
@@ -430,8 +431,22 @@
                             localStorage.removeItem('remember_username');
                             localStorage.removeItem('remember_password');
                         }
-                        ElMessage.success('登录成功');
-                        window.location.href = '/index.html';
+
+                        const roles = (data.data.roleKey || '').split(',').map(r => r.trim().toLowerCase());
+                        const isAdminSide = roles.some(r => ['admin', 'hr', 'leader'].includes(r));
+
+                        let redirectUrl;
+                        if (isAdminSide) {
+                            redirectUrl = 'http://localhost:8081/index.html'
+                                + '?token=' + encodeURIComponent(data.data.token)
+                                + '&username=' + encodeURIComponent(data.data.username || '')
+                                + '&roleKey=' + encodeURIComponent(data.data.roleKey || '');
+                        } else {
+                            redirectUrl = '/index.html';
+                        }
+
+                        ElMessage.success(isAdminSide ? '登录成功，即将进入管理后台' : '登录成功');
+                        setTimeout(() => { window.location.href = redirectUrl; }, 800);
                     } else {
                         ElMessage.error(data.message || '登录失败');
                     }
