@@ -268,6 +268,17 @@
             };
 
             onMounted(() => {
+                const params = new URLSearchParams(window.location.search);
+                const urlToken = params.get('token');
+                const urlUsername = params.get('username');
+                const urlRoleKey = params.get('roleKey');
+                if (urlToken) {
+                    localStorage.setItem('token', urlToken);
+                    if (urlUsername) localStorage.setItem('username', urlUsername);
+                    if (urlRoleKey) localStorage.setItem('roleKey', urlRoleKey);
+                    window.history.replaceState({}, '', window.location.pathname);
+                }
+
                 const token = localStorage.getItem('token');
                 if (!token) {
                     window.location.href = '/pages/login.html';
