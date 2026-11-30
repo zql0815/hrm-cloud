@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="zh-CN">
 <head>
     <meta charset="UTF-8">
@@ -488,13 +488,10 @@
             };
 
             const resolveAvatar = (row) => {
-                if (!row.avatar || row.avatar.isBlank()) {
-                    return '/avatar/default?name=' + encodeURIComponent(row.realName || row.username || '?') + '&id=' + row.id;
-                }
-                if (row.avatar.startsWith('data:image') || row.avatar.startsWith('http://') || row.avatar.startsWith('https://')) {
+                if (row.avatar && (row.avatar.startsWith('data:image') || row.avatar.startsWith('http://') || row.avatar.startsWith('https://'))) {
                     return row.avatar;
                 }
-                return '/avatar/default?name=' + encodeURIComponent(row.realName || row.username || '?') + '&id=' + row.id;
+                return undefined;
             };
 
             onMounted(async () => {
