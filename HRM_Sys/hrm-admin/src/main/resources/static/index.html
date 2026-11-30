@@ -268,6 +268,7 @@
             };
 
             onMounted(() => {
+                // 从URL参数中获取token、username、roleKey
                 const params = new URLSearchParams(window.location.search);
                 const urlToken = params.get('token');
                 const urlUsername = params.get('username');
