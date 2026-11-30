@@ -80,7 +80,7 @@
                 <el-table-column label="员工" min-width="200">
                     <template #default="{ row }">
                         <div class="emp-info-inline">
-                            <el-avatar :size="36" :src="row.avatar || undefined">
+                            <el-avatar :size="36" :src="resolveAvatar(row)">
                                 {{ (row.realName || row.username || '?').charAt(0) }}
                             </el-avatar>
                             <div>
@@ -487,6 +487,16 @@
                 }
             };
 
+            const resolveAvatar = (row) => {
+                if (!row.avatar || row.avatar.isBlank()) {
+                    return '/avatar/default?name=' + encodeURIComponent(row.realName || row.username || '?') + '&id=' + row.id;
+                }
+                if (row.avatar.startsWith('data:image') || row.avatar.startsWith('http://') || row.avatar.startsWith('https://')) {
+                    return row.avatar;
+                }
+                return '/avatar/default?name=' + encodeURIComponent(row.realName || row.username || '?') + '&id=' + row.id;
+            };
+
             onMounted(async () => {
                 await loadDeptTree();
                 loadList();
@@ -498,7 +508,7 @@
                 dialogVisible, dialogTitle, submitLoading,
                 formRef, form, formRules, isEdit,
                 getDeptName, loadList, resetSearch,
-                openAdd, openEdit, handleSubmit, handleDelete
+                openAdd, openEdit, handleSubmit, handleDelete, resolveAvatar
             };
         }
     }).use(ElementPlus, { locale: ElementPlusLocaleZhCn }).mount('#app');

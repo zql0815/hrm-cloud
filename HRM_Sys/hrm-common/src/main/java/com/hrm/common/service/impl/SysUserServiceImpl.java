@@ -22,9 +22,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
 import java.util.stream.Collectors;
 
 @Service
@@ -64,12 +62,15 @@ public class SysUserServiceImpl implements SysUserService {
         List<SysUser> sysUsers = sysUserMapper.selectList(
                 query.getUsername(), query.getRealName(), query.getPhone(), query.getStatus(),
                 query.getEmpNo(), query.getDeptId(), query.getHireDateStart(), query.getHireDateEnd());
+        sysUsers.forEach(this::resolveAvatar);
         return new PageInfo<>(sysUsers);
     }
 
     @Override
     public SysUser getById(Integer id) {
-        return sysUserMapper.selectById(id);
+        SysUser u = sysUserMapper.selectById(id);
+        resolveAvatar(u);
+        return u;
     }
 
     @Override
@@ -129,6 +130,7 @@ public class SysUserServiceImpl implements SysUserService {
         AssertUtil.throwTf(sysUser == null, ErrorCodeEnum.USER_NOT_FOUND);
         AssertUtil.throwTf(!password.equals(sysUser.getPassword()), ErrorCodeEnum.PASSWORD_ERROR);
         AssertUtil.throwTf(sysUser.getStatus() != null && sysUser.getStatus() == 0, ErrorCodeEnum.USER_DISABLED);
+        resolveAvatar(sysUser);
 
         List<Long> roleIds = sysUserRoleMapper.selectRoleIdsByUserId(Long.valueOf(sysUser.getId()));
         List<String> roleKeys = roleIds.stream()
@@ -184,6 +186,37 @@ public class SysUserServiceImpl implements SysUserService {
 
     @Override
     public SysUser getByEmail(String email) {
-        return sysUserMapper.selectByEmail(email);
+        SysUser u = sysUserMapper.selectByEmail(email);
+        resolveAvatar(u);
+        return u;
+    }
+
+    private void resolveAvatar(SysUser u) {
+        if (u == null) return;
+        String avatar = u.getAvatar();
+        if (avatar != null && (avatar.startsWith("data:image") || avatar.startsWith("http://") || avatar.startsWith("https://"))) {
+            return;
+        }
+        u.setAvatar(buildDefaultAvatar(u.getRealName(), u.getUsername(), u.getId()));
+    }
+
+    private String buildDefaultAvatar(String realName, String username, Integer id) {
+        String initial = "?";
+        if (realName != null && !realName.isBlank()) {
+            initial = realName.substring(0, 1);
+        } else if (username != null && !username.isBlank()) {
+            initial = username.substring(0, 1).toUpperCase();
+        }
+        int hash = (initial + id).hashCode();
+        String[] palette = {"#4b6bf5", "#12AC5F", "#EF8C25", "#D2582A", "#6E737B",
+                "#8A5CF6", "#3BAFDA", "#E84393", "#FDCB6E", "#00B894"};
+        String color = palette[Math.abs(hash) % palette.length];
+        String svg = "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'>"
+                + "<circle cx='50' cy='50' r='50' fill='" + color + "'/>"
+                + "<text x='50' y='50' text-anchor='middle' dominant-baseline='central'"
+                + " fill='white' font-size='44' font-family='Microsoft YaHei,Arial,sans-serif'"
+                + " font-weight='600'>" + initial + "</text>"
+                + "</svg>";
+        return "data:image/svg+xml;base64," + Base64.getEncoder().encodeToString(svg.getBytes(java.nio.charset.StandardCharsets.UTF_8));
     }
 }
