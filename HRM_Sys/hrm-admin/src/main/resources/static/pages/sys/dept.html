@@ -28,12 +28,16 @@
         .dept-name-cell { font-weight: 500; color: #303133; }
         .action-btns { display: flex; gap: 8px; }
     </style>
+    <link rel="stylesheet" href="/css/admin.css">
 </head>
 <body>
 <div id="app">
     <div class="page">
+        <h2 class="adm-title">部门管理</h2>
+        <p class="adm-sub">组织架构维护，支持按名称搜索，可展开或折叠全部层级。</p>
+
         <div class="toolbar">
-            <div style="display:flex;gap:12px;align-items:center">
+            <div style="display:flex;gap:10px;align-items:center">
                 <el-input
                     v-model="keyword"
                     placeholder="搜索部门名称"
@@ -133,6 +137,7 @@
 
 <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
 <script src="https://unpkg.com/element-plus"></script>
+<script src="https://unpkg.com/element-plus/dist/locale/zh-cn.js"></script>
 <script src="https://unpkg.com/axios/dist/axios.min.js"></script>
 <script>
     const { createApp, ref, reactive, computed, onMounted, nextTick, watch } = Vue;
@@ -407,7 +412,7 @@
                 openAdd, openEdit, handleSubmit, handleDelete
             };
         }
-    }).use(ElementPlus).mount('#app');
+    }).use(ElementPlus, { locale: ElementPlusLocaleZhCn }).mount('#app');
 </script>
 </body>
 </html>

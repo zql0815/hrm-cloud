@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>审批中心</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="stylesheet" href="https://unpkg.com/element-plus/dist/index.css">
+    <style>
+        body { margin: 0; font-family: "Microsoft YaHei", sans-serif; background: #fff; }
+        .page-wrap { padding: 4px; }
+        .tip-bar { margin-bottom: 12px; }
+        .stat-row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 12px; }
+        .muted { color: var(--ink-3); }
+        .toolbar { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+        .muted { color: #909399; }
+    </style>
+    <link rel="stylesheet" href="/css/admin.css">
+</head>
+<body>
+<div id="app" class="page-wrap">
+    <h2 class="adm-title">审批中心</h2>
+    <p class="adm-sub">集中处理加班、出差、请假与补卡。数据来自服务端审批记录，审批动作需流程接口，当前仅支持查看详情。</p>
+
+    <el-alert class="tip-bar" type="warning" :closable="false" show-icon
+              title="加班、出差可读取现有审批记录；请假、补卡后端接口尚未开放，对应标签页暂无数据。">
+    </el-alert>
+
+    <div class="stat-row">
+        <div class="adm-card stat-card">
+            <div class="s-label"><span class="dot" style="background:var(--amber)"></span>待审批</div>
+            <div class="s-val">{{ counts.pending }}</div>
+        </div>
+        <div class="adm-card stat-card">
+            <div class="s-label"><span class="dot" style="background:var(--green)"></span>已通过</div>
+            <div class="s-val">{{ counts.approved }}</div>
+        </div>
+        <div class="adm-card stat-card">
+            <div class="s-label"><span class="dot" style="background:var(--red)"></span>已驳回</div>
+            <div class="s-val">{{ counts.rejected }}</div>
+        </div>
+        <div class="adm-card stat-card">
+            <div class="s-label"><span class="dot" style="background:#14161A"></span>记录总数</div>
+            <div class="s-val">{{ counts.total }}</div>
+        </div>
+    </div>
+
+    <el-tabs v-model="activeTab" @tab-change="onTabChange">
+        <el-tab-pane label="加班申请" name="overtime">
+            <div class="toolbar">
+                <el-select v-model="statusFilter" placeholder="全部状态" clearable style="width:140px">
+                    <el-option label="待审批" value="pending"></el-option>
+                    <el-option label="已通过" value="approved"></el-option>
+                    <el-option label="已驳回" value="rejected"></el-option>
+                </el-select>
+                <el-input v-model="keyword" placeholder="搜索标题 / 申请人" clearable style="width:220px"></el-input>
+                <el-button @click="loadOvertime">刷新</el-button>
+                <span class="muted" style="margin-left:auto;font-size:12px">共 {{ rowsOf('overtime').length }} 条</span>
+            </div>
+
+            <div class="table-wrap">
+            <el-table :data="rowsOf('overtime')" v-loading="loading.overtime" border stripe>
+                <el-table-column prop="title" label="申请标题" min-width="180">
+                    <template #default="{ row }">{{ row.title || '加班申请' }}</template>
+                </el-table-column>
+                <el-table-column label="申请人" width="120">
+                    <template #default="{ row }">{{ nameOf(row.userId) }}</template>
+                </el-table-column>
+                <el-table-column label="开始时间" width="170">
+                    <template #default="{ row }">{{ dt(row.startTime) }}</template>
+                </el-table-column>
+                <el-table-column label="结束时间" width="170">
+                    <template #default="{ row }">{{ dt(row.endTime) }}</template>
+                </el-table-column>
+                <el-table-column label="时长" width="90" align="center">
+                    <template #default="{ row }">
+                        <span v-if="row.overtimeHours != null">{{ row.overtimeHours }} h</span>
+                        <span v-else class="muted">—</span>
+                    </template>
+                </el-table-column>
+                <el-table-column prop="overtimeLocation" label="地点" width="130">
+                    <template #default="{ row }">{{ row.overtimeLocation || '—' }}</template>
+                </el-table-column>
+                <el-table-column label="状态" width="110" align="center">
+                    <template #default="{ row }">
+                        <el-tag size="small" :type="statusOf(row.auditStatus).type">{{ statusOf(row.auditStatus).text }}</el-tag>
+                    </template>
+                </el-table-column>
+                <el-table-column label="操作" width="90" align="center" fixed="right">
+                    <template #default="{ row }">
+                        <el-button link type="primary" @click="showDetail('overtime', row)">查看</el-button>
+                    </template>
+                </el-table-column>
+            </el-table>
+            </div>
+        </el-tab-pane>
+
+        <el-tab-pane label="出差申请" name="trip">
+            <div class="toolbar">
+                <el-select v-model="statusFilter" placeholder="全部状态" clearable style="width:140px">
+                    <el-option label="待审批" value="pending"></el-option>
+                    <el-option label="已通过" value="approved"></el-option>
+                    <el-option label="已驳回" value="rejected"></el-option>
+                </el-select>
+                <el-input v-model="keyword" placeholder="搜索标题 / 申请人" clearable style="width:220px"></el-input>
+                <el-button @click="loadTrips">刷新</el-button>
+                <span class="muted" style="margin-left:auto;font-size:12px">共 {{ rowsOf('trip').length }} 条</span>
+            </div>
+
+            <div class="table-wrap">
+            <el-table :data="rowsOf('trip')" v-loading="loading.trip" border stripe>
+                <el-table-column prop="title" label="申请标题" min-width="180">
+                    <template #default="{ row }">{{ row.title || '出差申请' }}</template>
+                </el-table-column>
+                <el-table-column label="申请人" width="120">
+                    <template #default="{ row }">{{ nameOf(row.userId) }}</template>
+                </el-table-column>
+                <el-table-column prop="destination" label="目的地" width="130">
+                    <template #default="{ row }">{{ row.destination || '—' }}</template>
+                </el-table-column>
+                <el-table-column prop="transportType" label="交通" width="100">
+                    <template #default="{ row }">{{ row.transportType || '—' }}</template>
+                </el-table-column>
+                <el-table-column label="起止时间" width="330">
+                    <template #default="{ row }">{{ dt(row.startTime) }} ~ {{ dt(row.endTime) }}</template>
+                </el-table-column>
+                <el-table-column label="天数" width="80" align="center">
+                    <template #default="{ row }">
+                        <span v-if="row.totalDay != null">{{ row.totalDay }} 天</span>
+                        <span v-else class="muted">—</span>
+                    </template>
+                </el-table-column>
+                <el-table-column label="状态" width="110" align="center">
+                    <template #default="{ row }">
+                        <el-tag size="small" :type="statusOf(row.auditStatus).type">{{ statusOf(row.auditStatus).text }}</el-tag>
+                    </template>
+                </el-table-column>
+                <el-table-column label="操作" width="90" align="center" fixed="right">
+                    <template #default="{ row }">
+                        <el-button link type="primary" @click="showDetail('trip', row)">查看</el-button>
+                    </template>
+                </el-table-column>
+            </el-table>
+            </div>
+        </el-tab-pane>
+
+        <el-tab-pane label="请假申请" name="leave">
+            <el-alert type="info" :closable="false" show-icon style="margin-bottom:12px"
+                      title="LeaveApplyController 为空类，暂无请假查询接口；员工门户的请假为静态页（本机记录），不会进入此列表。"></el-alert>
+            <div class="table-wrap">
+            <el-table :data="rowsOf('leave')" border stripe>
+                <el-table-column prop="type" label="请假类型" width="130"></el-table-column>
+                <el-table-column prop="realName" label="申请人" width="120"></el-table-column>
+                <el-table-column prop="startDate" label="开始日期" width="130"></el-table-column>
+                <el-table-column prop="endDate" label="结束日期" width="130"></el-table-column>
+                <el-table-column prop="days" label="天数" width="80" align="center"></el-table-column>
+                <el-table-column prop="reason" label="事由" min-width="200" show-overflow-tooltip></el-table-column>
+                <el-table-column label="状态" width="110" align="center">
+                    <template #default>
+                        <el-tag size="small" type="warning">待接入</el-tag>
+                    </template>
+                </el-table-column>
+                <el-table-column label="操作" width="90" align="center">
+                    <template #default>
+                        <el-button link disabled>审批</el-button>
+                    </template>
+                </el-table-column>
+            </el-table>
+            </div>
+        </el-tab-pane>
+
+        <el-tab-pane label="补卡申请" name="clock">
+            <el-alert type="info" :closable="false" show-icon style="margin-bottom:12px"
+                      title="ClockRepairApplyController 为空类，暂无补卡查询接口；员工门户的补卡为静态页（本机记录），不会进入此列表。"></el-alert>
+            <div class="table-wrap">
+            <el-table :data="rowsOf('clock')" border stripe>
+                <el-table-column prop="date" label="补卡日期" width="140"></el-table-column>
+                <el-table-column prop="realName" label="申请人" width="120"></el-table-column>
+                <el-table-column prop="type" label="类型" width="100"></el-table-column>
+                <el-table-column prop="time" label="补卡时间" width="110"></el-table-column>
+                <el-table-column prop="reason" label="原因" min-width="200" show-overflow-tooltip></el-table-column>
+                <el-table-column label="状态" width="110" align="center">
+                    <template #default>
+                        <el-tag size="small" type="warning">待接入</el-tag>
+                    </template>
+                </el-table-column>
+                <el-table-column label="操作" width="90" align="center">
+                    <template #default>
+                        <el-button link disabled>审批</el-button>
+                    </template>
+                </el-table-column>
+            </el-table>
+            </div>
+        </el-tab-pane>
+    </el-tabs>
+
+    <el-dialog v-model="detailVisible" :title="detailTitle" width="560px">
+        <el-descriptions :column="2" border>
+            <el-descriptions-item v-for="f in detailFields" :key="f.label" :label="f.label">
+                {{ f.value }}
+            </el-descriptions-item>
+        </el-descriptions>
+        <template #footer>
+            <el-button @click="detailVisible = false">关闭</el-button>
+            <el-button type="primary" disabled>审批（接口未接入）</el-button>
+        </template>
+    </el-dialog>
+</div>
+
+<script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+<script src="https://unpkg.com/element-plus"></script>
+<script src="https://unpkg.com/element-plus/dist/locale/zh-cn.js"></script>
+<script src="https://unpkg.com/axios/dist/axios.min.js"></script>
+<script>
+    const { createApp, ref, reactive, computed, onMounted } = Vue;
+
+    createApp({
+        setup() {
+            const axiosInstance = axios.create({
+                headers: { token: localStorage.getItem('token') || '' }
+            });
+
+            const activeTab = ref('overtime');
+            const statusFilter = ref('');
+            const keyword = ref('');
+            const loading = reactive({ overtime: false, trip: false });
+
+            const data = reactive({ overtime: [], trip: [], leave: [], clock: [] });
+            const userMap = ref({});
+
+            const detailVisible = ref(false);
+            const detailTitle = ref('');
+            const detailFields = ref([]);
+
+            const statusOf = (s) => {
+                const v = (s === null || s === undefined || s === '') ? 'pending' : String(s).trim().toLowerCase();
+                if (['1', 'pass', 'passed', 'approve', 'approved', 'agree', 'ok', '通过'].includes(v)) {
+                    return { text: '已通过', type: 'success', key: 'approved' };
+                }
+                if (['2', '3', 'reject', 'rejected', 'deny', '驳回'].includes(v)) {
+                    return { text: '已驳回', type: 'danger', key: 'rejected' };
+                }
+                if (['-1', 'cancel', 'revoke', '撤销'].includes(v)) {
+                    return { text: '已撤销', type: 'info', key: 'cancel' };
+                }
+                return { text: '待审批', type: 'warning', key: 'pending' };
+            };
+
+            const dt = (v) => {
+                if (!v) return '—';
+                return String(v).replace('T', ' ').slice(0, 16);
+            };
+
+            const nameOf = (userId) => {
+                const u = userMap.value[String(userId)];
+                if (u) return u.realName || u.username || ('#' + userId);
+                return userId ? ('#' + userId) : '—';
+            };
+
+            const rowsOf = (type) => {
+                let list = data[type] || [];
+                if (type === 'overtime' || type === 'trip') {
+                    if (statusFilter.value) {
+                        list = list.filter(r => statusOf(r.auditStatus).key === statusFilter.value);
+                    }
+                    const kw = keyword.value.trim().toLowerCase();
+                    if (kw) {
+                        list = list.filter(r => {
+                            const hay = [r.title, nameOf(r.userId)].join(' ').toLowerCase();
+                            return hay.indexOf(kw) > -1;
+                        });
+                    }
+                }
+                return list;
+            };
+
+            const counts = computed(() => {
+                const all = [...data.overtime, ...data.trip];
+                const c = { pending: 0, approved: 0, rejected: 0, total: all.length };
+                all.forEach(r => {
+                    const k = statusOf(r.auditStatus).key;
+                    if (c[k] !== undefined) c[k] += 1;
+                });
+                return c;
+            });
+
+            const loadUsers = async () => {
+                try {
+                    const { data: res } = await axiosInstance.get('/system/user/list', {
+                        params: { pageNum: 1, pageSize: 500 }
+                    });
+                    if (res.code === '200') {
+                        const map = {};
+                        (res.data.list || []).forEach(u => { map[String(u.id)] = u; });
+                        userMap.value = map;
+                    }
+                } catch (e) { /* 用户表取不到时回退显示 userId */ }
+            };
+
+            const loadOvertime = async () => {
+                loading.overtime = true;
+                try {
+                    const { data: res } = await axiosInstance.get('/overtime/all/list');
+                    data.overtime = (res.code === '200' && Array.isArray(res.data)) ? res.data : [];
+                } catch (e) {
+                    data.overtime = [];
+                } finally {
+                    loading.overtime = false;
+                }
+            };
+
+            const loadTrips = async () => {
+                loading.trip = true;
+                try {
+                    const { data: res } = await axiosInstance.get('/trip/all/list', {
+                        params: { pageNum: 1, pageSize: 500 }
+                    });
+                    data.trip = (res.code === '200' && res.data && res.data.list) ? res.data.list : [];
+                } catch (e) {
+                    data.trip = [];
+                } finally {
+                    loading.trip = false;
+                }
+            };
+
+            const onTabChange = (name) => {
+                if (name === 'overtime' && !data.overtime.length) loadOvertime();
+                if (name === 'trip' && !data.trip.length) loadTrips();
+            };
+
+            const showDetail = (type, row) => {
+                detailTitle.value = (type === 'trip' ? '出差申请详情' : '加班申请详情') + ' #' + row.id;
+                detailFields.value = [
+                    { label: '申请人', value: nameOf(row.userId) },
+                    { label: '状态', value: statusOf(row.auditStatus).text },
+                    { label: '开始时间', value: dt(row.startTime) },
+                    { label: '结束时间', value: dt(row.endTime) },
+                    { label: '提交时间', value: dt(row.createTime) },
+                    { label: type === 'trip' ? '目的地' : '加班地点', value: (type === 'trip' ? row.destination : row.overtimeLocation) || '—' },
+                    { label: '事由 / 原因', value: row.reason || '—' }
+                ];
+                detailVisible.value = true;
+            };
+
+            onMounted(() => {
+                loadUsers();
+                loadOvertime();
+            });
+
+            return {
+                activeTab, statusFilter, keyword, loading, data, detailVisible, detailTitle, detailFields,
+                statusOf, dt, nameOf, rowsOf, counts,
+                loadOvertime, loadTrips, onTabChange, showDetail
+            };
+        }
+    }).use(ElementPlus, { locale: ElementPlusLocaleZhCn }).mount('#app');
+</script>
+</body>
+</html>
