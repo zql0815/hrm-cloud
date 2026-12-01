@@ -1,4 +1,4 @@
-﻿server:
+server:
   port: 8081
 
 spring:
@@ -29,6 +29,9 @@ pagehelper:
 jwt:
   secret: hrm-software-2401
   expiration: 24   # 杩囨湡鏃堕棿锛屽崟浣嶅皬鏃?
+
+file:
+  upload-dir: ./upload
 
 knife4j:
   enable: true

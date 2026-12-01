@@ -146,12 +146,14 @@
                 '/system/role': '/pages/sys/role.html',
                 '/system/dept': '/pages/sys/dept.html',
                 '/system/post': '/pages/sys/post.html',
-                '/emp/approval': '/pages/emp/approval.html'
+                '/emp/approval': '/pages/emp/approval.html',
+                '/system/file': '/pages/sys/file.html'
             };
 
             // 菜单来自数据库，路径不一定和 pageMap 完全一致：按关键字兜底
             const guessPage = (path) => {
                 const p = String(path || '').toLowerCase();
+                if (p.indexOf('file') > -1) return '/pages/sys/file.html';
                 if (p.indexOf('overtime') > -1 || p.indexOf('trip') > -1 || p.indexOf('leave') > -1 ||
                     p.indexOf('clock') > -1 || p.indexOf('approval') > -1 || p.indexOf('audit') > -1) {
                     return '/pages/emp/approval.html';

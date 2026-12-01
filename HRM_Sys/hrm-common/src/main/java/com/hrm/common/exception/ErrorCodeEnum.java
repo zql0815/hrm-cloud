@@ -31,7 +31,9 @@ public enum ErrorCodeEnum {
     POST_NOT_FOUND("512", "岗位不存在"),
     POST_CODE_EXISTS("513", "岗位编码已存在"),
     POST_NAME_EXISTS_IN_DEPT("514", "该部门下已存在同名岗位"),
-    POST_HAS_USER("515", "岗位已有员工，无法删除");
+    POST_HAS_USER("515", "岗位已有员工，无法删除"),
+
+    FILE_NOT_FOUND("516", "文件不存在");
 
     private String code;
     private String msg;
