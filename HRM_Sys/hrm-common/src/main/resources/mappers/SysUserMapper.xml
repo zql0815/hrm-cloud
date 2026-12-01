@@ -35,35 +35,38 @@
     </select>
 
     <select id="selectList" resultMap="SysUserMap">
-        select * from sys_user
+        SELECT u.*, d.dept_name, p.post_name
+        FROM sys_user u
+        LEFT JOIN sys_dept d ON u.dept_id = d.id AND d.is_deleted = 0
+        LEFT JOIN sys_post p ON u.post_id = p.id AND p.is_deleted = 0
         <where>
-            is_deleted = 0
+            u.is_deleted = 0
             <if test="username != null and username != ''">
-                and username like concat('%', #{username}, '%')
+                and u.username like concat('%', #{username}, '%')
             </if>
             <if test="realName != null and realName != ''">
-                and real_name like concat('%', #{realName}, '%')
+                and u.real_name like concat('%', #{realName}, '%')
             </if>
             <if test="phone != null and phone != ''">
-                and phone like concat('%', #{phone}, '%')
+                and u.phone like concat('%', #{phone}, '%')
             </if>
             <if test="status != null">
-                and status = #{status}
+                and u.status = #{status}
             </if>
             <if test="empNo != null and empNo != ''">
-                and emp_no like concat('%', #{empNo}, '%')
+                and u.emp_no like concat('%', #{empNo}, '%')
             </if>
             <if test="deptId != null">
-                and dept_id = #{deptId}
+                and u.dept_id = #{deptId}
             </if>
             <if test="hireDateStart != null and hireDateStart != ''">
-                and hire_date &gt;= #{hireDateStart}
+                and u.hire_date &gt;= #{hireDateStart}
             </if>
             <if test="hireDateEnd != null and hireDateEnd != ''">
-                and hire_date &lt;= #{hireDateEnd}
+                and u.hire_date &lt;= #{hireDateEnd}
             </if>
         </where>
-        order by id desc
+        order by u.id desc
     </select>
 
     <select id="selectById" resultMap="SysUserMap">
