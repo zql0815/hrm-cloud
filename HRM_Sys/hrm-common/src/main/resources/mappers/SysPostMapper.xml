@@ -3,23 +3,97 @@
         "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.hrm.common.mapper.SysPostMapper">
 
-
     <resultMap id="BaseResultMap" type="com.hrm.common.entity.SysPost">
         <id column="id" property="id"/>
         <result column="post_name" property="postName"/>
+        <result column="post_code" property="postCode"/>
+        <result column="dept_id" property="deptId"/>
+        <result column="sort" property="sort"/>
+        <result column="status" property="status"/>
         <result column="description" property="description"/>
+        <result column="remark" property="remark"/>
         <result column="create_time" property="createTime"/>
         <result column="update_time" property="updateTime"/>
         <result column="is_deleted" property="isDeleted"/>
+        <result column="dept_name" property="deptName"/>
     </resultMap>
 
     <sql id="BaseColumn">
-        id, post_name, description, create_time, update_time, is_deleted
+        p.id, p.post_name, p.post_code, p.dept_id, p.sort, p.status, p.description, p.remark,
+        p.create_time, p.update_time, p.is_deleted
     </sql>
 
-    <select id="selectAll" resultMap="BaseResultMap">
-        SELECT <include refid="BaseColumn"/>
-        FROM sys_post WHERE is_deleted = 0 ORDER BY id ASC
+    <select id="selectList" resultMap="BaseResultMap">
+        SELECT <include refid="BaseColumn"/>, d.dept_name
+        FROM sys_post p
+        LEFT JOIN sys_dept d ON p.dept_id = d.id AND d.is_deleted = 0
+        <where>
+            p.is_deleted = 0
+            <if test="deptId != null">
+                AND p.dept_id = #{deptId}
+            </if>
+            <if test="postName != null and postName != ''">
+                AND p.post_name LIKE CONCAT('%', #{postName}, '%')
+            </if>
+            <if test="status != null">
+                AND p.status = #{status}
+            </if>
+        </where>
+        ORDER BY p.sort ASC, p.id ASC
     </select>
+
+    <select id="selectAll" resultMap="BaseResultMap">
+        SELECT <include refid="BaseColumn"/>, d.dept_name
+        FROM sys_post p
+        LEFT JOIN sys_dept d ON p.dept_id = d.id AND d.is_deleted = 0
+        WHERE p.is_deleted = 0 AND p.status = 1
+        ORDER BY p.sort ASC, p.id ASC
+    </select>
+
+    <select id="selectById" resultMap="BaseResultMap">
+        SELECT <include refid="BaseColumn"/>, d.dept_name
+        FROM sys_post p
+        LEFT JOIN sys_dept d ON p.dept_id = d.id AND d.is_deleted = 0
+        WHERE p.id = #{id} AND p.is_deleted = 0
+    </select>
+
+    <select id="selectByPostCode" resultMap="BaseResultMap">
+        SELECT * FROM sys_post
+        WHERE post_code = #{postCode} AND is_deleted = 0 LIMIT 1
+    </select>
+
+    <select id="selectByDeptAndName" resultMap="BaseResultMap">
+        SELECT * FROM sys_post
+        WHERE dept_id = #{deptId} AND post_name = #{postName} AND is_deleted = 0 LIMIT 1
+    </select>
+
+    <select id="selectByDeptAndNameExcludeSelf" resultMap="BaseResultMap">
+        SELECT * FROM sys_post
+        WHERE dept_id = #{deptId} AND post_name = #{postName} AND is_deleted = 0 AND id != #{excludeId} LIMIT 1
+    </select>
+
+    <insert id="insert" parameterType="com.hrm.common.entity.SysPost" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO sys_post (post_name, post_code, dept_id, sort, status, description, remark, create_time, update_time, is_deleted)
+        VALUES (#{postName}, #{postCode}, #{deptId}, #{sort}, #{status}, #{description}, #{remark}, NOW(), NOW(), 0)
+    </insert>
+
+    <update id="update" parameterType="com.hrm.common.entity.SysPost">
+        UPDATE sys_post
+        <set>
+            <if test="postName != null">post_name = #{postName},</if>
+            <if test="postCode != null">post_code = #{postCode},</if>
+            <if test="deptId != null">dept_id = #{deptId},</if>
+            <if test="sort != null">sort = #{sort},</if>
+            <if test="status != null">status = #{status},</if>
+            <if test="description != null">description = #{description},</if>
+            <if test="remark != null">remark = #{remark},</if>
+            update_time = NOW()
+        </set>
+        WHERE id = #{id}
+    </update>
+
+    <update id="softDeleteById">
+        UPDATE sys_post SET is_deleted = 1, update_time = NOW() WHERE id = #{id}
+    </update>
 
 </mapper>

@@ -31,4 +31,8 @@ public interface SysUserMapper {
     void softDeleteById(@Param("id") Integer id);
 
     Long countByDeptIds(@Param("deptIds") Set<Long> deptIds);
+
+    int countByPostId(@Param("postId") Long postId);
+
+    List<SysUser> selectByPostId(@Param("postId") Long postId);
 }

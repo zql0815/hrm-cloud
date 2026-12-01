@@ -5,10 +5,17 @@ import java.util.Date;
 
 @Data
 public class SysPost {
-    private Long id; // 岗位ID
-    private String postName; // 岗位名称
-    private String description; // 岗位描述
-    private Date createTime; // 创建时间
-    private Date updateTime; // 更新时间
-    private Integer isDeleted; // 是否删除（0：未删除，1：已删除）
+    private Long id;
+    private String postName;
+    private String postCode;
+    private Long deptId;
+    private Integer sort;
+    private Integer status;
+    private String description;
+    private String remark;
+    private Date createTime;
+    private Date updateTime;
+    private Integer isDeleted;
+
+    private String deptName;
 }

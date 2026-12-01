@@ -164,4 +164,18 @@
             #{deptId}
         </foreach>
     </select>
+
+    <select id="countByPostId" resultType="int">
+        SELECT COUNT(*) FROM sys_user
+        WHERE is_deleted = 0 AND post_id = #{postId}
+    </select>
+
+    <select id="selectByPostId" resultMap="SysUserMap">
+        SELECT u.*, d.dept_name, p.post_name
+        FROM sys_user u
+        LEFT JOIN sys_dept d ON u.dept_id = d.id AND d.is_deleted = 0
+        LEFT JOIN sys_post p ON u.post_id = p.id AND p.is_deleted = 0
+        WHERE u.is_deleted = 0 AND u.post_id = #{postId}
+        ORDER BY u.id ASC
+    </select>
 </mapper>
