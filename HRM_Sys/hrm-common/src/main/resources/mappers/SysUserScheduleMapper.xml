@@ -8,4 +8,13 @@
         (user_id, schedule_id, effective_date, expire_date, create_time)
         values (#{userId}, #{scheduleId}, #{effectiveDate}, #{expireDate}, NOW())
     </insert>
+
+    <select id="selectByUserAndDate" resultType="com.hrm.common.entity.SysUserSchedule">
+        SELECT * FROM sys_user_schedule
+        WHERE user_id = #{userId}
+          AND effective_date &lt;= #{date}
+          AND (expire_date IS NULL OR expire_date &gt;= #{date})
+        LIMIT 1
+    </select>
+
 </mapper>

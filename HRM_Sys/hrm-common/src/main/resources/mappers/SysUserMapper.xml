@@ -181,4 +181,9 @@
         WHERE u.is_deleted = 0 AND u.post_id = #{postId}
         ORDER BY u.id ASC
     </select>
+
+    <select id="selectAllIds" resultType="java.lang.Long">
+        SELECT id FROM sys_user WHERE is_deleted = 0
+    </select>
+
 </mapper>

@@ -1,6 +1,5 @@
 package com.hrm.client.service;
 
-import com.github.pagehelper.PageInfo;
 import com.hrm.common.entity.BusinessTripApply;
 
 import java.util.List;
@@ -12,7 +11,13 @@ public interface BusinessTripApplyService {
 
     BusinessTripApply getById(Long id);
 
-    PageInfo<BusinessTripApply> page(int pageNum, int pageSize);
+    List<BusinessTripApply> getMine(Long userId);
 
-    int insertBatch(List<BusinessTripApply> businessTripApplies);
+    List<BusinessTripApply> getAll();
+
+    int insert(BusinessTripApply businessTripApply);
+
+    void updateAuditStatus(Long id, String auditStatus, Long auditorId);
+
+    void update(BusinessTripApply businessTripApply);
 }

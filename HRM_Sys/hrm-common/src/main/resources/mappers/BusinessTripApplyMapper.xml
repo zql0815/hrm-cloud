@@ -91,4 +91,15 @@
         order by create_time desc
     </select>
 
+
+    <select id="selectApprovedByUserAndDate" resultMap="BaseResultMap">
+        SELECT * FROM business_trip_apply
+        WHERE user_id = #{userId}
+          AND audit_status = 'approved'
+          AND is_deleted = 0
+          AND DATE(start_time) &lt;= #{date}
+          AND DATE(end_time) &gt;= #{date}
+        LIMIT 1
+    </select>
+
 </mapper>

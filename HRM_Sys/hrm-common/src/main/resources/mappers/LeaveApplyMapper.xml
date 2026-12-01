@@ -3,4 +3,42 @@
         "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.hrm.common.mapper.LeaveApplyMapper">
 
+    <select id="selectAll" resultType="com.hrm.common.entity.LeaveApply">
+        SELECT * FROM leave_apply WHERE deleted = 0 ORDER BY apply_time DESC
+    </select>
+
+    <insert id="insert" parameterType="com.hrm.common.entity.LeaveApply" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO leave_apply (apply_user_id, title, leave_type, start_time, end_time, work_day,
+                                 leave_reason, medical_cert_url, template_id, current_node_id,
+                                 auditor_id, level, status, apply_time, audit_time, deleted)
+        VALUES (#{applyUserId}, #{title}, #{leaveType}, #{startTime}, #{endTime}, #{workDay},
+                #{leaveReason}, #{medicalCertUrl}, #{templateId}, #{currentNodeId},
+                #{auditorId}, #{level}, #{status}, #{applyTime}, #{auditTime}, 0)
+    </insert>
+
+    <update id="update" parameterType="com.hrm.common.entity.LeaveApply">
+        UPDATE leave_apply
+        <set>
+            <if test="status != null">status = #{status},</if>
+            <if test="auditTime != null">audit_time = #{auditTime},</if>
+            <if test="auditorId != null">auditor_id = #{auditorId},</if>
+            <if test="currentNodeId != null">current_node_id = #{currentNodeId},</if>
+        </set>
+        WHERE id = #{id}
+    </update>
+
+    <delete id="deleteById">
+        DELETE FROM leave_apply WHERE id = #{id}
+    </delete>
+
+    <select id="selectApprovedByUserAndDate" resultType="com.hrm.common.entity.LeaveApply">
+        SELECT * FROM leave_apply
+        WHERE apply_user_id = #{userId}
+          AND status = 'approved'
+          AND deleted = 0
+          AND DATE(start_time) &lt;= #{date}
+          AND DATE(end_time) &gt;= #{date}
+        LIMIT 1
+    </select>
+
 </mapper>

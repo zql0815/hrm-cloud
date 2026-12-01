@@ -1,8 +1,58 @@
 <?xml version="1.0" encoding="UTF-8" ?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
-<!--在namespace属性值中填写对应的mapper接口的完整类型名称-->
 <mapper namespace="com.hrm.common.mapper.ClockRepairApplyMapper">
 
+    <resultMap id="BaseResultMap" type="com.hrm.common.entity.ClockRepairApply">
+        <id column="id" property="id"/>
+        <result column="user_id" property="userId"/>
+        <result column="title" property="title"/>
+        <result column="target_clock_time" property="targetClockTime"/>
+        <result column="clock_type" property="clockType"/>
+        <result column="reason" property="reason"/>
+        <result column="template_id" property="templateId"/>
+        <result column="current_node_id" property="currentNodeId"/>
+        <result column="current_auditor_id" property="currentAuditorId"/>
+        <result column="audit_level" property="auditLevel"/>
+        <result column="audit_status" property="auditStatus"/>
+        <result column="create_time" property="createTime"/>
+        <result column="update_time" property="updateTime"/>
+        <result column="is_deleted" property="isDeleted"/>
+    </resultMap>
+
+    <insert id="insert" parameterType="com.hrm.common.entity.ClockRepairApply" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO clock_repair_apply
+        (user_id, title, target_clock_time, clock_type, reason, template_id, current_node_id,
+         current_auditor_id, audit_level, audit_status, create_time, update_time, is_deleted)
+        VALUES (#{userId}, #{title}, #{targetClockTime}, #{clockType}, #{reason}, #{templateId}, #{currentNodeId},
+                #{currentAuditorId}, #{auditLevel}, #{auditStatus}, NOW(), NOW(), 0)
+    </insert>
+
+    <update id="update" parameterType="com.hrm.common.entity.ClockRepairApply">
+        UPDATE clock_repair_apply
+        <set>
+            <if test="auditStatus != null">audit_status = #{auditStatus},</if>
+            <if test="currentNodeId != null">current_node_id = #{currentNodeId},</if>
+            <if test="currentAuditorId != null">current_auditor_id = #{currentAuditorId},</if>
+            update_time = NOW()
+        </set>
+        WHERE id = #{id}
+    </update>
+
+    <select id="selectById" resultMap="BaseResultMap">
+        SELECT * FROM clock_repair_apply WHERE id = #{id} AND is_deleted = 0
+    </select>
+
+    <select id="selectByUserId" resultMap="BaseResultMap">
+        SELECT * FROM clock_repair_apply WHERE user_id = #{userId} AND is_deleted = 0 ORDER BY create_time DESC
+    </select>
+
+    <select id="selectApprovedByUserAndDate" resultMap="BaseResultMap">
+        SELECT * FROM clock_repair_apply
+        WHERE user_id = #{userId}
+          AND audit_status = 'approved'
+          AND is_deleted = 0
+          AND DATE(target_clock_time) = #{date}
+    </select>
 
 </mapper>

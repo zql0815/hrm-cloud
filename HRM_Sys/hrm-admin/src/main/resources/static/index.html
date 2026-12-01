@@ -147,6 +147,7 @@
                 '/system/dept': '/pages/sys/dept.html',
                 '/system/post': '/pages/sys/post.html',
                 '/emp/approval': '/pages/emp/approval.html',
+                '/emp/attendance': '/pages/emp/attendance.html',
                 '/system/file': '/pages/sys/file.html'
             };
 
@@ -173,7 +174,10 @@
                 { id: 'ext-overview', menuName: '概览', path: '/emp/dashboard' },
                 {
                     id: 'ext-hr', menuName: '员工事务', path: '',
-                    children: [{ id: 'ext-approval', menuName: '审批中心', path: '/emp/approval' }]
+                    children: [
+                        { id: 'ext-attendance', menuName: '考勤管理', path: '/emp/attendance' },
+                        { id: 'ext-approval', menuName: '审批中心', path: '/emp/approval' }
+                    ]
                 },
                 {
                     id: 'ext-sys', menuName: '组织设置', path: '',

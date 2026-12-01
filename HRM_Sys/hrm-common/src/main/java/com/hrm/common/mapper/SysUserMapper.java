@@ -32,6 +32,8 @@ public interface SysUserMapper {
 
     Long countByDeptIds(@Param("deptIds") Set<Long> deptIds);
 
+    List<Long> selectAllIds();
+
     int countByPostId(@Param("postId") Long postId);
 
     List<SysUser> selectByPostId(@Param("postId") Long postId);

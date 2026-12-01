@@ -1,11 +1,10 @@
 package com.hrm.common.mapper;
 
 import com.hrm.common.entity.OvertimeApply;
-import io.swagger.v3.oas.annotations.Parameter;
-import jakarta.websocket.server.PathParam;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 
+import java.time.LocalDate;
 import java.util.List;
 
 @Mapper
@@ -22,4 +21,6 @@ public interface OvertimeApplyMapper {
 
     List<OvertimeApply> selectByUserId(@Param("userId") Integer userId);
 
+    List<OvertimeApply> selectApprovedByUserAndDate(@Param("userId") Long userId,
+                                                    @Param("date") LocalDate date);
 }

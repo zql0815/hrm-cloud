@@ -7,7 +7,7 @@
     <link rel="stylesheet" href="/css/portal.css">
     <script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
     <script src="https://unpkg.com/axios@1.6.8/dist/axios.min.js"></script>
-    <script src="/js/api.js"></script>
+    <script src="/js/api.js?v=20261201b"></script>
 </head>
 <body>
 <div id="app" class="app" v-cloak>
@@ -123,7 +123,7 @@
                                     <div class="pr-s">{{ p.who }} · {{ p.time }}</div>
                                 </div>
                             </div>
-                            <div class="empty" v-if="!pendingList.length" style="padding:18px;text-align:center;color:var(--ink-3);font-size:11.5px">
+                            <div class="empty" v-if="!pendingList.length" style="padding:18px;text-align:center;color:#969BA3;font-size:11.5px">
                                 暂无待审批事项
                             </div>
                         </div>
@@ -369,7 +369,7 @@
                             </div>
                             <button class="btn btn-sm" @click="loadMembers(1)">查询</button>
                             <span class="spacer"></span>
-                            <span style="font-size:11px;color:var(--ink-3)">共 {{ memberTotal }} 位同事</span>
+                            <span style="font-size:11px;color:#969BA3">共 {{ memberTotal }} 位同事</span>
                         </div>
 
                         <div class="table-wrap">
@@ -423,7 +423,7 @@
                     <!-- 组织架构 -->
                     <div v-else>
                         <div class="list-toolbar">
-                            <span style="font-size:11.5px;color:var(--ink-3)">
+                            <span style="font-size:11.5px;color:#969BA3">
                                 共 {{ depts.length }} 个部门 / {{ posts.length }} 个岗位
                             </span>
                         </div>
@@ -507,7 +507,7 @@
                                 <option value="rejected">已驳回</option>
                             </select>
                             <span class="spacer"></span>
-                            <span style="font-size:11px;color:var(--ink-3)">共 {{ otRows.length }} 条</span>
+                            <span style="font-size:11px;color:#969BA3">共 {{ otRows.length }} 条</span>
                         </div>
 
                         <div class="table-wrap">
@@ -527,7 +527,7 @@
                                 <tr v-for="o in otRows" :key="o.id">
                                     <td>
                                         <div style="font-weight:600">{{ o.title || '加班申请' }}</div>
-                                        <div style="font-size:10px;color:var(--ink-3)">#{{ o.id }} · {{ dtText(o.createTime) }}</div>
+                                        <div style="font-size:10px;color:#969BA3">#{{ o.id }} · {{ dtText(o.createTime) }}</div>
                                     </td>
                                     <td class="muted">{{ nameOf(o.userId) }}</td>
                                     <td class="muted" style="font-variant-numeric:tabular-nums">
@@ -558,7 +558,7 @@
                                 <option value="rejected">已驳回</option>
                             </select>
                             <span class="spacer"></span>
-                            <span style="font-size:11px;color:var(--ink-3)">共 {{ tripsTotal }} 条</span>
+                            <span style="font-size:11px;color:#969BA3">共 {{ tripsTotal }} 条</span>
                         </div>
 
                         <div class="table-wrap">
@@ -580,7 +580,7 @@
                                 <tr v-for="t in tripRows" :key="t.id">
                                     <td>
                                         <div style="font-weight:600">{{ t.title || '出差记录' }}</div>
-                                        <div style="font-size:10px;color:var(--ink-3)">#{{ t.id }} · {{ dtText(t.createTime) }}</div>
+                                        <div style="font-size:10px;color:#969BA3">#{{ t.id }} · {{ dtText(t.createTime) }}</div>
                                     </td>
                                     <td class="muted">{{ nameOf(t.userId) }}</td>
                                     <td>{{ t.destination || '—' }}</td>
@@ -616,18 +616,92 @@
                 </div>
             </section>
 
-            <!-- ======================= 请假 ======================= -->
-            <section v-else-if="isActive('leave')">
+            <!-- ======================= 考勤：月度记录 ======================= -->
+            <section v-else-if="isActive('attendance') && sub==='records'">
                 <div class="page-head">
                     <div>
-                        <h2>请假</h2>
-                        <div class="desc">LeaveApplyController 暂未提供接口映射，本页先按静态页面实现：可填写、可撤销，记录保存在本机浏览器</div>
+                        <h2>考勤记录</h2>
+                        <div class="desc">按月查看考勤明细与统计汇总</div>
                     </div>
                 </div>
 
-                <div class="notice-bar plain">
-                    <strong>静态页面</strong>
-                    <span>后端没有请假提交接口，提交后不会写入数据库，仅保存在本机；接口就绪后将提交逻辑替换为 /leave/apply 即可。</span>
+                <div class="card" style="margin-bottom:16px">
+                    <div class="card-h" style="align-items:center">
+                        <div>
+                            <div class="card-title">月度总览 · {{ attendanceMonth }}</div>
+                        </div>
+                        <div style="display:flex;gap:8px;align-items:center">
+                            <button class="btn btn-sm" @click="shiftMonth(-1)">‹ 上月</button>
+                            <button class="btn btn-sm" @click="attendanceMonth = new Date().toISOString().slice(0,7); loadAttendanceMonth()">本月</button>
+                            <button class="btn btn-sm" @click="shiftMonth(1)">下月 ›</button>
+                        </div>
+                    </div>
+
+                    <div class="grid-4" v-if="attendanceSummary">
+                        <div class="stat-box">
+                            <div class="stat-label">考勤天数</div>
+                            <div class="stat-value">{{ attendanceSummary.totalDays ?? 0 }} 天</div>
+                        </div>
+                        <div class="stat-box">
+                            <div class="stat-label">正常</div>
+                            <div class="stat-value" style="color:#12AC5F">{{ attendanceSummary.normalDays ?? 0 }} 天</div>
+                        </div>
+                        <div class="stat-box">
+                            <div class="stat-label">迟到/早退</div>
+                            <div class="stat-value" style="color:#EF8C25">{{ (attendanceSummary.lateDays ?? 0) + (attendanceSummary.earlyDays ?? 0) }} 天</div>
+                        </div>
+                        <div class="stat-box">
+                            <div class="stat-label">缺卡/请假</div>
+                            <div class="stat-value" style="color:#D9506B">{{ (attendanceSummary.missingDays ?? 0) + (attendanceSummary.leaveDays ?? 0) }} 天</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <div class="card-h">
+                        <div>
+                            <div class="card-title">每日明细</div>
+                            <div class="card-sub">共 {{ attendanceList.length }} 条 · {{ attendanceLoading ? '加载中' : '' }}</div>
+                        </div>
+                    </div>
+
+                    <div class="table-wrap">
+                        <table class="tbl">
+                            <thead>
+                            <tr>
+                                <th>日期</th>
+                                <th>状态</th>
+                                <th>工时</th>
+                                <th>迟到</th>
+                                <th>早退</th>
+                                <th>备注</th>
+                            </tr>
+                            </thead>
+                            <tbody>
+                            <tr v-for="r in attendanceList" :key="r.id">
+                                <td style="font-variant-numeric:tabular-nums;font-weight:600">{{ r.clockDate }}</td>
+                                <td><span class="pill" :class="attendanceStatusInfo(r.status).tone"><i></i>{{ attendanceStatusInfo(r.status).text }}</span></td>
+                                <td>{{ r.workHours ?? '-' }} h</td>
+                                <td v-if="r.lateMinutes">+{{ r.lateMinutes }} min</td>
+                                <td v-else class="muted">—</td>
+                                <td v-if="r.earlyMinutes">-{{ r.earlyMinutes }} min</td>
+                                <td v-else class="muted">—</td>
+                                <td class="muted" style="max-width:200px">{{ r.remark || '—' }}</td>
+                            </tr>
+                            </tbody>
+                        </table>
+                        <div class="empty-sm" v-if="!attendanceLoading && !attendanceList.length">该月暂无考勤记录</div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ======================= 请假 ======================= -->
+            <section v-else-if="isActive('attendance') && sub==='leave'">
+                <div class="page-head">
+                    <div>
+                        <h2>请假申请</h2>
+                        <div class="desc">提交请假后自动触发考勤重算，审批通过后当日状态将变为「请假」</div>
+                    </div>
                 </div>
 
                 <div class="apply-wrap">
@@ -635,7 +709,7 @@
                         <div class="card-h">
                             <div>
                                 <div class="card-title">提交请假申请</div>
-                                <div class="card-sub">选择类型与起止日期，天数自动计算</div>
+                                <div class="card-sub">选择类型与起止时间，工作日自动计算</div>
                             </div>
                         </div>
 
@@ -643,7 +717,7 @@
                             <div class="form-grid">
                                 <div class="field">
                                     <label>请假类型</label>
-                                    <select class="sel" v-model="leaveForm.type">
+                                    <select class="sel" v-model="leaveForm.leaveType">
                                         <option v-for="t in LEAVE_TYPES" :key="t" :value="t">{{ t }}</option>
                                     </select>
                                 </div>
@@ -652,16 +726,16 @@
                                     <input class="inp" :value="me.realName || me.username || '本人'" disabled>
                                 </div>
                                 <div class="field">
-                                    <label>开始日期<span class="req">*</span></label>
-                                    <input class="inp" type="date" v-model="leaveForm.startDate">
+                                    <label>开始时间<span class="req">*</span></label>
+                                    <input class="inp" type="datetime-local" v-model="leaveForm.startTime">
                                 </div>
                                 <div class="field">
-                                    <label>结束日期<span class="req">*</span></label>
-                                    <input class="inp" type="date" v-model="leaveForm.endDate">
+                                    <label>结束时间<span class="req">*</span></label>
+                                    <input class="inp" type="datetime-local" v-model="leaveForm.endTime">
                                 </div>
                                 <div class="field full">
                                     <label>请假事由<span class="req">*</span></label>
-                                    <textarea class="inp inp-area" rows="3" v-model="leaveForm.reason"
+                                    <textarea class="inp inp-area" rows="3" v-model="leaveForm.leaveReason"
                                               placeholder="简要说明请假原因，便于审批"></textarea>
                                 </div>
                             </div>
@@ -669,8 +743,10 @@
                             <div class="form-error" v-if="leaveFormError">{{ leaveFormError }}</div>
 
                             <div class="apply-foot">
-                                <span class="apply-sum">合计 <b>{{ leaveDays }}</b> 天</span>
-                                <button class="btn btn-dark btn-sm" @click="submitLeave">提交申请</button>
+                                <span class="apply-sum">合计 <b>{{ leaveDays }}</b> 工作日</span>
+                                <button class="btn btn-dark btn-sm" :disabled="leaveSaving" @click="submitLeave">
+                                    {{ leaveSaving ? '提交中...' : '提交申请' }}
+                                </button>
                             </div>
                         </div>
                     </div>
@@ -681,7 +757,15 @@
                                 <div class="card-title">我的请假</div>
                                 <div class="card-sub">共 {{ leaveStat.count }} 条 · 累计 {{ leaveStat.days }} 天</div>
                             </div>
-                            <span class="pill pill-amber"><i></i>本机记录</span>
+                            <div class="tabs" style="border:none;padding:0">
+                                <select class="sel" v-model="leaveStatus" @change="loadLeaveList">
+                                    <option value="">全部</option>
+                                    <option value="PENDING">审批中</option>
+                                    <option value="APPROVED">已通过</option>
+                                    <option value="REJECTED">已驳回</option>
+                                    <option value="-1">已撤销</option>
+                                </select>
+                            </div>
                         </div>
 
                         <div class="table-wrap">
@@ -689,47 +773,42 @@
                                 <thead>
                                 <tr>
                                     <th>类型</th>
-                                    <th>起止日期</th>
-                                    <th>天数</th>
+                                    <th>起止时间</th>
+                                    <th>工时</th>
                                     <th>状态</th>
                                     <th class="c-actions">操作</th>
                                 </tr>
                                 </thead>
                                 <tbody>
-                                <tr v-for="r in leaves" :key="r.id">
+                                <tr v-for="r in leaveList" :key="r.id">
                                     <td>
-                                        <div style="font-weight:600">{{ r.type }}</div>
-                                        <div style="font-size:10px;color:var(--ink-3)">{{ r.realName }} · {{ r.createTime }}</div>
+                                        <div style="font-weight:600">{{ r.leaveType }}</div>
+                                        <div style="font-size:10px;color:#969BA3">{{ r.title || '' }}</div>
                                     </td>
                                     <td class="muted" style="font-variant-numeric:tabular-nums">
-                                        {{ r.startDate }}<br>{{ r.endDate }}
+                                        {{ dateText(r.startTime) }}<br>{{ dateText(r.endTime) }}
                                     </td>
-                                    <td>{{ r.days }} 天</td>
-                                    <td><span class="pill" :class="auditInfo(r.auditStatus).tone"><i></i>{{ auditInfo(r.auditStatus).text }}</span></td>
+                                    <td>{{ r.workDay }} 天</td>
+                                    <td><span class="pill" :class="auditInfo(r.status).tone"><i></i>{{ auditInfo(r.status).text }}</span></td>
                                     <td class="c-actions">
-                                        <button class="btn-text" title="撤销" @click="removeLeave(r)"><h-ic n="trash"></h-ic></button>
+                                        <button class="btn-text" title="撤销" v-if="r.status==='PENDING' || r.status==='pending'" @click="removeLeave(r)"><h-ic n="trash"></h-ic></button>
                                     </td>
                                 </tr>
                                 </tbody>
                             </table>
-                            <div class="empty-sm" v-if="!leaves.length">还没有请假记录，左侧填写后提交即可</div>
+                            <div class="empty-sm" v-if="!leaveLoading && !leaveList.length">还没有请假记录</div>
                         </div>
                     </div>
                 </div>
             </section>
 
             <!-- ======================= 补卡 ======================= -->
-            <section v-else-if="isActive('repair')">
+            <section v-else-if="isActive('attendance') && sub==='repair'">
                 <div class="page-head">
                     <div>
-                        <h2>补卡</h2>
-                        <div class="desc">ClockRepairApplyController 暂未提供接口映射，本页先按静态页面实现：可填写、可撤销，记录保存在本机浏览器</div>
+                        <h2>补卡申请</h2>
+                        <div class="desc">漏打卡时可提交补卡申请，审批通过后自动写入当日打卡明细并重算考勤</div>
                     </div>
-                </div>
-
-                <div class="notice-bar plain">
-                    <strong>静态页面</strong>
-                    <span>后端没有补卡提交接口，提交后不会写入数据库，仅保存在本机；接口就绪后替换为 /clock-repair/apply 即可。</span>
                 </div>
 
                 <div class="apply-wrap">
@@ -745,18 +824,18 @@
                             <div class="form-grid">
                                 <div class="field">
                                     <label>补卡日期<span class="req">*</span></label>
-                                    <input class="inp" type="date" v-model="repairForm.date">
+                                    <input class="inp" type="date" v-model="repairForm.targetDate">
                                 </div>
                                 <div class="field">
                                     <label>补卡类型</label>
-                                    <select class="sel" v-model="repairForm.type">
-                                        <option value="上班卡">上班卡</option>
-                                        <option value="下班卡">下班卡</option>
+                                    <select class="sel" v-model="repairForm.clockType">
+                                        <option value="IN">上班卡</option>
+                                        <option value="OUT">下班卡</option>
                                     </select>
                                 </div>
                                 <div class="field">
                                     <label>补卡时间<span class="req">*</span></label>
-                                    <input class="inp" type="time" v-model="repairForm.time">
+                                    <input class="inp" type="time" v-model="repairForm.targetTime">
                                 </div>
                                 <div class="field">
                                     <label>申请人</label>
@@ -772,8 +851,10 @@
                             <div class="form-error" v-if="repairFormError">{{ repairFormError }}</div>
 
                             <div class="apply-foot">
-                                <span class="apply-sum">当月已提交 <b>{{ repairs.length }}</b> 次</span>
-                                <button class="btn btn-dark btn-sm" @click="submitRepair">提交申请</button>
+                                <span class="apply-sum">累计已提交 <b>{{ repairStat.count }}</b> 次</span>
+                                <button class="btn btn-dark btn-sm" :disabled="repairSaving" @click="submitRepair">
+                                    {{ repairSaving ? '提交中...' : '提交申请' }}
+                                </button>
                             </div>
                         </div>
                     </div>
@@ -782,38 +863,36 @@
                         <div class="card-h">
                             <div>
                                 <div class="card-title">我的补卡</div>
-                                <div class="card-sub">共 {{ repairs.length }} 条记录</div>
+                                <div class="card-sub">共 {{ repairStat.count }} 条记录</div>
                             </div>
-                            <span class="pill pill-amber"><i></i>本机记录</span>
                         </div>
 
                         <div class="table-wrap">
                             <table class="tbl">
                                 <thead>
                                 <tr>
-                                    <th>日期</th>
-                                    <th>类型 / 时间</th>
+                                    <th>补卡时间</th>
+                                    <th>类型</th>
                                     <th>原因</th>
                                     <th>状态</th>
                                     <th class="c-actions">操作</th>
                                 </tr>
                                 </thead>
                                 <tbody>
-                                <tr v-for="r in repairs" :key="r.id">
-                                    <td>
-                                        <div style="font-weight:600">{{ r.date }}</div>
-                                        <div style="font-size:10px;color:var(--ink-3)">{{ r.realName }} · {{ r.createTime }}</div>
+                                <tr v-for="r in repairList" :key="r.id">
+                                    <td style="font-weight:600;font-variant-numeric:tabular-nums">
+                                        {{ dateText(r.targetClockTime) }}
                                     </td>
-                                    <td class="muted">{{ r.type }} {{ r.time }}</td>
-                                    <td class="muted" style="max-width:180px">{{ r.reason }}</td>
+                                    <td><span class="pill pill-gray"><i></i>{{ r.clockType === 'OUT' ? '下班卡' : '上班卡' }}</span></td>
+                                    <td class="muted" style="max-width:200px">{{ r.reason }}</td>
                                     <td><span class="pill" :class="auditInfo(r.auditStatus).tone"><i></i>{{ auditInfo(r.auditStatus).text }}</span></td>
                                     <td class="c-actions">
-                                        <button class="btn-text" title="撤销" @click="removeRepair(r)"><h-ic n="trash"></h-ic></button>
+                                        <button class="btn-text" title="撤销" v-if="r.auditStatus==='PENDING' || r.auditStatus==='pending'" @click="removeRepair(r)"><h-ic n="trash"></h-ic></button>
                                     </td>
                                 </tr>
                                 </tbody>
                             </table>
-                            <div class="empty-sm" v-if="!repairs.length">还没有补卡记录，左侧填写后提交即可</div>
+                            <div class="empty-sm" v-if="!repairLoading && !repairList.length">还没有补卡记录</div>
                         </div>
                     </div>
                 </div>
@@ -936,7 +1015,7 @@
                 </div>
                 <div class="card">
                     <div class="table-wrap" style="padding-top:14px">
-                        <div v-for="(h, i) in helpItems" :key="i" style="padding:14px 0;border-bottom:1px solid var(--line)">
+                        <div v-for="(h, i) in helpItems" :key="i" style="padding:14px 0;border-bottom:1px solid #ECEDF1">
                             <div style="font-size:12.5px;font-weight:600">{{ h.title }}</div>
                             <div style="font-size:11.5px;color:var(--ink-2);margin-top:5px;line-height:1.7">{{ h.desc }}</div>
                         </div>
@@ -1031,7 +1110,7 @@
         <div class="drawer-f">
             <button class="btn btn-sm" @click="closeDrawer">关闭</button>
             <template v-if="drawer.type === 'member'">
-                <span style="font-size:11px;color:var(--ink-3)">通讯录为只读信息</span>
+                <span style="font-size:11px;color:#969BA3">通讯录为只读信息</span>
             </template>
             <template v-else-if="drawer.type === 'ot'">
                 <button class="btn btn-sm" @click="openOtForm(drawer.data)">编辑</button>
@@ -1141,7 +1220,7 @@
 
     <!-- ============================ 账号菜单 ============================ -->
     <div class="popover" v-if="orgMenuOpen" style="position:fixed;left:12px;bottom:78px;top:auto;right:auto;width:208px;z-index:80">
-        <div style="padding:10px 12px;font-size:11.5px;font-weight:600;border-bottom:1px solid var(--line)">
+        <div style="padding:10px 12px;font-size:11.5px;font-weight:600;border-bottom:1px solid #ECEDF1">
             {{ me.realName || me.username }} · {{ roleText }}
         </div>
         <div class="pop-list">
@@ -1168,6 +1247,6 @@
     </div>
 </div>
 
-<script src="/js/app.js"></script>
+<script src="/js/app.js?v=20261201b"></script>
 </body>
 </html>

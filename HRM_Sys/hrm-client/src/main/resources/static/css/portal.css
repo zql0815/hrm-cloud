@@ -1,6 +1,6 @@
 /* ============================================================
-   HRM 员工门户 · 设计系统
-   视觉基准：极简浅色面板 / 细边框 / 小字号 / 低饱和强调色
+   HRM 鍛樺伐闂ㄦ埛 路 璁捐绯荤粺
+   瑙嗚鍩哄噯锛氭瀬绠€娴呰壊闈㈡澘 / 缁嗚竟妗?/ 灏忓瓧鍙?/ 浣庨ケ鍜屽己璋冭壊
    ============================================================ */
 
 :root {
@@ -59,18 +59,18 @@ input, textarea, select { outline: none; }
 .ic { display: inline-flex; align-items: center; justify-content: center; }
 .ic svg { width: 15px; height: 15px; stroke: currentColor; stroke-width: 1.6; fill: none; }
 
-/* ---------- 滚动条 ---------- */
+/* ---------- 婊氬姩鏉?---------- */
 ::-webkit-scrollbar { width: 8px; height: 8px; }
 ::-webkit-scrollbar-thumb { background: #E1E3E8; border-radius: 8px; border: 2px solid transparent; background-clip: content-box; }
 ::-webkit-scrollbar-thumb:hover { background: #D2D5DC; background-clip: content-box; }
 ::-webkit-scrollbar-track { background: transparent; }
 
 /* ============================================================
-   布局骨架
+   甯冨眬楠ㄦ灦
    ============================================================ */
 .app { display: flex; height: 100vh; overflow: hidden; }
 
-/* ---------- 左侧导航 ---------- */
+/* ---------- 宸︿晶瀵艰埅 ---------- */
 .rail {
     width: 240px;
     flex: 0 0 auto;
@@ -204,7 +204,7 @@ input, textarea, select { outline: none; }
 .org-text small { display: block; font-size: 10px; color: var(--ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .org-chev { color: var(--ink-4); display: flex; }
 
-/* ---------- 主区域 ---------- */
+/* ---------- 涓诲尯鍩?---------- */
 .main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 
 .topbar {
@@ -316,13 +316,13 @@ input, textarea, select { outline: none; }
 
 .content { flex: 1; overflow-y: auto; padding: 18px 22px 28px; }
 
-/* ---------- 页面标题 ---------- */
+/* ---------- 椤甸潰鏍囬 ---------- */
 .page-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; margin: 2px 2px 14px; }
 .page-head h2 { margin: 0; font-size: 15px; font-weight: 650; letter-spacing: -.015em; }
 .page-head .desc { font-size: 11.5px; color: var(--ink-3); margin-top: 3px; }
 .page-head .acts { display: flex; align-items: center; gap: 8px; }
 
-/* ---------- 卡片 ---------- */
+/* ---------- 鍗＄墖 ---------- */
 .card {
     background: var(--panel);
     border: 1px solid var(--line);
@@ -338,7 +338,7 @@ input, textarea, select { outline: none; }
 .card-sub { font-size: 10.5px; color: var(--ink-3); margin-top: 2px; }
 .card-b { padding: 0 16px 16px; }
 
-/* ---------- 按钮 ---------- */
+/* ---------- 鎸夐挳 ---------- */
 .btn {
     display: inline-flex; align-items: center; justify-content: center; gap: 5px;
     height: 30px; padding: 0 11px;
@@ -362,7 +362,7 @@ input, textarea, select { outline: none; }
 .btn-danger { color: var(--red); border-color: #F3DCE1; background: var(--red-soft); }
 .btn-danger:hover { background: #FCEBEE; border-color: #EFCDD4; }
 
-/* ---------- 输入 ---------- */
+/* ---------- 杈撳叆 ---------- */
 .inp, .ta, select.sel {
     width: 100%;
     height: 34px;
@@ -398,7 +398,7 @@ select.sel {
 .mini-search .ic svg { width: 13px; height: 13px; }
 .mini-search input { border: none; background: none; font-size: 11.5px; flex: 1; min-width: 0; height: 100%; }
 
-/* ---------- 标签 ---------- */
+/* ---------- 鏍囩 ---------- */
 .pill {
     display: inline-flex; align-items: center; gap: 5px;
     height: 22px; padding: 0 8px;
@@ -416,7 +416,7 @@ select.sel {
 .pill-plain { color: var(--ink-2); background: #fff; border-color: var(--line-2); }
 .pill-lg { height: 24px; font-size: 11px; padding: 0 9px; }
 
-/* ---------- 头像 ---------- */
+/* ---------- 澶村儚 ---------- */
 .ava {
     width: 30px; height: 30px;
     border-radius: 50%;
@@ -432,7 +432,7 @@ select.sel {
 .ava-lg { width: 44px; height: 44px; font-size: 15px; }
 .ava-sm { width: 24px; height: 24px; font-size: 10px; }
 
-/* ---------- 表格 ---------- */
+/* ---------- 琛ㄦ牸 ---------- */
 .tbl { width: 100%; border-collapse: separate; border-spacing: 0; }
 .tbl thead th {
     background: #F8F9FB;
@@ -489,7 +489,7 @@ select.sel {
 
 .table-wrap { padding: 0 16px 14px; overflow-x: auto; }
 
-/* ---------- 分页 ---------- */
+/* ---------- 鍒嗛〉 ---------- */
 .pager {
     display: flex; align-items: center; justify-content: space-between;
     gap: 12px; padding: 10px 2px 2px;
@@ -507,7 +507,7 @@ select.sel {
 .pager button.on { background: #14161A; color: #fff; border-color: #14161A; }
 .pager button:disabled { opacity: .35; cursor: not-allowed; }
 
-/* ---------- 分段控件 ---------- */
+/* ---------- 鍒嗘鎺т欢 ---------- */
 .seg { display: inline-flex; padding: 2px; background: #F3F4F7; border-radius: 8px; gap: 2px; }
 .seg button {
     height: 26px; padding: 0 11px; border-radius: 6px;
@@ -515,7 +515,7 @@ select.sel {
 }
 .seg button.on { background: #fff; color: var(--ink); font-weight: 600; box-shadow: 0 1px 2px rgba(20, 22, 26, .07); }
 
-/* ---------- 空状态 ---------- */
+/* ---------- 绌虹姸鎬?---------- */
 .empty-sm { padding: 22px 0; text-align: center; color: var(--ink-3); font-size: 11.5px; }
 .empty-state { padding: 48px 20px; text-align: center; }
 .empty-state .es-ic {
@@ -529,12 +529,12 @@ select.sel {
 .empty-state p { margin: 0 auto; max-width: 380px; font-size: 11.5px; color: var(--ink-3); line-height: 1.7; }
 
 /* ============================================================
-   工作台
+   宸ヤ綔鍙?
    ============================================================ */
 .dash { display: grid; grid-template-columns: 322px minmax(0, 1fr); gap: 15px; align-items: start; }
 .dash-col { display: flex; flex-direction: column; gap: 15px; min-width: 0; }
 
-/* 日程 */
+/* 鏃ョ▼ */
 .monthbar {
     display: flex; align-items: center; justify-content: space-between;
     margin: 0 16px;
@@ -590,7 +590,7 @@ select.sel {
 .ev-time { font-size: 10.5px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
 .sched-more { padding: 2px 16px 15px; display: flex; justify-content: center; }
 
-/* 工作状态 */
+/* 宸ヤ綔鐘舵€?*/
 .emp-status-card { margin: 0 16px 9px; border: 1px solid var(--line); border-radius: 11px; padding: 11px 12px 10px; }
 .emp-status-card:last-child { margin-bottom: 15px; }
 .es-name { font-size: 11.5px; font-weight: 500; }
@@ -605,7 +605,7 @@ select.sel {
 .es-num small { font-size: 9.5px; color: var(--ink-4); font-weight: 400; margin-left: 4px; letter-spacing: 0; }
 .es-pct { font-size: 11px; color: var(--ink-2); }
 
-/* 趋势图 */
+/* 瓒嬪娍鍥?*/
 .chart-box { padding: 6px 16px 4px; }
 .chart {
     position: relative;
@@ -627,7 +627,7 @@ select.sel {
 .legend span { display: inline-flex; align-items: center; gap: 5px; font-size: 10px; color: var(--ink-3); }
 .legend i { width: 5px; height: 5px; border-radius: 50%; }
 
-/* 指标卡 */
+/* 鎸囨爣鍗?*/
 .stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 15px; }
 .stat { padding: 13px 14px 14px; }
 .stat-top { display: flex; align-items: flex-start; justify-content: space-between; }
@@ -649,10 +649,15 @@ select.sel {
 .delta.down { color: #C05A6E; }
 .stat-foot { display: flex; align-items: center; justify-content: space-between; margin-top: 6px; }
 .stat-label { font-size: 10.5px; color: var(--ink-2); }
-.stat-vs { font-size: 9.5px; color: var(--ink-4); }
+
+.grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.grid-4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.stat-box { padding: 14px 16px; border: 1px solid var(--line); border-radius: 10px; background: #FCFDFE; }
+.stat-box .stat-label { font-size: 11px; color: var(--ink-3); margin-bottom: 6px; }
+.stat-box .stat-value { font-size: 18px; font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums; }
 
 /* ============================================================
-   列表页 / 详情
+   鍒楄〃椤?/ 璇︽儏
    ============================================================ */
 .list-toolbar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 0 16px 12px; }
 .list-toolbar .spacer { flex: 1; }
@@ -672,7 +677,7 @@ select.sel {
 .kpi .k-val { font-size: 20px; font-weight: 650; letter-spacing: -.02em; margin-top: 8px; line-height: 1; }
 .kpi .k-val small { font-size: 10px; color: var(--ink-4); font-weight: 400; margin-left: 4px; letter-spacing: 0; }
 
-/* 详情抽屉 */
+/* 璇︽儏鎶藉眽 */
 .drawer-mask { position: fixed; inset: 0; background: rgba(18, 20, 24, .26); backdrop-filter: blur(1px); z-index: 90; animation: fade .18s ease; }
 .drawer {
     position: fixed; top: 0; right: 0; bottom: 0;
@@ -699,7 +704,7 @@ select.sel {
 .kv .v { word-break: break-all; }
 
 /* ============================================================
-   弹窗
+   寮圭獥
    ============================================================ */
 .modal-mask {
     position: fixed; inset: 0;
@@ -733,7 +738,7 @@ select.sel {
 .hint { font-size: 10px; color: var(--ink-4); margin-top: 4px; }
 .form-error { margin: 8px 20px 0; font-size: 11px; color: var(--red); background: var(--red-soft); border: 1px solid #F6DCE1; border-radius: 7px; padding: 7px 10px; }
 
-/* 请假 / 补卡：左表单 + 右列表 */
+/* 璇峰亣 / 琛ュ崱锛氬乏琛ㄥ崟 + 鍙冲垪琛?*/
 .apply-wrap { display: grid; grid-template-columns: minmax(0, 1.02fr) minmax(0, .98fr); gap: 15px; align-items: start; }
 .apply-form { padding: 4px 16px 16px; }
 .inp-area { height: auto !important; padding: 9px 11px; line-height: 1.6; resize: vertical; font-family: inherit; }
@@ -745,7 +750,7 @@ select.sel {
 .apply-sum b { font-size: 13px; color: var(--ink); font-weight: 650; margin: 0 2px; }
 
 /* ============================================================
-   浮层：toast / AI 面板 / 通知
+   娴眰锛歵oast / AI 闈㈡澘 / 閫氱煡
    ============================================================ */
 .toasts { position: fixed; top: 14px; left: 50%; transform: translateX(-50%); z-index: 120; display: flex; flex-direction: column; gap: 8px; align-items: center; }
 .toast {
@@ -781,7 +786,7 @@ select.sel {
 .pop-row .pr-t { font-size: 11.5px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pop-row .pr-s { font-size: 10px; color: var(--ink-3); }
 
-/* AI 面板 */
+/* AI 闈㈡澘 */
 .ai-panel { width: 520px; }
 .ai-head {
     display: flex; align-items: center; gap: 10px;
@@ -806,7 +811,7 @@ select.sel {
 .ai-note { margin-top: 16px; font-size: 10px; color: var(--ink-4); border-top: 1px solid var(--line); padding-top: 10px; line-height: 1.6; }
 
 /* ============================================================
-   占位模块
+   鍗犱綅妯″潡
    ============================================================ */
 .hold { padding: 54px 26px 58px; text-align: center; }
 .hold .hold-ic {
@@ -833,7 +838,7 @@ select.sel {
 .chip.err { color: var(--ink-3); border-style: dashed; }
 
 /* ============================================================
-   组织架构
+   缁勭粐鏋舵瀯
    ============================================================ */
 .dept-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; padding: 0 16px 16px; }
 .dept-card { border: 1px solid var(--line); border-radius: 11px; padding: 13px 14px; }
@@ -847,7 +852,7 @@ select.sel {
 .avatar-row .more-n { font-size: 9.5px; color: var(--ink-3); margin-left: 6px; }
 
 /* ============================================================
-   动画
+   鍔ㄧ敾
    ============================================================ */
 @keyframes fade { from { opacity: 0 } to { opacity: 1 } }
 @keyframes pop { from { opacity: 0; transform: translateY(8px) scale(.99) } to { opacity: 1; transform: none } }
@@ -855,7 +860,7 @@ select.sel {
 @keyframes toastIn { from { opacity: 0; transform: translateY(-6px) } to { opacity: 1; transform: none } }
 
 /* ============================================================
-   图标（<h-ic> 组件渲染的 svg）
+   鍥炬爣锛?h-ic> 缁勪欢娓叉煋鐨?svg锛?
    ============================================================ */
 [v-cloak] { display: none; }
 
@@ -884,7 +889,7 @@ select.sel {
 
 .rail.collapsed .nav-sub { display: none; }
 
-/* 顶部离线提示 */
+/* 椤堕儴绂荤嚎鎻愮ず */
 .notice-bar {
     display: flex;
     align-items: center;
@@ -904,7 +909,7 @@ select.sel {
 .notice-bar.plain { justify-content: flex-start; }
 
 /* ============================================================
-   响应式
+   鍝嶅簲寮?
    ============================================================ */
 @media (max-width: 1180px) {
     .dash { grid-template-columns: 300px minmax(0, 1fr); }
@@ -933,8 +938,8 @@ select.sel {
 }
 
 /* ============================================================
-   动效：对齐视频里「卡片逐个淡入上浮 / 柱子生长」的节奏
-   动画只播一次，用 backwards 填充，避免覆盖 hover 的 transform
+   鍔ㄦ晥锛氬榻愯棰戦噷銆屽崱鐗囬€愪釜娣″叆涓婃诞 / 鏌卞瓙鐢熼暱銆嶇殑鑺傚
+   鍔ㄧ敾鍙挱涓€娆★紝鐢?backwards 濉厖锛岄伩鍏嶈鐩?hover 鐨?transform
    ============================================================ */
 @keyframes hrmRise {
     from { opacity: 0; transform: translateY(10px); }
@@ -959,15 +964,15 @@ select.sel {
     45% { transform: rotate(10deg); }
 }
 
-/* 切换页面时整页淡入 */
+/* 鍒囨崲椤甸潰鏃舵暣椤垫贰鍏?*/
 .content section { animation: hrmFade .3s ease backwards; }
 
-/* 卡片：淡入上浮 */
+/* 鍗＄墖锛氭贰鍏ヤ笂娴?*/
 .card { animation: hrmRise .52s cubic-bezier(.22, .61, .36, 1) backwards; }
 .card { transition: box-shadow .22s ease, border-color .22s ease, transform .22s ease; }
 .card:hover { border-color: #E3E6EC; box-shadow: 0 8px 24px rgba(20, 22, 26, .07); }
 
-/* 卡片按容器内的顺序错开（间隔约 60–80ms） */
+/* 鍗＄墖鎸夊鍣ㄥ唴鐨勯『搴忛敊寮€锛堥棿闅旂害 60鈥?0ms锛?*/
 .dash-col:nth-of-type(1) > .card:nth-child(1) { animation-delay: .04s; }
 .dash-col:nth-of-type(1) > .card:nth-child(2) { animation-delay: .12s; }
 .dash-col:nth-of-type(1) > .card:nth-child(3) { animation-delay: .20s; }
@@ -995,7 +1000,7 @@ select.sel {
 .dept-grid .dept-card:nth-child(5) { animation-delay: .24s; }
 .dept-grid .dept-card:nth-child(6) { animation-delay: .29s; }
 
-/* 柱状图：柱子从底部长出来，按月依次延迟 */
+/* 鏌辩姸鍥撅細鏌卞瓙浠庡簳閮ㄩ暱鍑烘潵锛屾寜鏈堜緷娆″欢杩?*/
 .chart .bar {
     transform-origin: 50% 100%;
     animation: hrmGrow .62s cubic-bezier(.2, .7, .3, 1) backwards;
@@ -1013,23 +1018,23 @@ select.sel {
 .chart .bcol:nth-child(11) .bar { animation-delay: .60s; }
 .chart .bcol:nth-child(12) .bar { animation-delay: .65s; }
 
-/* 指标数字轻微弹入 */
+/* 鎸囨爣鏁板瓧杞诲井寮瑰叆 */
 .stat-num b { animation: hrmPop .42s cubic-bezier(.2, .8, .3, 1) backwards; animation-delay: .18s; }
 .kpi .k-val { animation: hrmPop .42s cubic-bezier(.2, .8, .3, 1) backwards; animation-delay: .12s; }
 
-/* 人员/申请构成点阵逐段亮起 */
+/* 浜哄憳/鐢宠鏋勬垚鐐归樀閫愭浜捣 */
 .emp-status-card .dotline .seg-i.on { animation: hrmFade .3s ease backwards; }
 
-/* 日程事件卡 */
+/* 鏃ョ▼浜嬩欢鍗?*/
 .ev { animation: hrmRise .38s ease backwards; }
 .ev:nth-child(1) { animation-delay: .04s; }
 .ev:nth-child(2) { animation-delay: .10s; }
 .ev:nth-child(3) { animation-delay: .16s; }
 
-/* 打招呼的小手 */
+/* 鎵撴嫑鍛肩殑灏忔墜 */
 .greet .wave { display: inline-block; animation: hrmWave 2.4s ease-in-out 1; transform-origin: 70% 80%; }
 
-/* 交互过渡：按钮 / 导航 / 输入 */
+/* 浜や簰杩囨浮锛氭寜閽?/ 瀵艰埅 / 杈撳叆 */
 .btn, .icon-btn, .nav-item, .nav-sub a, .tabs button, .seg button, .more, .btn-text {
     transition: background .18s ease, color .18s ease, border-color .18s ease,
                 transform .18s ease, box-shadow .18s ease, opacity .18s ease;
@@ -1040,7 +1045,7 @@ select.sel {
 .nav-item:hover { background: #FAFBFC; }
 .nav-item.active { box-shadow: inset 2px 0 0 var(--orange); }
 
-/* 弹窗 / 抽屉 */
+/* 寮圭獥 / 鎶藉眽 */
 .modal-mask { animation: hrmFade .2s ease backwards; }
 .modal { animation: hrmPop .26s cubic-bezier(.2, .8, .3, 1) backwards; }
 .drawer { animation: hrmDrawerIn .3s cubic-bezier(.22, .61, .36, 1) backwards; }
@@ -1049,10 +1054,10 @@ select.sel {
     to { opacity: 1; transform: none; }
 }
 
-/* 列表行：切页时整表淡入，避免每行都动显得吵 */
+/* 鍒楄〃琛岋細鍒囬〉鏃舵暣琛ㄦ贰鍏ワ紝閬垮厤姣忚閮藉姩鏄惧緱鍚?*/
 .table-wrap table { animation: hrmFade .3s ease backwards; }
 
-/* 减少动效偏好 */
+/* 鍑忓皯鍔ㄦ晥鍋忓ソ */
 @media (prefers-reduced-motion: reduce) {
     .content section, .card, .chart .bar, .dept-grid .dept-card, .ev,
     .stat-num b, .kpi .k-val, .modal, .drawer, .greet .wave, .table-wrap table {
@@ -1060,3 +1065,4 @@ select.sel {
     }
     .btn:hover:not(:disabled), .card:hover { transform: none; }
 }
+

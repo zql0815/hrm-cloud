@@ -1,12 +1,13 @@
 package com.hrm.common.mapper;
 
-
 import com.hrm.common.entity.LeaveApply;
+import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 
-import java.util.Date;
+import java.time.LocalDate;
 import java.util.List;
 
+@Mapper
 public interface LeaveApplyMapper {
     void update(LeaveApply leaveApply);
 
@@ -16,6 +17,5 @@ public interface LeaveApplyMapper {
 
     void deleteById(@Param("id") Integer id);
 
-    LeaveApply selectApprovedByUserAndDate(Long userId, Date from);
-
+    LeaveApply selectApprovedByUserAndDate(Long userId, LocalDate date);
 }

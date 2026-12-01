@@ -1,0 +1,230 @@
+package com.hrm.client.service.impl;
+
+import com.hrm.client.service.AttendanceService;
+import com.hrm.common.entity.*;
+import com.hrm.common.mapper.*;
+import org.springframework.stereotype.Service;
+
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
+import java.util.List;
+import java.util.Map;
+
+@Service
+public class AttendanceServiceImpl implements AttendanceService {
+
+    private final AttendanceMapper attendanceMapper;
+    private final SysUserScheduleMapper sysUserScheduleMapper;
+    private final SysScheduleMapper sysScheduleMapper;
+    private final SysWorkCalendarMapper sysWorkCalendarMapper;
+    private final LeaveApplyMapper leaveApplyMapper;
+    private final BusinessTripApplyMapper businessTripApplyMapper;
+    private final AttendanceClockLogMapper attendanceClockLogMapper;
+    private final OvertimeApplyMapper overtimeApplyMapper;
+    private final ClockRepairApplyMapper clockRepairApplyMapper;
+
+    public AttendanceServiceImpl(AttendanceMapper attendanceMapper,
+                                 SysUserScheduleMapper sysUserScheduleMapper,
+                                 SysScheduleMapper sysScheduleMapper,
+                                 SysWorkCalendarMapper sysWorkCalendarMapper,
+                                 LeaveApplyMapper leaveApplyMapper,
+                                 BusinessTripApplyMapper businessTripApplyMapper,
+                                 AttendanceClockLogMapper attendanceClockLogMapper,
+                                 OvertimeApplyMapper overtimeApplyMapper,
+                                 ClockRepairApplyMapper clockRepairApplyMapper) {
+        this.attendanceMapper = attendanceMapper;
+        this.sysUserScheduleMapper = sysUserScheduleMapper;
+        this.sysScheduleMapper = sysScheduleMapper;
+        this.sysWorkCalendarMapper = sysWorkCalendarMapper;
+        this.leaveApplyMapper = leaveApplyMapper;
+        this.businessTripApplyMapper = businessTripApplyMapper;
+        this.attendanceClockLogMapper = attendanceClockLogMapper;
+        this.overtimeApplyMapper = overtimeApplyMapper;
+        this.clockRepairApplyMapper = clockRepairApplyMapper;
+    }
+
+    @Override
+    public void recalcForUserAndDate(Long userId, LocalDate date) {
+        SysWorkCalendar cal = sysWorkCalendarMapper.selectByDate(date);
+        if (cal != null && (cal.getType() == 0 || cal.getType() == 2)) {
+            attendanceMapper.deleteByUserAndDate(userId, date);
+            return;
+        }
+
+        SysUserSchedule userSched = sysUserScheduleMapper.selectByUserAndDate(userId, date);
+        if (userSched == null) {
+            attendanceMapper.deleteByUserAndDate(userId, date);
+            return;
+        }
+        SysSchedule sched = sysScheduleMapper.selectById(userSched.getScheduleId());
+        if (sched == null) {
+            attendanceMapper.deleteByUserAndDate(userId, date);
+            return;
+        }
+
+        Attendance existing = attendanceMapper.selectByUserAndDate(userId, date);
+        Attendance att = existing != null ? existing : new Attendance();
+        att.setUserId(userId);
+        att.setClockDate(date);
+        att.setScheduleId(sched.getId());
+
+        LeaveApply leave = leaveApplyMapper.selectApprovedByUserAndDate(userId, date);
+        if (leave != null) {
+            att.setLeaveApplyId(Long.valueOf(leave.getId()));
+            att.setStatus("请假");
+            att.setRemark("请假：" + leave.getLeaveType()
+                    + (leave.getWorkDay() != null ? leave.getWorkDay() + "天" : ""));
+            att.setLateMinutes(0);
+            att.setEarlyMinutes(0);
+            att.setWorkHours(BigDecimal.ZERO);
+            att.setOvertimeApplyId(null);
+            save(att, existing != null);
+            return;
+        }
+
+        BusinessTripApply trip = businessTripApplyMapper.selectApprovedByUserAndDate(userId, date);
+        if (trip != null) {
+            att.setTripApplyId(trip.getId());
+            att.setStatus("出差");
+            att.setRemark("出差：" + trip.getDestination());
+            att.setLateMinutes(0);
+            att.setEarlyMinutes(0);
+            att.setWorkHours(trip.getTotalDay() != null
+                    ? trip.getTotalDay().multiply(BigDecimal.valueOf(8))
+                    : BigDecimal.valueOf(8));
+            att.setOvertimeApplyId(null);
+            save(att, existing != null);
+            return;
+        }
+
+        LocalDateTime dayStart = date.atStartOfDay();
+        LocalDateTime dayEnd = date.atTime(LocalTime.MAX);
+        List<AttendanceClockLog> logs = attendanceClockLogMapper.selectByUserAndDate(userId, dayStart, dayEnd);
+
+        LocalTime clockIn = null;
+        LocalTime clockOut = null;
+        for (AttendanceClockLog log : logs) {
+            LocalTime t = log.getClockTime().toLocalTime();
+            if ("IN".equalsIgnoreCase(log.getClockType())) {
+                if (clockIn == null || t.isBefore(clockIn)) clockIn = t;
+            } else if ("OUT".equalsIgnoreCase(log.getClockType())) {
+                if (clockOut == null || t.isAfter(clockOut)) clockOut = t;
+            }
+        }
+
+        List<ClockRepairApply> repairs = clockRepairApplyMapper.selectApprovedByUserAndDate(userId, date);
+        for (ClockRepairApply r : repairs) {
+            LocalTime repairTime = r.getTargetClockTime() != null ? r.getTargetClockTime().toLocalTime() : null;
+            if (repairTime == null) continue;
+            if ("IN".equalsIgnoreCase(r.getClockType()) && clockIn == null) {
+                clockIn = repairTime;
+            } else if ("OUT".equalsIgnoreCase(r.getClockType()) && clockOut == null) {
+                clockOut = repairTime;
+            }
+        }
+
+        LocalTime expectedIn = sched.getStartTime();
+        LocalTime expectedOut = sched.getEndTime();
+
+        int lateMin = 0;
+        int earlyMin = 0;
+        BigDecimal workH = BigDecimal.ZERO;
+        String status = "正常";
+
+        if (clockIn == null && clockOut == null) {
+            status = "缺卡";
+        } else {
+            if (clockIn != null && clockIn.isAfter(expectedIn)) {
+                lateMin = (int) java.time.Duration.between(expectedIn, clockIn).toMinutes();
+                if (sched.getLateTolerance() != null && lateMin <= sched.getLateTolerance()) {
+                    lateMin = 0;
+                } else if (lateMin > 0) {
+                    status = "迟到";
+                }
+            }
+            if (clockOut != null && clockOut.isBefore(expectedOut)) {
+                earlyMin = (int) java.time.Duration.between(clockOut, expectedOut).toMinutes();
+                if (sched.getEarlyTolerance() != null && earlyMin <= sched.getEarlyTolerance()) {
+                    earlyMin = 0;
+                } else if (earlyMin > 0) {
+                    status = "早退";
+                }
+            }
+            if (clockIn != null && clockOut != null) {
+                long totalMin = java.time.Duration.between(clockIn, clockOut).toMinutes();
+                long lunchMin = 0;
+                if (sched.getLunchStart() != null && sched.getLunchEnd() != null) {
+                    LocalDateTime ls = LocalDateTime.of(date, sched.getLunchStart());
+                    LocalDateTime le = LocalDateTime.of(date, sched.getLunchEnd());
+                    LocalDateTime cin = LocalDateTime.of(date, clockIn);
+                    LocalDateTime cout = LocalDateTime.of(date, clockOut);
+                    long overlapStart = Math.max(cin.toEpochSecond(java.time.ZoneOffset.UTC),
+                                                 ls.toEpochSecond(java.time.ZoneOffset.UTC));
+                    long overlapEnd = Math.min(cout.toEpochSecond(java.time.ZoneOffset.UTC),
+                                               le.toEpochSecond(java.time.ZoneOffset.UTC));
+                    lunchMin = Math.max(0, overlapEnd - overlapStart) / 60;
+                }
+                workH = BigDecimal.valueOf(Math.max(0, totalMin - lunchMin))
+                        .divide(BigDecimal.valueOf(60), 2, RoundingMode.HALF_UP);
+            }
+        }
+
+        if (repairs != null && !repairs.isEmpty() && "缺卡".equals(status)) {
+            status = "补卡";
+        }
+
+        List<OvertimeApply> overtimes = overtimeApplyMapper.selectApprovedByUserAndDate(userId, date);
+        BigDecimal overtimeH = BigDecimal.ZERO;
+        Integer overtimeApplyId = null;
+        for (OvertimeApply ot : overtimes) {
+            if (ot.getOvertimeHours() != null) {
+                overtimeH = overtimeH.add(ot.getOvertimeHours());
+                overtimeApplyId = ot.getId();
+            }
+        }
+        if (overtimeApplyId != null) {
+            att.setOvertimeApplyId(Long.valueOf(overtimeApplyId));
+            workH = workH.add(overtimeH);
+        }
+
+        att.setLateMinutes(lateMin);
+        att.setEarlyMinutes(earlyMin);
+        att.setWorkHours(workH.setScale(2, RoundingMode.HALF_UP));
+        att.setStatus(status);
+        att.setRemark(null);
+        save(att, existing != null);
+    }
+
+    private void save(Attendance att, boolean update) {
+        if (update) {
+            attendanceMapper.update(att);
+        } else {
+            attendanceMapper.insert(att);
+        }
+    }
+
+    @Override
+    public void recalcRange(Long userId, LocalDate start, LocalDate end) {
+        for (LocalDate d = start; !d.isAfter(end); d = d.plusDays(1)) {
+            recalcForUserAndDate(userId, d);
+        }
+    }
+
+    @Override
+    public Attendance getByUserAndDate(Long userId, LocalDate date) {
+        return attendanceMapper.selectByUserAndDate(userId, date);
+    }
+
+    @Override
+    public List<Attendance> getByUserAndDateRange(Long userId, LocalDate start, LocalDate end) {
+        return attendanceMapper.selectByUserAndDateRange(userId, start, end);
+    }
+
+    @Override
+    public Map<String, Object> getMonthlySummary(Long userId, LocalDate start, LocalDate end) {
+        return attendanceMapper.selectMonthlySummary(userId, start, end);
+    }
+}

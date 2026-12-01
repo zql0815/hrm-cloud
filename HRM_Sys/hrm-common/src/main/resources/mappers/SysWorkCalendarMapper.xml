@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.hrm.common.mapper.SysWorkCalendarMapper">
+
+    <select id="selectByDate" resultType="com.hrm.common.entity.SysWorkCalendar">
+        SELECT * FROM sys_work_calendar WHERE calendar_date = #{calendarDate}
+    </select>
+
+</mapper>
