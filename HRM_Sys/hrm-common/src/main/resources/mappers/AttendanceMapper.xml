@@ -81,10 +81,11 @@
 
     <select id="selectAdminAttendanceList" resultType="java.util.Map">
         SELECT
-            a.id, a.user_id, a.clock_date, a.status, a.late_minutes, a.early_minutes,
-            a.work_hours, a.remark, a.schedule_id,
-            u.real_name, u.emp_no, u.phone,
-            d.dept_name
+            a.id, a.user_id AS userId, a.clock_date AS clockDate, a.status,
+            a.late_minutes AS lateMinutes, a.early_minutes AS earlyMinutes,
+            a.work_hours AS workHours, a.remark, a.schedule_id AS scheduleId,
+            u.real_name AS realName, u.emp_no AS empNo, u.phone,
+            d.dept_name AS deptName
         FROM attendance a
         LEFT JOIN sys_user u ON a.user_id = u.id AND u.is_deleted = 0
         LEFT JOIN sys_dept d ON u.dept_id = d.id AND d.is_deleted = 0

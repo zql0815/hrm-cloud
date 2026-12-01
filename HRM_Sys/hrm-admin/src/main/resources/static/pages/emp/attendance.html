@@ -16,7 +16,8 @@
     <link rel="stylesheet" href="/css/admin.css">
 </head>
 <body>
-<el-config-provider :locale="zhCn"><div id="app" class="page-wrap">
+<div id="app" class="page-wrap">
+<el-config-provider :locale="zhCn">
     <h2 class="adm-title">考勤管理</h2>
     <p class="adm-sub">全员考勤明细、部门汇总与月度统计。每日 0 点自动重算，审批通过后实时联动。</p>
 
@@ -64,10 +65,10 @@
                 <el-table-column type="index" label="#" width="55"></el-table-column>
                 <el-table-column prop="clockDate" label="日期" width="120"></el-table-column>
                 <el-table-column label="员工" min-width="140">
-                    <template #default="{ row }">{{ nameOf(row.userId) }}</template>
+                    <template #default="{ row }">{{ row.realName || '-' }}</template>
                 </el-table-column>
                 <el-table-column label="部门" width="140">
-                    <template #default="{ row }">{{ deptOf(row.userId) }}</template>
+                    <template #default="{ row }">{{ row.deptName || '-' }}</template>
                 </el-table-column>
                 <el-table-column label="状态" width="100" align="center">
                     <template #default="{ row }">
@@ -173,9 +174,13 @@
             <el-empty v-if="!loading.monthly && !monthlyRows.length" description="暂无月度报表数据"></el-empty>
         </el-tab-pane>
     </el-tabs>
-</div></el-config-provider>
+</el-config-provider>
+</div>
 
 <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+<script src="https://unpkg.com/dayjs@1.11.10/dayjs.min.js"></script>
+<script src="https://unpkg.com/dayjs@1.11.10/locale/zh-cn.js"></script>
+<script>dayjs.locale('zh-cn');</script>
 <script src="https://unpkg.com/element-plus"></script>
 <script src="https://unpkg.com/axios/dist/axios.min.js"></script>
 <script>
