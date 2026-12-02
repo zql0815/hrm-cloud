@@ -95,11 +95,20 @@ public class AuthController {
         String empNo       = (String) body.get("empNo");
         String email       = (String) body.get("email");
         String emailCode   = (String) body.get("emailCode");
+        String idCard      = (String) body.get("idCard");
+        String emergencyContact = (String) body.get("emergencyContact");
+        String emergencyPhone   = (String) body.get("emergencyPhone");
 
         AssertUtil.throwTf(username == null || username.isBlank(), ErrorCodeEnum.PARAM_ERROR, "用户名不能为空");
         AssertUtil.throwTf(password == null || password.length() < 6, ErrorCodeEnum.PARAM_ERROR, "密码至少6位");
         AssertUtil.throwTf(email == null || !email.matches("^[\\w.+-]+@[\\w-]+\\.[\\w.-]+$"), ErrorCodeEnum.PARAM_ERROR, "邮箱格式不正确");
         AssertUtil.throwTf(emailCode == null || !emailCodeService.verifyCode(email, emailCode), ErrorCodeEnum.PARAM_ERROR, "验证码错误或已过期");
+        if (idCard != null && !idCard.isBlank()) {
+            AssertUtil.throwTf(!idCard.matches("^[1-9]\\d{5}(18|19|20)\\d{2}(0[1-9]|1[0-2])(0[1-9]|[12]\\d|3[01])\\d{3}[\\dXx]$"), ErrorCodeEnum.PARAM_ERROR, "身份证号格式不正确");
+        }
+        if (emergencyPhone != null && !emergencyPhone.isBlank()) {
+            AssertUtil.throwTf(!emergencyPhone.matches("^1[3-9]\\d{9}$"), ErrorCodeEnum.PARAM_ERROR, "紧急联系人电话格式不正确");
+        }
 
         SysUser sysUser = new SysUser();
         sysUser.setUsername(username);
@@ -107,6 +116,9 @@ public class AuthController {
         sysUser.setEmpNo(empNo);
         sysUser.setRealName(realName);
         sysUser.setEmail(email);
+        sysUser.setIdCard(idCard);
+        sysUser.setEmergencyContact(emergencyContact);
+        sysUser.setEmergencyPhone(emergencyPhone);
         sysUser.setStatus(1);
 
         Object sexObj   = body.get("sex");

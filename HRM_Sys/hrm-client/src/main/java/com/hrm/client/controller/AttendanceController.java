@@ -1,0 +1,56 @@
+package com.hrm.client.controller;
+
+import com.hrm.client.service.AttendanceService;
+import com.hrm.common.dto.ResponseResult;
+import com.hrm.common.entity.Attendance;
+import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.web.bind.annotation.*;
+
+import java.time.LocalDate;
+import java.util.List;
+import java.util.Map;
+
+@RestController
+@RequestMapping("/attendance")
+public class AttendanceController {
+
+    private final AttendanceService attendanceService;
+
+    public AttendanceController(AttendanceService attendanceService) {
+        this.attendanceService = attendanceService;
+    }
+
+    @PostMapping("/recalc")
+    public ResponseResult<Void> recalc(@RequestParam Long userId,
+                                       @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {
+        attendanceService.recalcForUserAndDate(userId, date);
+        return ResponseResult.success(null);
+    }
+
+    @PostMapping("/recalcRange")
+    public ResponseResult<Void> recalcRange(@RequestParam Long userId,
+                                             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate start,
+                                             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate end) {
+        attendanceService.recalcRange(userId, start, end);
+        return ResponseResult.success(null);
+    }
+
+    @GetMapping("/today")
+    public ResponseResult<Attendance> getToday(@RequestParam Long userId) {
+        return ResponseResult.success(attendanceService.getByUserAndDate(userId, LocalDate.now()));
+    }
+
+    @GetMapping("/range")
+    public ResponseResult<List<Attendance>> getRange(@RequestParam Long userId,
+                                                      @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate start,
+                                                      @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate end) {
+        return ResponseResult.success(attendanceService.getByUserAndDateRange(userId, start, end));
+    }
+
+    @GetMapping("/summary")
+    public ResponseResult<Map<String, Object>> getSummary(@RequestParam Long userId,
+                                                            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate start,
+                                                            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate end) {
+        return ResponseResult.success(attendanceService.getMonthlySummary(userId, start, end));
+    }
+}

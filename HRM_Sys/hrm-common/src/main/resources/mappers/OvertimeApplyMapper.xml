@@ -76,4 +76,14 @@
     <select id="selectByUserId" resultType="com.hrm.common.entity.OvertimeApply">
         select * from overtime_apply where user_id = #{userId} and is_deleted = 0 order by create_time desc
     </select>
+
+    <select id="selectApprovedByUserAndDate" resultType="com.hrm.common.entity.OvertimeApply">
+        SELECT * FROM overtime_apply
+        WHERE user_id = #{userId}
+          AND audit_status = 'approved'
+          AND is_deleted = 0
+          AND DATE(start_time) &lt;= #{date}
+          AND DATE(end_time) &gt;= #{date}
+    </select>
+
 </mapper>

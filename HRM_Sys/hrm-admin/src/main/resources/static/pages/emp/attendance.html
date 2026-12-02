@@ -1,0 +1,397 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>考勤管理</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="stylesheet" href="https://unpkg.com/element-plus/dist/index.css">
+    <style>
+        body { margin: 0; font-family: "Microsoft YaHei", sans-serif; background: #fff; }
+        .page-wrap { padding: 4px; }
+        .stat-row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 12px; }
+        .toolbar { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; flex-wrap: wrap; }
+        .muted { color: #909399; font-size: 12px; }
+        .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; vertical-align: middle; }
+    </style>
+    <link rel="stylesheet" href="/css/admin.css">
+</head>
+<body>
+<div id="app" class="page-wrap">
+<el-config-provider :locale="zhCn">
+    <h2 class="adm-title">考勤管理</h2>
+    <p class="adm-sub">全员考勤明细、部门汇总与月度统计。每日 0 点自动重算，审批通过后实时联动。</p>
+
+    <div class="stat-row">
+        <div class="adm-card stat-card">
+            <div class="adm-label"><span class="dot" style="background:#67C23A"></span>今日正常</div>
+            <div class="adm-stat">{{ stat.normal }}</div>
+        </div>
+        <div class="adm-card stat-card">
+            <div class="adm-label"><span class="dot" style="background:#E6A23C"></span>迟到 / 早退</div>
+            <div class="adm-stat">{{ stat.abnormal }}</div>
+        </div>
+        <div class="adm-card stat-card">
+            <div class="adm-label"><span class="dot" style="background:#F56C6C"></span>缺卡</div>
+            <div class="adm-stat">{{ stat.miss }}</div>
+        </div>
+        <div class="adm-card stat-card">
+            <div class="adm-label"><span class="dot" style="background:#5E48D2"></span>请假 / 出差</div>
+            <div class="adm-stat">{{ stat.leaveTrip }}</div>
+        </div>
+    </div>
+
+    <el-tabs v-model="activeTab">
+        <el-tab-pane label="考勤明细" name="list">
+            <div class="toolbar">
+                <el-date-picker v-model="dateRange" type="daterange" value-format="YYYY-MM-DD"
+                                range-separator="至" start-placeholder="开始日期" end-placeholder="结束日期"
+                                style="width:280px"></el-date-picker>
+                <el-select v-model="statusFilter" placeholder="全部状态" clearable style="width:140px">
+                    <el-option label="正常" value="正常"></el-option>
+                    <el-option label="迟到" value="迟到"></el-option>
+                    <el-option label="早退" value="早退"></el-option>
+                    <el-option label="缺卡" value="缺卡"></el-option>
+                    <el-option label="请假" value="请假"></el-option>
+                    <el-option label="出差" value="出差"></el-option>
+                    <el-option label="补卡" value="补卡"></el-option>
+                </el-select>
+                <el-input v-model="keyword" placeholder="搜索员工姓名/工号" clearable style="width:200px"></el-input>
+                <el-button type="primary" @click="loadList">查询</el-button>
+                <el-button @click="resetFilter">重置</el-button>
+                <span class="muted" style="margin-left:auto">共 {{ total }} 条</span>
+            </div>
+
+            <el-table :data="listRows" v-loading="loading.list" border stripe>
+                <el-table-column type="index" label="#" width="55"></el-table-column>
+                <el-table-column prop="clockDate" label="日期" width="120"></el-table-column>
+                <el-table-column label="员工" min-width="140">
+                    <template #default="{ row }">{{ row.realName || '-' }}</template>
+                </el-table-column>
+                <el-table-column label="部门" width="140">
+                    <template #default="{ row }">{{ row.deptName || '-' }}</template>
+                </el-table-column>
+                <el-table-column label="状态" width="100" align="center">
+                    <template #default="{ row }">
+                        <el-tag :type="statusTag(row.status)" effect="light">{{ statusText(row.status) }}</el-tag>
+                    </template>
+                </el-table-column>
+                <el-table-column prop="workHours" label="工时(h)" width="90" align="center">
+                    <template #default="{ row }">{{ row.workHours != null ? row.workHours : '-' }}</template>
+                </el-table-column>
+                <el-table-column prop="lateMinutes" label="迟到(min)" width="90" align="center">
+                    <template #default="{ row }">{{ row.lateMinutes || 0 }}</template>
+                </el-table-column>
+                <el-table-column prop="earlyMinutes" label="早退(min)" width="90" align="center">
+                    <template #default="{ row }">{{ row.earlyMinutes || 0 }}</template>
+                </el-table-column>
+                <el-table-column prop="remark" label="备注" min-width="180" show-overflow-tooltip>
+                    <template #default="{ row }">{{ row.remark || '-' }}</template>
+                </el-table-column>
+            </el-table>
+
+            <div style="display:flex;justify-content:flex-end;margin-top:12px">
+                <el-pagination
+                    v-model:current-page="pageNum"
+                    v-model:page-size="pageSize"
+                    :page-sizes="[10, 20, 50]"
+                    :total="total"
+                    layout="total, sizes, prev, pager, next">
+                </el-pagination>
+            </div>
+        </el-tab-pane>
+
+        <el-tab-pane label="部门汇总" name="summary">
+            <div class="toolbar">
+                <el-date-picker v-model="summaryMonth" type="month" value-format="YYYY-MM"
+                                placeholder="选择月份" style="width:160px"></el-date-picker>
+                <el-button type="primary" @click="loadSummary">查询</el-button>
+            </div>
+
+            <el-table :data="summaryRows" v-loading="loading.summary" border stripe>
+                <el-table-column prop="deptName" label="部门" min-width="160">
+                    <template #default="{ row }">{{ row.deptName || '未分配' }}</template>
+                </el-table-column>
+                <el-table-column prop="empCount" label="人数" width="90" align="center"></el-table-column>
+                <el-table-column prop="totalDays" label="考勤天数" width="100" align="center"></el-table-column>
+                <el-table-column prop="normalDays" label="正常" width="100" align="center">
+                    <template #default="{ row }"><span style="color:#67C23A">{{ row.normalDays || 0 }}</span></template>
+                </el-table-column>
+                <el-table-column prop="lateDays" label="迟到" width="100" align="center">
+                    <template #default="{ row }"><span style="color:#E6A23C">{{ row.lateDays || 0 }}</span></template>
+                </el-table-column>
+                <el-table-column prop="earlyDays" label="早退" width="100" align="center">
+                    <template #default="{ row }"><span style="color:#E6A23C">{{ row.earlyDays || 0 }}</span></template>
+                </el-table-column>
+                <el-table-column prop="missDays" label="缺卡" width="100" align="center">
+                    <template #default="{ row }"><span style="color:#F56C6C">{{ row.missDays || 0 }}</span></template>
+                </el-table-column>
+                <el-table-column prop="leaveDays" label="请假" width="100" align="center"></el-table-column>
+                <el-table-column prop="tripDays" label="出差" width="100" align="center"></el-table-column>
+                <el-table-column label="平均工时" width="110" align="center">
+                    <template #default="{ row }">
+                        {{ row.empCount && row.empCount > 0 ? (row.totalWorkHours / row.empCount).toFixed(1) + ' h' : '-' }}
+                    </template>
+                </el-table-column>
+            </el-table>
+            <el-empty v-if="!loading.summary && !summaryRows.length" description="暂无部门汇总数据"></el-empty>
+        </el-tab-pane>
+
+        <el-tab-pane label="月度报表" name="monthly">
+            <div class="toolbar">
+                <el-date-picker v-model="reportMonth" type="month" value-format="YYYY-MM"
+                                placeholder="选择月份" style="width:160px"></el-date-picker>
+                <el-input v-model="keyword2" placeholder="搜索员工" clearable style="width:200px"></el-input>
+                <el-button type="primary" @click="loadMonthly">查询</el-button>
+                <el-button @click="exportReport">导出CSV</el-button>
+            </div>
+
+            <el-table :data="monthlyRows" v-loading="loading.monthly" border stripe>
+                <el-table-column type="index" label="#" width="55"></el-table-column>
+                <el-table-column prop="realName" label="员工" min-width="100">
+                    <template #default="{ row }">{{ row.realName || '-' }}</template>
+                </el-table-column>
+                <el-table-column prop="deptName" label="部门" width="130">
+                    <template #default="{ row }">{{ row.deptName || '-' }}</template>
+                </el-table-column>
+                <el-table-column label="考勤天数" width="90" align="center">
+                    <template #default="{ row }">{{ row.totalDays || 0 }}</template>
+                </el-table-column>
+                <el-table-column prop="normalDays" label="正常" width="80" align="center"></el-table-column>
+                <el-table-column label="异常" width="80" align="center">
+                    <template #default="{ row }">
+                        <span style="color:#E6A23C">{{ (row.lateDays||0) + (row.earlyDays||0) }}</span>
+                    </template>
+                </el-table-column>
+                <el-table-column prop="missDays" label="缺卡" width="80" align="center">
+                    <template #default="{ row }"><span style="color:#F56C6C">{{ row.missDays || 0 }}</span></template>
+                </el-table-column>
+                <el-table-column prop="leaveDays" label="请假" width="80" align="center"></el-table-column>
+                <el-table-column prop="tripDays" label="出差" width="80" align="center"></el-table-column>
+                <el-table-column prop="totalWorkHours" label="累计工时" width="100" align="center">
+                    <template #default="{ row }">{{ row.totalWorkHours != null ? row.totalWorkHours : '-' }}</template>
+                </el-table-column>
+            </el-table>
+            <el-empty v-if="!loading.monthly && !monthlyRows.length" description="暂无月度报表数据"></el-empty>
+        </el-tab-pane>
+    </el-tabs>
+</el-config-provider>
+</div>
+
+<script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+<script src="https://unpkg.com/dayjs@1.11.10/dayjs.min.js"></script>
+<script src="https://unpkg.com/dayjs@1.11.10/locale/zh-cn.js"></script>
+<script>dayjs.locale('zh-cn');</script>
+<script src="https://unpkg.com/element-plus"></script>
+<script src="https://unpkg.com/axios/dist/axios.min.js"></script>
+<script>
+var ElementPlusLocaleZhCn = {"name":"zh-cn","el":{"datepicker":{"now":"此刻","today":"今天","cancel":"取消","clear":"清空","confirm":"确定","selectDate":"选择日期","selectTime":"选择时间","startDate":"开始日期","startTime":"开始时间","endDate":"结束日期","endTime":"结束时间","prevYear":"前一年","nextYear":"后一年","prevMonth":"上个月","nextMonth":"下个月","year":"年","month1":"1 月","month2":"2 月","month3":"3 月","month4":"4 月","month5":"5 月","month6":"6 月","month7":"7 月","month8":"8 月","month9":"9 月","month10":"10 月","month11":"11 月","month12":"12 月","weeks":{"sun":"日","mon":"一","tue":"二","wed":"三","thu":"四","fri":"五","sat":"六"},"weeksFull":{"sun":"星期日","mon":"星期一","tue":"星期二","wed":"星期三","thu":"星期四","fri":"星期五","sat":"星期六"},"months":{"jan":"一月","feb":"二月","mar":"三月","apr":"四月","may":"五月","jun":"六月","jul":"七月","aug":"八月","sep":"九月","oct":"十月","nov":"十一月","dec":"十二月"}},"pagination":{"goto":"前往","pagesize":"条/页","total":"共 {total} 条","page":"页","prev":"上一页","next":"下一页"},"select":{"loading":"加载中","noMatch":"无匹配数据","noData":"无数据","placeholder":"请选择"},"dialog":{"close":"关闭此对话框"},"messagebox":{"title":"提示","confirm":"确定","cancel":"取消","error":"输入的数据不合法!"},"table":{"emptyText":"暂无数据","confirmFilter":"筛选","resetFilter":"重置","clearFilter":"全部","sumText":"合计"},"popconfirm":{"confirmButtonText":"确定","cancelButtonText":"取消"},"upload":{"deleteTip":"按 delete 键可删除","delete":"删除","preview":"查看图片","continue":"继续上传"},"colorpicker":{"confirm":"确定","clear":"清空"},"inputNumber":{"decrease":"减少数值","increase":"增加数值"},"cascader":{"noMatch":"无匹配数据","loading":"加载中","placeholder":"请选择","noData":"暂无数据"},"transfer":{"noMatch":"无匹配数据","noData":"无数据","titles":["列表 1","列表 2"],"filterPlaceholder":"请输入搜索内容"},"tree":{"emptyText":"暂无数据"}}};
+    const { createApp, ref, reactive, onMounted, computed } = Vue;
+
+    const STATUS_MAP = {
+        '正常': { text: '正常', tag: 'success' },
+        '迟到': { text: '迟到', tag: 'warning' },
+        '早退': { text: '早退', tag: 'warning' },
+        '缺卡': { text: '缺卡', tag: 'danger' },
+        '请假': { text: '请假', tag: 'info' },
+        '出差': { text: '出差', tag: 'success' },
+        '补卡': { text: '补卡', tag: 'primary' },
+        '加班': { text: '加班', tag: 'warning' },
+        '休息': { text: '休息', tag: 'info' }
+    };
+
+    createApp({
+        setup() {
+            const http = axios.create({
+                timeout: 15000,
+                headers: { token: localStorage.getItem('token') || '' }
+            });
+            http.interceptors.response.use(
+                function(r) { return r.data && r.data.code === '200' ? r.data.data : Promise.reject(new Error(r.data && r.data.message || '请求失败')); },
+                function(e) { return Promise.reject(new Error(e.message || '网络异常')); }
+            );
+
+            const users = ref([]);
+            const depts = ref([]);
+            const nameMap = computed(function() {
+                const m = {};
+                users.value.forEach(function(u) { m[u.id] = u.realName || u.username; });
+                return m;
+            });
+            const deptMap = computed(function() {
+                const m = {};
+                depts.value.forEach(function(d) { m[d.id] = d.deptName; });
+                return m;
+            });
+
+            function nameOf(uid) { return nameMap.value[uid] || '-'; }
+            function deptOf(uid) {
+                const u = users.value.find(function(x) { return x.id === uid; });
+                if (u && u.deptId && deptMap.value[u.deptId]) return deptMap.value[u.deptId];
+                return (u && u.deptName) || '-';
+            }
+
+            const activeTab = ref('list');
+            const stat = reactive({ normal: 0, abnormal: 0, miss: 0, leaveTrip: 0 });
+            const loading = reactive({ list: false, summary: false, monthly: false });
+
+            const listRows = ref([]);
+            const summaryRows = ref([]);
+            const monthlyRows = ref([]);
+            const total = ref(0);
+            const pageNum = ref(1);
+            const pageSize = ref(20);
+
+            const dateRange = ref([]);
+            const statusFilter = ref('');
+            const keyword = ref('');
+            const summaryMonth = ref(new Date().toISOString().slice(0, 7));
+            const reportMonth = ref(new Date().toISOString().slice(0, 7));
+            const keyword2 = ref('');
+
+            function statusText(s) {
+                const key = String(s || '').trim();
+                return (STATUS_MAP[key] || { text: s || '-' }).text;
+            }
+            function statusTag(s) {
+                const key = String(s || '').trim();
+                return (STATUS_MAP[key] || { tag: 'info' }).tag;
+            }
+
+            function loadUsers() {
+                return http.get('/system/user/list', { params: { pageNum: 1, pageSize: 2000 } })
+                    .then(function(d) { users.value = d.list || []; })
+                    .catch(function() { users.value = []; });
+            }
+            function loadDepts() {
+                return http.get('/system/dept/list')
+                    .then(function(d) { depts.value = d || []; })
+                    .catch(function() { depts.value = []; });
+            }
+
+            function loadList() {
+                loading.list = true;
+                const params = { pageNum: pageNum.value, pageSize: pageSize.value };
+                if (dateRange.value && dateRange.value.length === 2) {
+                    params.startDate = dateRange.value[0];
+                    params.endDate = dateRange.value[1];
+                } else {
+                    const today = new Date().toISOString().slice(0, 10);
+                    params.startDate = today;
+                    params.endDate = today;
+                }
+                if (statusFilter.value) params.status = statusFilter.value;
+                if (keyword.value) params.keyword = keyword.value;
+
+                http.get('/admin/attendance/list', { params: params })
+                    .then(function(d) {
+                        listRows.value = d.list || [];
+                        total.value = d.total || 0;
+                        calcTodayStat(listRows.value);
+                    })
+                    .catch(function(err) { ElementPlus.ElMessage.error(err.message); })
+                    .finally(function() { loading.list = false; });
+            }
+
+            function calcTodayStat(rows) {
+                stat.normal = 0; stat.abnormal = 0; stat.miss = 0; stat.leaveTrip = 0;
+                rows.forEach(function(r) {
+                    const s = String(r.status || '').trim();
+                    if (s === '正常' || s === '休息' || s === '加班' || s === '补卡') stat.normal++;
+                    else if (s === '迟到' || s === '早退') stat.abnormal++;
+                    else if (s === '缺卡') stat.miss++;
+                    else if (s === '请假' || s === '出差') stat.leaveTrip++;
+                });
+            }
+
+            function resetFilter() {
+                dateRange.value = [];
+                statusFilter.value = '';
+                keyword.value = '';
+                pageNum.value = 1;
+                loadList();
+            }
+
+            function loadSummary() {
+                if (!summaryMonth.value) { ElementPlus.ElMessage.warning('请选择月份'); return; }
+                loading.summary = true;
+                var ym = summaryMonth.value;
+                var parts = ym.split('-');
+                var year = Number(parts[0]);
+                var month = Number(parts[1]);
+                var start = ym + '-01';
+                var end = ym + '-' + new Date(year, month, 0).getDate();
+                http.get('/admin/attendance/summary', { params: { startDate: start, endDate: end } })
+                    .then(function(d) {
+                        if (Array.isArray(d)) {
+                            summaryRows.value = d;
+                        } else if (d && d.list) {
+                            summaryRows.value = d.list;
+                        } else {
+                            summaryRows.value = [];
+                        }
+                    })
+                    .catch(function(err) { ElementPlus.ElMessage.error(err.message); })
+                    .finally(function() { loading.summary = false; });
+            }
+
+            function loadMonthly() {
+                if (!reportMonth.value) { ElementPlus.ElMessage.warning('请选择月份'); return; }
+                loading.monthly = true;
+                var params = { yearMonth: reportMonth.value };
+                if (keyword2.value) params.keyword = keyword2.value;
+                http.get('/admin/attendance/monthlyReport', { params: params })
+                    .then(function(d) { monthlyRows.value = d || []; })
+                    .catch(function(err) { ElementPlus.ElMessage.error(err.message); })
+                    .finally(function() { loading.monthly = false; });
+            }
+
+            function exportReport() {
+                if (!monthlyRows.value.length) { ElementPlus.ElMessage.warning('暂无数据可导出'); return; }
+                var headers = ['员工', '部门', '考勤天数', '正常', '迟到', '早退', '缺卡', '请假', '出差', '累计工时'];
+                var rows = monthlyRows.value.map(function(r) {
+                    return [
+                        r.realName || '', r.deptName || '',
+                        r.totalDays != null ? r.totalDays : '',
+                        r.normalDays != null ? r.normalDays : '',
+                        r.lateDays != null ? r.lateDays : '',
+                        r.earlyDays != null ? r.earlyDays : '',
+                        r.missDays != null ? r.missDays : '',
+                        r.leaveDays != null ? r.leaveDays : '',
+                        r.tripDays != null ? r.tripDays : '',
+                        r.totalWorkHours != null ? r.totalWorkHours : ''
+                    ].join(',');
+                });
+                var csv = [headers.join(',')].concat(rows).join('\n');
+                var blob = new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8' });
+                var url = URL.createObjectURL(blob);
+                var a = document.createElement('a');
+                a.href = url;
+                a.download = 'attendance-' + reportMonth.value + '.csv';
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                URL.revokeObjectURL(url);
+            }
+
+            onMounted(function() {
+                Promise.all([loadUsers(), loadDepts()]).then(function() { loadList(); });
+            });
+
+            return {
+                zhCn: ElementPlusLocaleZhCn,
+                activeTab, stat, loading,
+                listRows, summaryRows, monthlyRows,
+                total, pageNum, pageSize,
+                dateRange, statusFilter, keyword,
+                summaryMonth, reportMonth, keyword2,
+                nameOf: nameOf, deptOf: deptOf,
+                statusText: statusText, statusTag: statusTag,
+                loadList: loadList, resetFilter: resetFilter,
+                loadSummary: loadSummary, loadMonthly: loadMonthly,
+                exportReport: exportReport
+            };
+        }
+    }).use(ElementPlus).mount('#app');
+</script>
+</body>
+</html>

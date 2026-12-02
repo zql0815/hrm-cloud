@@ -1,0 +1,309 @@
+﻿<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>文件管理</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="stylesheet" href="https://unpkg.com/element-plus/dist/index.css">
+    <style>
+        body { margin: 0; font-family: "Microsoft YaHei", sans-serif; background: #fff; }
+        .page-wrap { padding: 4px; }
+        .search-form .el-form-item { margin-bottom: 12px; }
+        .toolbar { display: flex; align-items: flex-end; gap: 10px; margin-bottom: 4px; }
+    </style>
+    <link rel="stylesheet" href="/css/admin.css">
+</head>
+<body>
+<div id="app" class="page-wrap">
+    <h2 class="adm-title">文件管理</h2>
+    <p class="adm-sub">管理系统上传的文件，支持上传、预览、重命名、下载和删除。</p>
+
+    <div class="toolbar">
+        <el-form :model="searchForm" inline class="search-form">
+            <el-form-item label="文件名">
+                <el-input v-model="searchForm.fileName" placeholder="请输入文件名" clearable style="width: 180px" @keyup.enter="loadList"></el-input>
+            </el-form-item>
+            <el-form-item label="文件类型">
+                <el-input v-model="searchForm.fileType" placeholder="例如 image/png" clearable style="width: 160px"></el-input>
+            </el-form-item>
+            <el-form-item>
+                <el-button type="primary" @click="loadList">查询</el-button>
+                <el-button @click="resetSearch">重置</el-button>
+            </el-form-item>
+        </el-form>
+        <div style="flex:1"></div>
+        <el-upload
+            :show-file-list="false"
+            :before-upload="beforeUpload"
+            :http-request="handleUpload"
+            accept=".jpg,.jpeg,.png,.gif,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.zip,.rar">
+            <el-button type="primary">+ 上传文件</el-button>
+        </el-upload>
+    </div>
+
+    <div class="table-wrap">
+    <el-table :data="fileList" v-loading="loading" border stripe>
+        <el-table-column prop="id" label="ID" width="70" align="center"></el-table-column>
+        <el-table-column prop="fileName" label="原始文件名" min-width="220">
+            <template #default="{ row }">
+                <span>{{ row.fileName }}</span>
+            </template>
+        </el-table-column>
+        <el-table-column prop="fileType" label="类型" width="140">
+            <template #default="{ row }">{{ formatType(row.fileType) }}</template>
+        </el-table-column>
+        <el-table-column prop="fileSize" label="大小" width="110" align="right">
+            <template #default="{ row }">{{ formatSize(row.fileSize) }}</template>
+        </el-table-column>
+        <el-table-column prop="uploadUsername" label="上传人" width="120">
+            <template #default="{ row }">{{ row.uploadUsername || '—' }}</template>
+        </el-table-column>
+        <el-table-column prop="createTime" label="上传时间" width="180"></el-table-column>
+        <el-table-column label="操作" width="260" fixed="right" align="center">
+            <template #default="{ row }">
+                <el-button type="primary" size="small" link @click="previewFile(row)" v-if="isImage(row.fileType)">预览</el-button>
+                <el-button type="primary" size="small" link @click="downloadFile(row)">下载</el-button>
+                <el-button type="info" size="small" link @click="openRename(row)">重命名</el-button>
+                <el-button type="danger" size="small" link @click="handleDelete(row)">删除</el-button>
+            </template>
+        </el-table-column>
+    </el-table>
+
+    <div class="pager">
+        <el-pagination
+            v-model:current-page="pageNum"
+            v-model:page-size="pageSize"
+            :page-sizes="[10, 20, 50]"
+            :total="total"
+            layout="total, sizes, prev, pager, next, jumper"
+            background
+            @size-change="loadList"
+            @current-change="loadList">
+        </el-pagination>
+    </div>
+    </div>
+
+    <el-dialog v-model="dialogVisible" title="重命名文件" width="420px" destroy-on-close>
+        <el-form :model="renameForm" label-width="80px">
+            <el-form-item label="新文件名">
+                <el-input v-model="renameForm.fileName" placeholder="请输入新文件名"></el-input>
+            </el-form-item>
+        </el-form>
+        <template #footer>
+            <el-button @click="dialogVisible = false">取消</el-button>
+            <el-button type="primary" :loading="submitLoading" @click="submitRename">确定</el-button>
+        </template>
+    </el-dialog>
+
+    <el-dialog v-model="previewVisible" title="文件预览" width="720px" destroy-on-close>
+        <div style="text-align:center;">
+            <img v-if="previewUrl" :src="previewUrl" style="max-width:100%;max-height:500px;" />
+        </div>
+        <template #footer>
+            <el-button @click="previewVisible = false">关闭</el-button>
+        </template>
+    </el-dialog>
+</div>
+
+<script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+<script src="https://unpkg.com/element-plus"></script>
+<script src="https://unpkg.com/element-plus/dist/locale/zh-cn.js"></script>
+<script src="https://unpkg.com/axios/dist/axios.min.js"></script>
+<script>
+    const { createApp, ref, reactive, onMounted } = Vue;
+
+    createApp({
+        setup() {
+            const token = localStorage.getItem('token') || '';
+            const axiosInstance = axios.create({
+                headers: { token: token }
+            });
+
+            const loading = ref(false);
+            const fileList = ref([]);
+            const pageNum = ref(1);
+            const pageSize = ref(10);
+            const total = ref(0);
+
+            const searchForm = reactive({
+                fileName: '',
+                fileType: ''
+            });
+
+            const dialogVisible = ref(false);
+            const submitLoading = ref(false);
+            const renameForm = reactive({
+                id: null,
+                fileName: ''
+            });
+
+            const previewVisible = ref(false);
+            const previewUrl = ref('');
+
+            const formatSize = (bytes) => {
+                if (!bytes) return '0 B';
+                const units = ['B', 'KB', 'MB', 'GB'];
+                let i = 0;
+                let size = bytes;
+                while (size >= 1024 && i < units.length - 1) {
+                    size /= 1024;
+                    i++;
+                }
+                return size.toFixed(2) + ' ' + units[i];
+            };
+
+            const formatType = (type) => {
+                if (!type) return '—';
+                return type.split('/').pop().toUpperCase();
+            };
+
+            const isImage = (type) => {
+                return type && type.startsWith('image/');
+            };
+
+            const loadList = async () => {
+                loading.value = true;
+                try {
+                    const { data } = await axiosInstance.get('/system/file/list', {
+                        params: {
+                            pageNum: pageNum.value,
+                            pageSize: pageSize.value,
+                            fileName: searchForm.fileName || null,
+                            fileType: searchForm.fileType || null
+                        }
+                    });
+                    if (data.code === '200') {
+                        fileList.value = data.data.list || [];
+                        total.value = data.data.total || 0;
+                    } else {
+                        ElementPlus.ElMessage.error(data.message || '查询失败');
+                    }
+                } catch (e) {
+                    ElementPlus.ElMessage.error('请求失败');
+                } finally {
+                    loading.value = false;
+                }
+            };
+
+            const resetSearch = () => {
+                searchForm.fileName = '';
+                searchForm.fileType = '';
+                pageNum.value = 1;
+                loadList();
+            };
+
+            const beforeUpload = (file) => {
+                const isLt10M = file.size / 1024 / 1024 < 10;
+                if (!isLt10M) {
+                    ElementPlus.ElMessage.error('文件大小不能超过 10MB');
+                    return false;
+                }
+                return true;
+            };
+
+            const handleUpload = async ({ file, onSuccess, onError }) => {
+                try {
+                    const fd = new FormData();
+                    fd.append('file', file);
+                    const { data } = await axiosInstance.post('/system/file/upload', fd, {
+                        headers: { 'Content-Type': 'multipart/form-data', token: token }
+                    });
+                    if (data.code === '200') {
+                        ElementPlus.ElMessage.success('上传成功');
+                        loadList();
+                        onSuccess && onSuccess(data);
+                    } else {
+                        ElementPlus.ElMessage.error(data.message || '上传失败');
+                        onError && onError();
+                    }
+                } catch (e) {
+                    ElementPlus.ElMessage.error('上传失败');
+                    onError && onError();
+                }
+            };
+
+            const openRename = (row) => {
+                renameForm.id = row.id;
+                renameForm.fileName = row.fileName;
+                dialogVisible.value = true;
+            };
+
+            const submitRename = async () => {
+                if (!renameForm.fileName || !renameForm.fileName.trim()) {
+                    ElementPlus.ElMessage.warning('文件名不能为空');
+                    return;
+                }
+                submitLoading.value = true;
+                try {
+                    const { data } = await axiosInstance.put('/system/file/' + renameForm.id + '/name', {
+                        fileName: renameForm.fileName.trim()
+                    });
+                    if (data.code === '200') {
+                        ElementPlus.ElMessage.success('重命名成功');
+                        dialogVisible.value = false;
+                        loadList();
+                    } else {
+                        ElementPlus.ElMessage.error(data.message || '操作失败');
+                    }
+                } catch (e) {
+                    ElementPlus.ElMessage.error('请求失败');
+                } finally {
+                    submitLoading.value = false;
+                }
+            };
+
+            const previewFile = (row) => {
+                previewUrl.value = row.fileUrl;
+                previewVisible.value = true;
+            };
+
+            const downloadFile = (row) => {
+                const url = row.fileUrl;
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = row.fileName;
+                a.target = '_blank';
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+            };
+
+            const handleDelete = async (row) => {
+                try {
+                    await ElementPlus.ElMessageBox.confirm(
+                        '确定删除文件 "' + row.fileName + '" 吗？此操作不可恢复！',
+                        '删除确认',
+                        { confirmButtonText: '确定删除', cancelButtonText: '取消', type: 'warning' }
+                    );
+                } catch { return; }
+
+                try {
+                    const { data } = await axiosInstance.delete('/system/file/' + row.id);
+                    if (data.code === '200') {
+                        ElementPlus.ElMessage.success('删除成功');
+                        loadList();
+                    } else {
+                        ElementPlus.ElMessage.error(data.message || '删除失败');
+                    }
+                } catch (e) {
+                    ElementPlus.ElMessage.error('请求失败');
+                }
+            };
+
+            onMounted(() => {
+                loadList();
+            });
+
+            return {
+                loading, fileList, pageNum, pageSize, total,
+                searchForm, dialogVisible, submitLoading, renameForm,
+                previewVisible, previewUrl,
+                loadList, resetSearch, beforeUpload, handleUpload,
+                openRename, submitRename, previewFile, downloadFile, handleDelete,
+                formatSize, formatType, isImage
+            };
+        }
+    }).use(ElementPlus, { locale: ElementPlusLocaleZhCn }).mount('#app');
+</script>
+</body>
+</html>

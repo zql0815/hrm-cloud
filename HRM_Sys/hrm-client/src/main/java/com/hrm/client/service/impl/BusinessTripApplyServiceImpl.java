@@ -1,54 +1,102 @@
 package com.hrm.client.service.impl;
 
-import com.github.pagehelper.PageHelper;
-import com.github.pagehelper.PageInfo;
-import com.hrm.common.entity.BusinessTripApply;
-import com.hrm.common.exception.ErrorCodeEnum;
-import com.hrm.common.mapper.BusinessTripApplyMapper;
+import com.hrm.client.service.AttendanceService;
 import com.hrm.client.service.BusinessTripApplyService;
-import com.hrm.common.utils.AssertUtil;
+import com.hrm.common.entity.BusinessTripApply;
+import com.hrm.common.mapper.BusinessTripApplyMapper;
 import org.springframework.stereotype.Service;
 
+import java.time.LocalDate;
 import java.util.List;
 
 @Service
 public class BusinessTripApplyServiceImpl implements BusinessTripApplyService {
-    private final BusinessTripApplyMapper businessTripApplyMapper;
+    private final BusinessTripApplyMapper mapper;
+    private final AttendanceService attendanceService;
 
-    public BusinessTripApplyServiceImpl(BusinessTripApplyMapper businessTripApplyMapper) {
-        this.businessTripApplyMapper = businessTripApplyMapper;
+    public BusinessTripApplyServiceImpl(BusinessTripApplyMapper mapper,
+                                       AttendanceService attendanceService) {
+        this.mapper = mapper;
+        this.attendanceService = attendanceService;
     }
 
     @Override
     public void remove(Long id) {
-        BusinessTripApply businessTripApply = businessTripApplyMapper.selectById(id);
-
-        businessTripApplyMapper.deleteById(id);
+        BusinessTripApply before = mapper.selectById(id);
+        mapper.deleteById(id);
+        if (before != null && "approved".equalsIgnoreCase(before.getAuditStatus())) {
+            recalcRange(before.getUserId(), before.getStartTime(), before.getEndTime());
+        }
     }
 
     @Override
-    public void edit(BusinessTripApply businessTripApply) {
-        BusinessTripApply dbBusinessTripApply = businessTripApplyMapper.selectById(businessTripApply.getId());
+    public void edit(BusinessTripApply apply) {
+        BusinessTripApply before = mapper.selectById(apply.getId());
+        mapper.update(apply);
+        triggerRecalcIfStatusChanged(before, apply);
+    }
 
-
-        businessTripApplyMapper.update(businessTripApply);
+    @Override
+    public void update(BusinessTripApply apply) {
+        edit(apply);
     }
 
     @Override
     public BusinessTripApply getById(Long id) {
-        return null;
+        return mapper.selectById(id);
     }
 
     @Override
-    public PageInfo<BusinessTripApply> page(int pageNum, int pageSize) {
-        PageHelper.startPage(pageNum, pageSize);
-        List<BusinessTripApply> businessTripApplies = businessTripApplyMapper.selectAll();
-        PageInfo<BusinessTripApply> pageInfo = new PageInfo<>(businessTripApplies);
-        return pageInfo;
+    public List<BusinessTripApply> getMine(Long userId) {
+        return mapper.selectAll().stream()
+                .filter(a -> userId != null && userId.equals(a.getUserId()))
+                .toList();
     }
 
     @Override
-    public int insertBatch(List<BusinessTripApply> businessTripApplies) {
-        return 0;
+    public List<BusinessTripApply> getAll() {
+        return mapper.selectAll();
+    }
+
+    @Override
+    public int insert(BusinessTripApply apply) {
+        return mapper.insert(apply);
+    }
+
+    @Override
+    public void updateAuditStatus(Long id, String auditStatus, Long auditorId) {
+        BusinessTripApply before = mapper.selectById(id);
+        if (before == null) return;
+        BusinessTripApply update = new BusinessTripApply();
+        update.setId(id);
+        update.setAuditStatus(auditStatus);
+        update.setCurrentAuditorId(auditorId);
+        mapper.update(update);
+        BusinessTripApply after = mapper.selectById(id);
+        triggerRecalcIfStatusChanged(before, after);
+    }
+
+    private void triggerRecalcIfStatusChanged(BusinessTripApply before, BusinessTripApply after) {
+        if (before == null || after == null) return;
+        String oldStatus = before.getAuditStatus();
+        String newStatus = after.getAuditStatus();
+        Long uid = after.getUserId();
+        if ("approved".equalsIgnoreCase(newStatus) && !"approved".equalsIgnoreCase(oldStatus)) {
+            recalcRange(uid, after.getStartTime(), after.getEndTime());
+        } else if (!"approved".equalsIgnoreCase(newStatus) && "approved".equalsIgnoreCase(oldStatus)) {
+            recalcRange(uid, before.getStartTime(), before.getEndTime());
+        }
+    }
+
+    private void recalcRange(Long userId, java.time.LocalDateTime start, java.time.LocalDateTime end) {
+        if (userId == null || start == null || end == null) return;
+        LocalDate d1 = start.toLocalDate();
+        LocalDate d2 = end.toLocalDate();
+        for (LocalDate d = d1; !d.isAfter(d2); d = d.plusDays(1)) {
+            try {
+                attendanceService.recalcForUserAndDate(userId, d);
+            } catch (Exception ignored) {
+            }
+        }
     }
 }

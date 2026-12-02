@@ -31,7 +31,7 @@ public class AuthenFilter implements jakarta.servlet.Filter {
     };
 
     private boolean isWhiteList(String uri) {
-        if (uri.startsWith("/imgs/")) {
+        if (uri.startsWith("/imgs/") || uri.startsWith("/avatar/")) {
             return true;
         }
         for (String item : whiteList) {

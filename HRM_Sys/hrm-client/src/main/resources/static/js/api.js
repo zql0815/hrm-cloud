@@ -160,6 +160,81 @@
     function tripPage(pageNum, pageSize) {
         return http.get('/trip/all/list', { params: { pageNum: pageNum, pageSize: pageSize } });
     }
+    function attendanceOne(userId, date) {
+        return http.get('/attendance/one', { params: { userId: userId, date: date } });
+    }
+    function attendanceClockList(userId, date) {
+        return http.get('/attendanceClockLog/list', { params: { userId: userId, date: date } });
+    }
+    function attendanceClock(payload) {
+        return http.post('/attendanceClockLog/clock', payload);
+    }
+
+    function tripMine(userId) {
+        return http.get('/trip/mine', { params: { userId: userId } });
+    }
+    function tripDetail(id) {
+        return http.get('/trip/' + id);
+    }
+    function tripApply(apply) {
+        return http.post('/trip/apply', apply);
+    }
+
+    // 考勤打卡
+    function clockAdd(log) {
+        return http.post('/attendanceClockLog', log);
+    }
+    function clockList(userId, date) {
+        return http.get('/attendanceClockLog/list', { params: { userId: userId, date: date } });
+    }
+
+    // 考勤汇总
+    function attendanceToday(userId) {
+        return http.get('/attendance/today', { params: { userId: userId } });
+    }
+    function attendanceRange(userId, start, end) {
+        return http.get('/attendance/range', { params: { userId: userId, start: start, end: end } });
+    }
+    function attendanceSummary(userId, start, end) {
+        return http.get('/attendance/summary', { params: { userId: userId, start: start, end: end } });
+    }
+    function attendanceRecalc(userId, date) {
+        return http.post('/attendance/recalc', null, { params: { userId: userId, date: date } });
+    }
+
+    // 请假
+    function leaveApply(apply) {
+        return http.post('/leaveApply/apply', apply);
+    }
+    function leaveMine(userId) {
+        return http.get('/leaveApply/mine', { params: { userId: userId } });
+    }
+    function leaveAll() {
+        return http.get('/leaveApply/all');
+    }
+    function leaveDetail(id) {
+        return http.get('/leaveApply/' + id);
+    }
+    function leaveAudit(id, status, auditorId) {
+        return http.put('/leaveApply/audit', null, { params: { id: id, status: status, auditorId: auditorId } });
+    }
+
+    // 补卡
+    function repairApply(apply) {
+        return http.post('/clockRepairApply/apply', apply);
+    }
+    function repairMine(userId) {
+        return http.get('/clockRepairApply/mine', { params: { userId: userId } });
+    }
+    function repairAll() {
+        return http.get('/clockRepairApply/all');
+    }
+    function repairDetail(id) {
+        return http.get('/clockRepairApply/' + id);
+    }
+    function repairAudit(id, status, auditorId) {
+        return http.put('/clockRepairApply/audit', null, { params: { id: id, auditStatus: status, auditorId: auditorId } });
+    }
 
     window.API = {
         TOKEN_KEY: TOKEN_KEY,
@@ -186,6 +261,28 @@
         overtimeApply: overtimeApply,
         overtimeReedit: overtimeReedit,
         overtimeCancel: overtimeCancel,
-        tripPage: tripPage
+        tripPage: tripPage,
+        attendanceOne: attendanceOne,
+        attendanceClockList: attendanceClockList,
+        attendanceClock: attendanceClock,
+        tripMine: tripMine,
+        tripDetail: tripDetail,
+        tripApply: tripApply,
+        clockAdd: clockAdd,
+        clockList: clockList,
+        attendanceToday: attendanceToday,
+        attendanceRange: attendanceRange,
+        attendanceSummary: attendanceSummary,
+        attendanceRecalc: attendanceRecalc,
+        leaveApply: leaveApply,
+        leaveMine: leaveMine,
+        leaveAll: leaveAll,
+        leaveDetail: leaveDetail,
+        leaveAudit: leaveAudit,
+        repairApply: repairApply,
+        repairMine: repairMine,
+        repairAll: repairAll,
+        repairDetail: repairDetail,
+        repairAudit: repairAudit
     };
 })();

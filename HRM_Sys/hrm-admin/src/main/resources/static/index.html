@@ -133,8 +133,10 @@
 
             const avatarUrl = computed(() => avatar.value || '');
 
-            const axiosInstance = axios.create({
-                headers: { token: localStorage.getItem('token') || '' }
+            const axiosInstance = axios.create();
+            axiosInstance.interceptors.request.use(config => {
+                config.headers.token = localStorage.getItem('token') || '';
+                return config;
             });
 
             const pageMap = {
@@ -144,12 +146,15 @@
                 '/system/role': '/pages/sys/role.html',
                 '/system/dept': '/pages/sys/dept.html',
                 '/system/post': '/pages/sys/post.html',
-                '/emp/approval': '/pages/emp/approval.html'
+                '/emp/approval': '/pages/emp/approval.html',
+                '/emp/attendance': '/pages/emp/attendance.html',
+                '/system/file': '/pages/sys/file.html'
             };
 
             // 菜单来自数据库，路径不一定和 pageMap 完全一致：按关键字兜底
             const guessPage = (path) => {
                 const p = String(path || '').toLowerCase();
+                if (p.indexOf('file') > -1) return '/pages/sys/file.html';
                 if (p.indexOf('overtime') > -1 || p.indexOf('trip') > -1 || p.indexOf('leave') > -1 ||
                     p.indexOf('clock') > -1 || p.indexOf('approval') > -1 || p.indexOf('audit') > -1) {
                     return '/pages/emp/approval.html';
@@ -169,7 +174,10 @@
                 { id: 'ext-overview', menuName: '概览', path: '/emp/dashboard' },
                 {
                     id: 'ext-hr', menuName: '员工事务', path: '',
-                    children: [{ id: 'ext-approval', menuName: '审批中心', path: '/emp/approval' }]
+                    children: [
+                        { id: 'ext-attendance', menuName: '考勤管理', path: '/emp/attendance' },
+                        { id: 'ext-approval', menuName: '审批中心', path: '/emp/approval' }
+                    ]
                 },
                 {
                     id: 'ext-sys', menuName: '组织设置', path: '',
@@ -268,6 +276,18 @@
             };
 
             onMounted(() => {
+                // 从URL参数中获取token、username、roleKey
+                const params = new URLSearchParams(window.location.search);
+                const urlToken = params.get('token');
+                const urlUsername = params.get('username');
+                const urlRoleKey = params.get('roleKey');
+                if (urlToken) {
+                    localStorage.setItem('token', urlToken);
+                    if (urlUsername) localStorage.setItem('username', urlUsername);
+                    if (urlRoleKey) localStorage.setItem('roleKey', urlRoleKey);
+                    window.history.replaceState({}, '', window.location.pathname);
+                }
+
                 const token = localStorage.getItem('token');
                 if (!token) {
                     window.location.href = '/pages/login.html';

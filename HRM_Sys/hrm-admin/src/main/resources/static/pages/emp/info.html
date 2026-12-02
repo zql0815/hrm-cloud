@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="zh-CN">
 <head>
     <meta charset="UTF-8">
@@ -80,7 +80,7 @@
                 <el-table-column label="员工" min-width="200">
                     <template #default="{ row }">
                         <div class="emp-info-inline">
-                            <el-avatar :size="36" :src="row.avatar || undefined">
+                            <el-avatar :size="36" :src="resolveAvatar(row)">
                                 {{ (row.realName || row.username || '?').charAt(0) }}
                             </el-avatar>
                             <div>
@@ -214,13 +214,30 @@
                             clearable
                             check-strictly
                             node-key="id"
-                            style="width:100%">
+                            style="width:100%"
+                            @change="onDeptChange">
                         </el-tree-select>
                     </el-form-item>
                 </el-col>
                 <el-col :span="12">
                     <el-form-item label="岗位">
-                        <el-input v-model="form.postId" placeholder="请输入岗位ID或名称"></el-input>
+                        <el-select
+                            v-model="form.postId"
+                            placeholder="请先选择部门"
+                            clearable
+                            style="width:100%"
+                            :disabled="!form.deptId"
+                            :loading="postLoading">
+                            <el-option
+                                v-for="p in filteredPosts"
+                                :key="p.id"
+                                :label="p.postName + (p.status !== 1 ? ' (已禁用)' : '')"
+                                :value="p.id"
+                                :disabled="p.status !== 1">
+                                <span>{{ p.postName }}</span>
+                                <span style="float:right;color:#8492a6;font-size:12px">{{ p.postCode || '' }}</span>
+                            </el-option>
+                        </el-select>
                     </el-form-item>
                 </el-col>
                 <el-col :span="12">
@@ -267,7 +284,7 @@
 <script src="https://unpkg.com/element-plus/dist/locale/zh-cn.js"></script>
 <script src="https://unpkg.com/axios/dist/axios.min.js"></script>
 <script>
-    const { createApp, ref, reactive, onMounted, nextTick } = Vue;
+    const { createApp, ref, reactive, computed, onMounted, nextTick } = Vue;
 
     createApp({
         setup() {
@@ -283,14 +300,8 @@
             const deptTree = ref([]);
             const deptFlat = ref([]);
             const hireDateRange = ref([]);
-
-            const searchForm = reactive({
-                realName: '',
-                empNo: '',
-                phone: '',
-                deptId: null,
-                status: null
-            });
+            const allPosts = ref([]);
+            const postLoading = ref(false);
 
             const dialogVisible = ref(false);
             const dialogTitle = ref('');
@@ -313,6 +324,39 @@
                 hireDate: '',
                 formalDate: '',
                 status: 1
+            });
+
+            const filteredPosts = computed(() => {
+                if (!form.deptId) return [];
+                return allPosts.value.filter(p => p.deptId === form.deptId);
+            });
+
+            const onDeptChange = () => {
+                form.postId = null;
+            };
+
+            const loadAllPosts = async () => {
+                postLoading.value = true;
+                try {
+                    const { data } = await axiosInstance.get('/system/post/list', {
+                        params: { pageNum: 1, pageSize: 1000 }
+                    });
+                    if (data.code === '200') {
+                        allPosts.value = data.data.list || [];
+                    }
+                } catch (e) {
+                    console.error('加载岗位列表失败', e);
+                } finally {
+                    postLoading.value = false;
+                }
+            };
+
+            const searchForm = reactive({
+                realName: '',
+                empNo: '',
+                phone: '',
+                deptId: null,
+                status: null
             });
 
             const formRules = {
@@ -487,8 +531,16 @@
                 }
             };
 
+            const resolveAvatar = (row) => {
+                if (row.avatar && (row.avatar.startsWith('data:image') || row.avatar.startsWith('http://') || row.avatar.startsWith('https://'))) {
+                    return row.avatar;
+                }
+                return undefined;
+            };
+
             onMounted(async () => {
                 await loadDeptTree();
+                await loadAllPosts();
                 loadList();
             });
 
@@ -497,8 +549,9 @@
                 deptTree, hireDateRange, searchForm,
                 dialogVisible, dialogTitle, submitLoading,
                 formRef, form, formRules, isEdit,
+                allPosts, filteredPosts, postLoading, onDeptChange,
                 getDeptName, loadList, resetSearch,
-                openAdd, openEdit, handleSubmit, handleDelete
+                openAdd, openEdit, handleSubmit, handleDelete, resolveAvatar
             };
         }
     }).use(ElementPlus, { locale: ElementPlusLocaleZhCn }).mount('#app');

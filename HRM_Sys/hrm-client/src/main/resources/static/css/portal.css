@@ -651,8 +651,76 @@ select.sel {
 .stat-label { font-size: 10.5px; color: var(--ink-2); }
 .stat-vs { font-size: 9.5px; color: var(--ink-4); }
 
-/* ============================================================
-   列表页 / 详情
+/* ---------- 打卡卡片 ---------- */
+.clock-card { margin-top: 15px; padding: 18px 20px; }
+.clock-main { display: flex; align-items: center; gap: 28px; }
+.clock-left { flex: 0 0 auto; }
+.clock-time {
+    font-size: 34px; font-weight: 650; letter-spacing: -.035em;
+    line-height: 1.1; font-variant-numeric: tabular-nums;
+    color: var(--ink);
+}
+.clock-meta { display: flex; align-items: center; gap: 10px; margin-top: 6px; }
+.clock-date { font-size: 11.5px; color: var(--ink-2); }
+.clock-shift { font-size: 10.5px; color: var(--ink-3); }
+
+.clock-center { flex: 0 0 auto; text-align: center; }
+.clock-btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+    width: 128px; height: 128px; border-radius: 50%;
+    background: var(--green); color: #fff;
+    font-size: 15px; font-weight: 600; letter-spacing: .02em;
+    border: none; cursor: pointer;
+    box-shadow: 0 8px 24px rgba(18, 172, 95, .32);
+    transition: transform .18s ease, box-shadow .18s ease, opacity .18s ease;
+    position: relative; overflow: hidden;
+}
+.clock-btn:hover:not(:disabled) { transform: translateY(-2px); box-shadow: 0 12px 32px rgba(18, 172, 95, .42); }
+.clock-btn:active:not(:disabled) { transform: translateY(0); }
+.clock-btn:disabled { opacity: .55; cursor: not-allowed; box-shadow: none; }
+.clock-btn .ic svg { width: 20px; height: 20px; }
+.clock-btn.secondary { background: #14161A; box-shadow: 0 8px 24px rgba(20, 22, 26, .22); }
+.clock-btn.secondary:hover:not(:disabled) { box-shadow: 0 12px 32px rgba(20, 22, 26, .3); }
+.clock-btn .ripple {
+    position: absolute; border-radius: 50%; background: rgba(255,255,255,.35);
+    transform: scale(0); animation: clockRipple .55s ease-out; pointer-events: none;
+}
+@keyframes clockRipple {
+    from { transform: scale(0); opacity: .7; }
+    to { transform: scale(2.5); opacity: 0; }
+}
+.clock-next { margin-top: 10px; font-size: 10.5px; color: var(--ink-3); text-align: center; }
+.clock-next b { color: var(--orange); font-weight: 600; }
+
+.clock-right { flex: 1 1 auto; min-width: 0; }
+.clock-row-label { font-size: 10.5px; color: var(--ink-3); margin-bottom: 8px; }
+.clock-slots { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.clock-slot {
+    border: 1px solid var(--line); border-radius: 9px;
+    padding: 10px 11px; background: #FBFCFD;
+    display: flex; flex-direction: column; gap: 3px;
+    transition: border-color .18s ease, background .18s ease;
+}
+.clock-slot.done { background: var(--green-soft); border-color: #DFF3E9; }
+.clock-slot.pending { background: #FBFCFD; }
+.clock-slot .slot-type {
+    font-size: 10px; font-weight: 600; color: var(--ink-3);
+    display: flex; align-items: center; gap: 4px;
+}
+.clock-slot.done .slot-type { color: var(--green-ink); }
+.clock-slot .slot-type .dot { width: 5px; height: 5px; border-radius: 50%; background: var(--ink-4); flex: 0 0 auto; }
+.clock-slot.done .slot-type .dot { background: var(--green); }
+.clock-slot .slot-time {
+    font-size: 14px; font-weight: 600; letter-spacing: -.02em;
+    font-variant-numeric: tabular-nums;
+    color: var(--ink-4);
+}
+.clock-slot.done .slot-time { color: var(--ink); }
+.clock-slot .slot-remark { font-size: 9.5px; color: var(--ink-4); }
+.clock-slot.done .slot-remark { color: var(--ink-2); }
+.clock-status-bar { display: flex; align-items: center; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+
+/* 列表页 / 详情
    ============================================================ */
 .list-toolbar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 0 16px 12px; }
 .list-toolbar .spacer { flex: 1; }
@@ -919,6 +987,8 @@ select.sel {
     .greet .sub { display: none; }
     .ai-btn span { display: none; }
     .ai-btn { padding: 0 9px; }
+    .clock-main { flex-wrap: wrap; gap: 18px; }
+    .clock-slots { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
 @media (max-width: 760px) {
     .rail { width: 76px; }

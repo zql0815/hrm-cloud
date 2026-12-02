@@ -6,6 +6,8 @@ import java.time.LocalDateTime;
 import java.util.List;
 
 public interface AttendanceClockLogService {
-    void insert(AttendanceClockLog attendanceClockLog);
-    List<AttendanceClockLog> selectByUserAndDate(Integer userId, LocalDateTime startTime, LocalDateTime endTime);
+
+    void clockIn(AttendanceClockLog attendanceClockLog);
+
+    List<AttendanceClockLog> selectByUserAndDate(Long userId, LocalDateTime startTime, LocalDateTime endTime);
 }

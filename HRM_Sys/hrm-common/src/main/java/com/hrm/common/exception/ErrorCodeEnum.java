@@ -26,9 +26,17 @@ public enum ErrorCodeEnum {
     MENU_NAME_EXIST("510", "同级菜单名称已存在"),
     MENU_HAS_CHILD("511", "该菜单下还有子菜单，无法删除"),
 
-    USERNAME_ALREADY_EXISTS("501", "用户名已存在");
-    private String code; //错误码
-    private String msg; //错误信息
+    USERNAME_ALREADY_EXISTS("501", "用户名已存在"),
+
+    POST_NOT_FOUND("512", "岗位不存在"),
+    POST_CODE_EXISTS("513", "岗位编码已存在"),
+    POST_NAME_EXISTS_IN_DEPT("514", "该部门下已存在同名岗位"),
+    POST_HAS_USER("515", "岗位已有员工，无法删除"),
+
+    FILE_NOT_FOUND("516", "文件不存在");
+
+    private String code;
+    private String msg;
 
     ErrorCodeEnum(String code, String msg){
         this.code = code;

@@ -20,4 +20,6 @@ public class SysFile {
     private Long uploadUserId;
     //'上传时间'
     private LocalDateTime createTime;
+    //关联查询：上传人用户名
+    private String uploadUsername;
 }

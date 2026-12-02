@@ -2,10 +2,28 @@
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.hrm.common.mapper.SysUserScheduleMapper">
+    <resultMap id="userScheduleMap" type="com.hrm.common.entity.SysUserSchedule">
+        <id     column="id"              property="id"/>
+        <result column="user_id"         property="userId"/>
+        <result column="schedule_id"     property="scheduleId"/>
+        <result column="effective_date"  property="effectiveDate"/>
+        <result column="expire_date"     property="expireDate"/>
+        <result column="create_time"     property="createTime"/>
+    </resultMap>
+
     <insert id="insert" parameterType="com.hrm.common.entity.SysUserSchedule"
             useGeneratedKeys="true" keyProperty="id">
         insert into sys_user_schedule
         (user_id, schedule_id, effective_date, expire_date, create_time)
         values (#{userId}, #{scheduleId}, #{effectiveDate}, #{expireDate}, NOW())
     </insert>
+
+    <select id="selectByUserAndDate" resultMap="userScheduleMap">
+        SELECT * FROM sys_user_schedule
+        WHERE user_id = #{userId}
+        AND effective_date &lt;= #{date}
+        AND (expire_date IS NULL OR expire_date &gt;= #{date})
+        ORDER BY effective_date DESC
+        LIMIT 1
+    </select>
 </mapper>
