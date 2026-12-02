@@ -227,4 +227,14 @@ public class AttendanceServiceImpl implements AttendanceService {
     public Map<String, Object> getMonthlySummary(Long userId, LocalDate start, LocalDate end) {
         return attendanceMapper.selectMonthlySummary(userId, start, end);
     }
+
+    @Override
+    public void insert(Attendance attendance) {
+        attendanceMapper.insert(attendance);
+    }
+
+    @Override
+    public void update(Attendance attendance) {
+        attendanceMapper.update(attendance);
+    }
 }

@@ -17,4 +17,8 @@ public interface AttendanceService {
     List<Attendance> getByUserAndDateRange(Long userId, LocalDate start, LocalDate end);
 
     Map<String, Object> getMonthlySummary(Long userId, LocalDate start, LocalDate end);
+
+    void insert(Attendance attendance);
+
+    void update(Attendance attendance);
 }

@@ -54,6 +54,7 @@
         clock: '<circle cx="12" cy="12" r="8.4"/><path d="M12 7.2V12l3.4 2.1"/>',
         checkin: '<path d="M3.6 12l3.6 3.6 7.2-7.2"/><rect x="3.6" y="3.6" width="16.8" height="16.8" rx="2.4"/><path d="M3.6 8.4h16.8"/>',
         chart: '<path d="M4 18V10M10 18V6M16 18v-8M22 18H3.6"/>'
+
     };
 
     var HIcon = {
@@ -68,22 +69,6 @@
        2. 通用工具
        ================================================================= */
     var WEEK_CN = ['日', '一', '二', '三', '四', '五', '六'];
-
-    /* 请假 / 补卡：后端暂无接口，数据先落本机 localStorage（静态页） */
-    var LEAVE_KEY = 'hrm_leave_local';
-    var REPAIR_KEY = 'hrm_repair_local';
-
-    function readLocal(key, def) {
-        try {
-            var raw = localStorage.getItem(key);
-            var arr = raw ? JSON.parse(raw) : null;
-            return Array.isArray(arr) ? arr : def;
-        } catch (e) { return def; }
-    }
-
-    function saveLocal(key, arr) {
-        try { localStorage.setItem(key, JSON.stringify(arr)); } catch (e) { /* 忽略配额错误 */ }
-    }
 
     function pad(n) { return n < 10 ? '0' + n : '' + n; }
 
@@ -114,11 +99,6 @@
         var s = String(v || '').replace('T', ' ');
         var m = s.match(/(\d{1,2}):(\d{2})/);
         return m ? m[0] : '';
-    }
-
-    function num(v) {
-        var n = Number(v);
-        return isNaN(n) ? 0 : n;
     }
 
     function fmtInt(v) {
@@ -246,6 +226,13 @@
             var tripsAll = ref([]);
             var tripsAllTotal = ref(0);
 
+            /* ============ 请假 / 补卡 ============ */
+            var LEAVE_TYPES = ['年假', '事假', '病假', '调休', '婚假', '丧假', '产假', '陪产假'];
+
+            var leaveFormError = ref('');
+
+            var repairFormError = ref('');
+
             /* ============ 考勤相关 ============ */
             var todayAttendance = ref(null);
             var todayClockLogs = ref([]);
@@ -258,14 +245,11 @@
             var leaveList = ref([]);
             var leaveStatus = ref('');
             var leaveLoading = ref(false);
-            var LEAVE_TYPES = ['年假', '事假', '病假', '调休', '婚假', '丧假', '产假', '陪产假'];
             var leaveForm = reactive({ leaveType: '事假', startTime: '', endTime: '', leaveReason: '' });
-            var leaveFormError = ref('');
             var leaveSaving = ref(false);
             var repairList = ref([]);
             var repairLoading = ref(false);
             var repairForm = reactive({ targetDate: '', clockType: 'IN', targetTime: '', reason: '' });
-            var repairFormError = ref('');
             var repairSaving = ref(false);
 
             /* ============ 顶栏 ============ */
@@ -335,6 +319,13 @@
             var profileSaving = ref(false);
             var avatarUploading = ref(false);
             var fileInput = ref(null);
+
+            /* ============ 打卡 ============ */
+            var clockNow = ref(new Date());
+            var clockLogs = ref([]);
+            var attendanceToday = ref(null);
+            var clockTickTimer = null;
+
 
             /* ============ 提示 ============ */
             function toast(msg, type) {
@@ -703,6 +694,7 @@
                             fillProfileForm(u);
                         }
                     }).catch(function () {}));
+                    tasks.push(loadTodayClock().catch(function () {}));
                     tasks.push(loadTodayAttendance().catch(function () {}));
                     tasks.push(loadLeaveList().catch(function () {}));
                     tasks.push(loadRepairList().catch(function () {}));
@@ -717,6 +709,120 @@
             }
 
             /* =================================================================
+               打卡
+               ================================================================= */
+
+            function loadTodayClock() {
+                if (!me.id) return Promise.resolve();
+                var today = ymd(new Date());
+                return Promise.all([
+                    API.attendanceOne(me.id, today).then(function (d) { attendanceToday.value = d || null; }).catch(function () { attendanceToday.value = null; }),
+                    API.attendanceClockList(me.id, today).then(function (d) { clockLogs.value = d || []; }).catch(function () { clockLogs.value = []; })
+                ]);
+            }
+
+            var clockDisplay = computed(function () {
+                var d = clockNow.value;
+                return pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds());
+            });
+
+            var clockDateLabel = computed(function () {
+                var d = clockNow.value;
+                return (d.getMonth() + 1) + '月' + d.getDate() + '日 · 周' + WEEK_CN[d.getDay()];
+            });
+
+            var clockDoneCount = computed(function () {
+                return clockLogs.value ? clockLogs.value.length : 0;
+            });
+
+            var nextClockType = computed(function () {
+                var logs = clockLogs.value || [];
+                if (logs.length >= 4) return null;
+                var hasIn = logs.filter(function (l) { return String(l.clockType) === 'IN'; }).length;
+                var hasOut = logs.filter(function (l) { return String(l.clockType) === 'OUT'; }).length;
+                if (hasIn === hasOut) return 'IN';
+                return 'OUT';
+            });
+
+            var clockSlots = computed(function () {
+                var logs = clockLogs.value || [];
+                var count = logs.length;
+                var slots = [];
+                var order = ['IN', 'OUT', 'IN', 'OUT'];
+                var labels = ['上班', '午休下班', '午休上班', '下班'];
+                for (var i = 0; i < 4; i++) {
+                    var log = logs[i] || null;
+                    var remark = '';
+                    if (log) {
+                        if (log.status === 'LATE') remark = '迟到';
+                        else if (log.status === 'EARLY') remark = '早退';
+                        else if (log.status === 'NORMAL') remark = '正常';
+                        else remark = log.remark || '';
+                    }
+                    slots.push({
+                        seq: i,
+                        type: order[i],
+                        label: labels[i],
+                        done: !!log,
+                        time: log ? timeText(log.clockTime) : '',
+                        remark: remark,
+                        isNext: i === count
+                    });
+                }
+                return slots;
+            });
+
+            var clockNextTip = computed(function () {
+                if (clockDoneCount.value >= 4) return '今日已完成全部打卡';
+                var t = nextClockType.value;
+                if (t === 'IN') return '下一次：上班打卡';
+                if (t === 'OUT') return '下一次：下班打卡';
+                return '';
+            });
+
+            var canClock = computed(function () {
+                return clockDoneCount.value < 4 && !clockLoading.value;
+            });
+
+            function doClock(evt) {
+                if (!canClock.value || !me.id) return;
+                var type = nextClockType.value;
+                if (!type) return;
+                clockLoading.value = true;
+                var payload = {
+                    userId: me.id,
+                    clockType: type,
+                    location: '员工门户'
+                };
+                API.attendanceClock(payload).then(function (res) {
+                    clockLoading.value = false;
+                    loadTodayClock().then(function () {
+                        if (evt && evt.target) {
+                            var btn = evt.target.closest('.clock-btn');
+                            if (btn) {
+                                var r = document.createElement('span');
+                                r.className = 'ripple';
+                                var rect = btn.getBoundingClientRect();
+                                var size = Math.max(rect.width, rect.height);
+                                r.style.width = r.style.height = size + 'px';
+                                r.style.left = (evt.clientX - rect.left - size / 2) + 'px';
+                                r.style.top = (evt.clientY - rect.top - size / 2) + 'px';
+                                btn.appendChild(r);
+                                setTimeout(function () { if (r.parentNode) r.parentNode.removeChild(r); }, 560);
+                            }
+                        }
+                    });
+                    if (res && res.message) toast(res.message, 'ok');
+                    else toast('打卡成功', 'ok');
+                }).catch(function (err) {
+                    clockLoading.value = false;
+                    toast(err.message || '打卡失败', 'err');
+                });
+            }
+
+            /* =================================================================
+
+
                成员
                ================================================================= */
             function loadMembers(page) {
@@ -870,8 +976,13 @@
             }
 
             /* =================================================================
-               考勤：打卡 / 今日考勤 / 月度记录 / 请假 / 补卡
+               请假 / 补卡（后端 Controller 为空，先做静态页：数据只落本机）
                ================================================================= */
+            function nowStamp() {
+                var d = new Date();
+                return ymd(d) + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes());
+            }
+
             var leaveDays = computed(function () {
                 var s = parseDate(leaveForm.startTime);
                 var e = parseDate(leaveForm.endTime || leaveForm.startTime);
@@ -902,24 +1013,6 @@
                         todayClockLogs.value = list || [];
                     }).catch(function () { todayClockLogs.value = []; })
                 ]).finally(function () { clockLoading.value = false; });
-            }
-
-            function doClock(clockType) {
-                if (!me.id) { toast('请先登录', 'err'); return; }
-                clockNowLoading.value = true;
-                var now = new Date();
-                var log = {
-                    userId: me.id,
-                    clockTime: ymd(now) + 'T' + pad(now.getHours()) + ':' + pad(now.getMinutes()) + ':' + pad(now.getSeconds()),
-                    clockType: clockType || 'IN',
-                    source: 'PC'
-                };
-                API.clockAdd(log).then(function () {
-                    toast((clockType === 'OUT' ? '下班' : '上班') + '打卡成功');
-                    loadTodayAttendance();
-                }).catch(function (err) {
-                    toast('打卡失败：' + (err.message || '未知错误'), 'err');
-                }).finally(function () { clockNowLoading.value = false; });
             }
 
             function loadAttendanceMonth() {
@@ -1433,6 +1526,9 @@
                 loadCore();
                 loadMembers(1);
 
+                clockNow.value = new Date();
+                clockTickTimer = setInterval(function () { clockNow.value = new Date(); }, 1000);
+
                 var keyHandler = function (e) {
                     if ((e.metaKey || e.ctrlKey) && (e.key === 'k' || e.key === 'K')) {
                         e.preventDefault();
@@ -1491,6 +1587,12 @@
                 chartRange: chartRange, chartScope: chartScope, chartData: chartData, chartEmpty: chartEmpty,
                 stats: stats, employment: employment,
                 dashUsers: dashUsers, empSearch: empSearch, empStatus: empStatus,
+                // 打卡
+                clockNow: clockNow, clockDisplay: clockDisplay, clockDateLabel: clockDateLabel,
+                clockLogs: clockLogs, attendanceToday: attendanceToday, clockLoading: clockLoading,
+                clockDoneCount: clockDoneCount, clockSlots: clockSlots, nextClockType: nextClockType,
+                clockNextTip: clockNextTip, canClock: canClock,
+                doClock: doClock, loadTodayClock: loadTodayClock,
                 // 成员
                 memberKpis: memberKpis,
                 memberQuery: memberQuery, memberStatus: memberStatus, memberPage: memberPage,
@@ -1512,8 +1614,8 @@
                 tripsLoading: tripsLoading, tripStatus: tripStatus, tripRows: tripRows, loadTrips: loadTrips,
                 // 考勤
                 todayAttendance: todayAttendance, todayClockLogs: todayClockLogs,
-                clockLoading: clockLoading, clockNowLoading: clockNowLoading,
-                doClock: doClock, loadTodayAttendance: loadTodayAttendance,
+                clockNowLoading: clockNowLoading,
+                loadTodayAttendance: loadTodayAttendance,
                 attendanceList: attendanceList, attendanceSummary: attendanceSummary,
                 attendanceMonth: attendanceMonth, attendanceLoading: attendanceLoading,
                 loadAttendanceMonth: loadAttendanceMonth, shiftMonth: shiftMonth,
@@ -1526,6 +1628,7 @@
                 repairList: repairList, repairLoading: repairLoading, repairStat: repairStat,
                 repairForm: repairForm, repairFormError: repairFormError, repairSaving: repairSaving,
                 loadRepairList: loadRepairList, submitRepair: submitRepair, removeRepair: removeRepair,
+
                 // 审批流
                 flowType: flowType, flowStatus: flowStatus, flowRows: flowRows, flowCounts: flowCounts,
                 // 组织

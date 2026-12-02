@@ -14,7 +14,6 @@
         <result column="create_time"   property="createTime"/>
     </resultMap>
 
-    <!-- 新增打卡记录 -->
     <insert id="insert" parameterType="com.hrm.common.entity.AttendanceClockLog"
             useGeneratedKeys="true" keyProperty="id">
         INSERT INTO attendance_clock_log
@@ -23,14 +22,11 @@
         (#{attendanceId}, #{userId}, #{clockTime}, #{clockType}, #{location}, #{source}, NOW())
     </insert>
 
-    <!-- 查询某用户某天的所有打卡（按时间升序） -->
     <select id="selectByUserAndDate" resultMap="clockLogMap">
         SELECT * FROM attendance_clock_log
         WHERE user_id = #{userId}
           AND clock_time BETWEEN #{startTime} AND #{endTime}
         ORDER BY clock_time ASC
     </select>
-
-
 
 </mapper>

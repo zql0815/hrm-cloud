@@ -160,6 +160,16 @@
     function tripPage(pageNum, pageSize) {
         return http.get('/trip/all/list', { params: { pageNum: pageNum, pageSize: pageSize } });
     }
+    function attendanceOne(userId, date) {
+        return http.get('/attendance/one', { params: { userId: userId, date: date } });
+    }
+    function attendanceClockList(userId, date) {
+        return http.get('/attendanceClockLog/list', { params: { userId: userId, date: date } });
+    }
+    function attendanceClock(payload) {
+        return http.post('/attendanceClockLog/clock', payload);
+    }
+
     function tripMine(userId) {
         return http.get('/trip/mine', { params: { userId: userId } });
     }
@@ -252,6 +262,9 @@
         overtimeReedit: overtimeReedit,
         overtimeCancel: overtimeCancel,
         tripPage: tripPage,
+        attendanceOne: attendanceOne,
+        attendanceClockList: attendanceClockList,
+        attendanceClock: attendanceClock,
         tripMine: tripMine,
         tripDetail: tripDetail,
         tripApply: tripApply,

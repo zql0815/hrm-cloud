@@ -81,6 +81,8 @@ public class SysUserServiceImpl implements SysUserService {
         if (sysUser.getStatus() == null) {
             sysUser.setStatus(1);
         }
+        sysUser.setHireDate(LocalDate.now());
+        sysUser.setFormalDate(LocalDate.now().plusMonths(3));
         sysUserMapper.insert(sysUser);
 
         Long userId = Long.valueOf(sysUser.getId());

@@ -285,6 +285,50 @@
                             </div>
                         </div>
 
+                        <!-- 打卡快捷卡片 -->
+                        <div class="card clock-card">
+                            <div class="clock-main">
+                                <div class="clock-left">
+                                    <div class="clock-time">{{ clockDisplay }}</div>
+                                    <div class="clock-meta">
+                                        <span class="clock-date">{{ clockDateLabel }}</span>
+                                        <template v-if="attendanceToday">
+                                            <span class="pill" :class="attendanceToday.status === 'NORMAL' ? 'pill-green' : (attendanceToday.status === 'LATE' || attendanceToday.status === 'EARLY' ? 'pill-amber' : 'pill-gray')">
+                                                <i></i>{{ attendanceToday.status === 'NORMAL' ? '正常' : (attendanceToday.status === 'LATE' ? '迟到' : (attendanceToday.status === 'EARLY' ? '早退' : '—')) }}
+                                            </span>
+                                        </template>
+                                        <template v-else>
+                                            <span class="pill pill-plain"><i></i>待打卡</span>
+                                        </template>
+                                    </div>
+                                </div>
+                                <div class="clock-center">
+                                    <button class="clock-btn" :disabled="!canClock" @click="doClock($event)" :class="{ secondary: nextClockType === 'OUT' }">
+                                        <span class="ic"><h-ic :n="nextClockType === 'OUT' ? 'logout' : 'hold'"></h-ic></span>
+                                        <span v-if="clockLoading">打卡中…</span>
+                                        <span v-else>{{ clockDoneCount >= 4 ? '已完成' : (nextClockType === 'IN' ? '上班打卡' : (nextClockType === 'OUT' ? '下班打卡' : '打卡')) }}</span>
+                                    </button>
+                                    <div class="clock-next">{{ clockNextTip }}<b v-if="clockDoneCount < 4"> · 已打 {{ clockDoneCount }}/4</b></div>
+                                </div>
+                                <div class="clock-right">
+                                    <div class="clock-row-label">今日打卡记录</div>
+                                    <div class="clock-slots">
+                                        <div class="clock-slot" :class="slot.done ? 'done' : 'pending'" v-for="slot in clockSlots" :key="slot.seq">
+                                            <div class="slot-type"><span class="dot"></span>{{ slot.label }}</div>
+                                            <div class="slot-time">{{ slot.done ? slot.time : '--:--' }}</div>
+                                            <div class="slot-remark" v-if="slot.done">{{ slot.remark }}</div>
+                                            <div class="slot-remark" v-else>{{ slot.isNext ? '下一次' : '待打卡' }}</div>
+                                        </div>
+                                    </div>
+                                    <div class="clock-status-bar" v-if="attendanceToday">
+                                        <span class="pill pill-plain" v-if="attendanceToday.lateMinute"><i></i>迟到 {{ attendanceToday.lateMinute }} 分钟</span>
+                                        <span class="pill pill-plain" v-if="attendanceToday.earlyMinute"><i></i>早退 {{ attendanceToday.earlyMinute }} 分钟</span>
+                                        <span class="pill pill-plain" v-if="attendanceToday.absentDays"><i></i>缺卡 {{ attendanceToday.absentDays }} 次</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
                         <!-- 员工表 -->
                         <div class="card">
                             <div class="card-h">
