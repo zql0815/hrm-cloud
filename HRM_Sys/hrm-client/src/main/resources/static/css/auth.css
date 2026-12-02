@@ -23,6 +23,7 @@
     display: flex;
     flex-direction: column;
     margin: auto;
+    
 }
 .auth-brand { display: flex; align-items: center; gap: 10px; margin-bottom: 34px; }
 .auth-brand .mark {
