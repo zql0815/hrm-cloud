@@ -103,6 +103,9 @@ public class AdminApprovalController {
     }
 
     private void doReject(String applyType, Long applyId, Long auditorId, String remark) {
+        if (remark == null || remark.trim().isEmpty()) {
+            throw new RuntimeException("驳回申请必须填写理由");
+        }
         ApplyHolder h = load(applyType, applyId);
         if (h == null) throw new RuntimeException("申请单不存在");
 

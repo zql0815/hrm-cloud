@@ -322,12 +322,12 @@
         </div>
 
         <div class="ad-field">
-            <div class="ad-field-label">审批意见 <span class="ad-field-opt">（选填）</span></div>
+            <div class="ad-field-label">审批意见 <span class="ad-field-opt">（驳回必填）</span></div>
             <el-input
                 v-model="auditRemark"
                 type="textarea"
                 :rows="3"
-                placeholder="如有需要，请填写审批意见..."
+                placeholder="驳回时必须填写理由..."
                 maxlength="200"
                 show-word-limit
                 resize="none" />
@@ -417,7 +417,9 @@
                 const v = (s === null || s === undefined || s === '') ? 'pending' : String(s).trim().toLowerCase();
                 if (['pass', 'approved', '通过'].includes(v)) return { text: '已通过', type: 'success', key: 'approved' };
                 if (['reject', 'rejected', '驳回'].includes(v)) return { text: '已驳回', type: 'danger', key: 'rejected' };
-                return { text: '待审批', type: 'warning', key: 'pending' };
+                if (['withdrawn', 'withdraw', '撤销'].includes(v)) return { text: '已撤销', type: 'info', key: 'withdrawn' };
+                if (['pending', '待审批', '审核中'].includes(v)) return { text: '待审批', type: 'warning', key: 'pending' };
+                return { text: v, type: 'info', key: 'other' };
             };
 
             const dt = (v) => {
@@ -449,7 +451,7 @@
 
             const counts = computed(() => {
                 const all = [...data.overtime, ...data.trip];
-                const c = { pending: 0, approved: 0, rejected: 0, total: all.length };
+                const c = { pending: 0, approved: 0, rejected: 0, withdrawn: 0, total: all.length };
                 all.forEach(r => {
                     const k = statusOf(r.auditStatus).key;
                     if (c[k] !== undefined) c[k] += 1;
@@ -537,6 +539,12 @@
 
             const submitAudit = async (action) => {
                 if (!detailRow.value) return;
+
+                const remark = auditRemark.value.trim();
+                if (action === 'reject' && !remark) {
+                    ElementPlus.ElMessage.warning('驳回申请必须填写理由');
+                    return;
+                }
 
                 const api = action === 'approve' ? '/approval/approve' : '/approval/reject';
                 const applyType = detailType.value === 'trip' ? 'TRIP' : 'OVERTIME';
