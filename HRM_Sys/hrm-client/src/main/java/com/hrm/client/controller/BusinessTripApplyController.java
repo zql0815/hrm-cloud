@@ -5,7 +5,9 @@ import com.hrm.common.dto.ResponseResult;
 import com.hrm.common.entity.BusinessTripApply;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 @RestController
 @RequestMapping("/trip")
@@ -47,6 +49,19 @@ public class BusinessTripApplyController {
     @GetMapping("/all")
     public ResponseResult<List<BusinessTripApply>> getAll() {
         return ResponseResult.success(businessTripApplyService.getAll());
+    }
+
+    @GetMapping("/all/list")
+    public ResponseResult<Map<String, Object>> pageAll(@RequestParam(defaultValue = "1") int pageNum,
+                                                       @RequestParam(defaultValue = "10") int pageSize) {
+        List<BusinessTripApply> all = businessTripApplyService.getAll();
+        int total = all.size();
+        int from = Math.max(0, (pageNum - 1) * pageSize);
+        int to = Math.min(total, from + pageSize);
+        Map<String, Object> result = new HashMap<>();
+        result.put("list", from >= total ? List.of() : all.subList(from, to));
+        result.put("total", total);
+        return ResponseResult.success(result);
     }
 
     @PutMapping("/audit")

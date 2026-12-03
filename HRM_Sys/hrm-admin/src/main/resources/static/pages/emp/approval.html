@@ -11,6 +11,88 @@
         .stat-row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 12px; }
         .toolbar { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
         .muted { color: #909399; }
+
+        .audit-dialog { border-radius: 14px !important; overflow: hidden !important; }
+        .audit-dialog .el-dialog__header { padding: 0 !important; border: none !important; }
+        .audit-dialog .el-dialog__body { padding: 0 !important; }
+
+        .ad-header {
+            display: flex; align-items: center; gap: 12px;
+            padding: 16px 24px; border-bottom: 1px solid #f0f2f5;
+            background: #fff;
+        }
+        .ad-header-icon {
+            width: 32px; height: 32px; border-radius: 8px;
+            background: #14161A;
+            display: flex; align-items: center; justify-content: center;
+            flex-shrink: 0; color: #fff;
+        }
+        .ad-header-title { font-size: 14px; font-weight: 650; color: #14161A; line-height: 1.3; }
+        .ad-header-sub { font-size: 11.5px; color: #8A9099; margin-top: 2px; }
+        .ad-close { margin-left: auto !important; color: #8A9099 !important; font-size: 18px; padding: 4px !important; }
+        .ad-close:hover { color: #14161A !important; background: transparent !important; }
+
+        .ad-card {
+            margin: 20px 24px 0;
+            border: 1px solid #eef0f5;
+            border-radius: 10px;
+            padding: 16px 18px;
+            background: #fafbfd;
+        }
+        .ad-card-top {
+            display: flex; align-items: center; gap: 10px; margin-bottom: 14px;
+        }
+        .ad-type-badge {
+            font-size: 12px; font-weight: 600; padding: 3px 10px; border-radius: 5px;
+            letter-spacing: 0.5px;
+        }
+        .ad-type-overtime { background: #e8f3ff; color: #2563eb; }
+        .ad-type-trip { background: #e6faf0; color: #059669; }
+        .ad-id { color: #909399; font-size: 13px; font-family: Menlo, Consolas, monospace; }
+
+        .ad-info-grid {
+            display: grid; grid-template-columns: 1fr 1fr; gap: 12px 20px;
+        }
+        .ad-info-item { display: flex; flex-direction: column; gap: 4px; }
+        .ad-info-full { grid-column: 1 / -1; }
+        .ad-info-label { font-size: 12px; color: #909399; }
+        .ad-info-value {
+            font-size: 14px; color: #303133; font-weight: 500; line-height: 1.5;
+            word-break: break-all;
+        }
+        .ad-info-value.highlight { color: #1d4ed8; font-size: 15px; }
+        .ad-info-value.reason { font-weight: 400; color: #606266; font-size: 13px; }
+
+        .ad-field { margin: 18px 24px 0; }
+        .ad-field-label { font-size: 13px; color: #606266; margin-bottom: 8px; font-weight: 500; }
+        .ad-field-opt { color: #c0c4cc; font-weight: 400; font-size: 12px; }
+
+        .ad-actions {
+            display: flex; gap: 12px; padding: 20px 24px 22px;
+            border-top: 1px solid #f0f2f5;
+        }
+        .ad-btn-reject {
+            flex: 1; height: 42px; font-size: 14px; font-weight: 600;
+            border: 1.5px solid #e5e7eb !important; border-radius: 8px !important;
+            background: #fff !important; color: #6b7280 !important;
+            display: flex; align-items: center; justify-content: center; gap: 6px;
+            transition: all 0.2s;
+        }
+        .ad-btn-reject:hover {
+            border-color: #ef4444 !important; color: #ef4444 !important; background: #fef2f2 !important;
+        }
+        .ad-btn-approve {
+            flex: 1.4; height: 42px; font-size: 14px; font-weight: 600;
+            border-radius: 8px !important;
+            background: linear-gradient(135deg, #10b981 0%, #059669 100%) !important;
+            border: none !important;
+            display: flex; align-items: center; justify-content: center; gap: 6px;
+            box-shadow: 0 4px 12px rgba(16, 185, 129, 0.3);
+        }
+        .ad-btn-approve:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 6px 16px rgba(16, 185, 129, 0.4);
+        }
     </style>
     <link rel="stylesheet" href="/css/admin.css">
 </head>
@@ -39,6 +121,10 @@
     </div>
 
     <el-tabs v-model="activeTab" @tab-change="onTabChange">
+        <el-tab-pane label="请假申请" name="leave">
+            <el-empty description="请假后端接口尚未开放"></el-empty>
+        </el-tab-pane>
+
         <el-tab-pane label="加班申请" name="overtime">
             <div class="toolbar">
                 <el-select v-model="statusFilter" placeholder="全部状态" clearable style="width:140px">
@@ -129,16 +215,17 @@
             </div>
         </el-tab-pane>
 
-        <el-tab-pane label="请假申请" name="leave" disabled>
-            <el-empty description="请假后端接口尚未开放"></el-empty>
-        </el-tab-pane>
-
-        <el-tab-pane label="补卡申请" name="clock" disabled>
+        <el-tab-pane label="补卡申请" name="clock">
             <el-empty description="补卡后端接口尚未开放"></el-empty>
         </el-tab-pane>
+
+        <el-tab-pane label="离职申请" name="resign">
+            <el-empty description="离职后端接口尚未开放"></el-empty>
+        </el-tab-pane>
+
     </el-tabs>
 
-    <el-dialog v-model="detailVisible" :title="detailTitle" width="560px">
+    <el-dialog v-model="detailVisible" :title="detailTitle" width="580px" append-to-body>
         <el-descriptions :column="2" border>
             <el-descriptions-item label="申请人">{{ nameOf(detailRow.userId) }}</el-descriptions-item>
             <el-descriptions-item label="状态">
@@ -174,39 +261,88 @@
                     <div v-if="rec.remark" class="muted" style="font-size:12px;margin-top:2px">{{ rec.remark }}</div>
                 </el-timeline-item>
                 <el-timeline-item v-if="!detailRecords.length" type="primary">
-                    暂无审批记录，等待 {{ nameOf(detailRow.currentAuditorId) }} 审批
+                    暂无审批记录
                 </el-timeline-item>
             </el-timeline>
         </div>
 
         <template #footer>
             <el-button @click="detailVisible = false">关闭</el-button>
-            <el-button v-if="detailIsPending && isCurrentUserAuditor" type="primary" @click="openAuditDialog">审批</el-button>
+            <el-button
+                v-if="detailIsPending && isCurrentUserAuditor"
+                type="primary"
+                @click="openAudit">审批</el-button>
         </template>
     </el-dialog>
 
-    <el-dialog v-model="auditVisible" title="审批操作" width="460px" :close-on-click-modal="false">
-        <div v-if="detailRow" style="margin-bottom:16px;padding:12px;background:#f5f7fa;border-radius:6px;font-size:13px;color:#606266">
-            <div>申请类型：<b>{{ detailType === 'trip' ? '出差申请' : '加班申请' }}</b></div>
-            <div>申请人：<b>{{ nameOf(detailRow.userId) }}</b></div>
-            <div>状态：<el-tag size="small" :type="statusOf(detailRow.auditStatus).type">{{ statusOf(detailRow.auditStatus).text }}</el-tag></div>
-        </div>
-        <el-form label-width="80px">
-            <el-form-item label="审批备注">
-                <el-input
-                    v-model="auditRemark"
-                    type="textarea"
-                    :rows="4"
-                    placeholder="选填：填写审批意见（驳回时建议说明原因）"
-                    maxlength="200"
-                    show-word-limit />
-            </el-form-item>
-        </el-form>
-        <template #footer>
-            <el-button @click="auditVisible = false">取消</el-button>
-            <el-button :loading="auditLoading" type="danger" plain @click="submitAudit('reject')">驳回</el-button>
-            <el-button :loading="auditLoading" type="success" @click="submitAudit('approve')">通过</el-button>
+    <el-dialog v-model="auditVisible" width="520px" top="8vh" append-to-body :show-close="false" custom-class="audit-dialog">
+        <template #header>
+            <div class="ad-header">
+                <div class="ad-header-icon">
+                    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+                </div>
+                <div>
+                    <div class="ad-header-title">审批操作</div>
+                    <div class="ad-header-sub">请确认申请内容后进行审批</div>
+                </div>
+                <el-button text class="ad-close" @click="auditVisible = false">
+                    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                </el-button>
+            </div>
         </template>
+
+        <div class="ad-card">
+            <div class="ad-card-top">
+                <div class="ad-type-badge" :class="detailType === 'trip' ? 'ad-type-trip' : 'ad-type-overtime'">
+                    {{ detailType === 'trip' ? '出差申请' : '加班申请' }}
+                </div>
+                <span class="ad-id">#{{ detailRow.id }}</span>
+                <el-tag size="small" type="warning" effect="dark" round>待审批</el-tag>
+            </div>
+            <div class="ad-info-grid">
+                <div class="ad-info-item">
+                    <div class="ad-info-label">申请人</div>
+                    <div class="ad-info-value">{{ nameOf(detailRow.userId) }}</div>
+                </div>
+                <div class="ad-info-item">
+                    <div class="ad-info-label">时长</div>
+                    <div class="ad-info-value highlight">
+                        {{ detailRow.overtimeHours ? detailRow.overtimeHours + ' h' : (detailRow.days ? detailRow.days + ' 天' : '—') }}
+                    </div>
+                </div>
+                <div class="ad-info-item ad-info-full">
+                    <div class="ad-info-label">时间范围</div>
+                    <div class="ad-info-value">{{ dt(detailRow.startTime) }} → {{ dt(detailRow.endTime) }}</div>
+                </div>
+                <div class="ad-info-item ad-info-full">
+                    <div class="ad-info-label">事由</div>
+                    <div class="ad-info-value reason">{{ detailRow.reason || '—' }}</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="ad-field">
+            <div class="ad-field-label">审批意见 <span class="ad-field-opt">（选填）</span></div>
+            <el-input
+                v-model="auditRemark"
+                type="textarea"
+                :rows="3"
+                placeholder="如有需要，请填写审批意见..."
+                maxlength="200"
+                show-word-limit
+                resize="none" />
+        </div>
+
+        <div class="ad-actions">
+            <el-button class="ad-btn-reject" size="large" :loading="auditLoading" @click="submitAudit('reject')">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>
+                驳回
+            </el-button>
+            <el-button class="ad-btn-approve" size="large" type="primary" :loading="auditLoading" @click="submitAudit('approve')">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+                审批通过
+            </el-button>
+        </div>
     </el-dialog>
 </div>
 
@@ -252,7 +388,12 @@
                 headers: { token: localStorage.getItem('token') || '' }
             });
 
-            const activeTab = ref('overtime');
+            const _defaultTab = (() => {
+                const params = new URLSearchParams(window.location.search);
+                const t = params.get('tab');
+                return ['overtime', 'trip', 'leave', 'clock'].includes(t) ? t : 'overtime';
+            })();
+            const activeTab = ref(_defaultTab);
             const statusFilter = ref('');
             const keyword = ref('');
             const loading = reactive({ overtime: false, trip: false });
@@ -377,6 +518,8 @@
                 detailRow.value = row;
                 detailTitle.value = (type === 'trip' ? '出差申请详情' : '加班申请详情') + ' #' + row.id;
                 detailRecords.value = [];
+                auditRemark.value = '';
+                auditVisible.value = false;
                 try {
                     const applyType = type === 'trip' ? 'TRIP' : 'OVERTIME';
                     const { data: res } = await axiosInstance.get('/approval/records', {
@@ -387,7 +530,7 @@
                 detailVisible.value = true;
             };
 
-            const openAuditDialog = () => {
+            const openAudit = () => {
                 auditRemark.value = '';
                 auditVisible.value = true;
             };
@@ -426,7 +569,8 @@
 
             onMounted(() => {
                 loadUsers();
-                loadOvertime();
+                if (activeTab.value === 'trip') loadTrips();
+                else if (activeTab.value === 'overtime') loadOvertime();
             });
 
             return {
@@ -435,7 +579,7 @@
                 detailIsPending, isCurrentUserAuditor,
                 auditVisible, auditRemark, auditLoading,
                 statusOf, dt, nameOf, rowsOf, counts, actionLabelOf, timelineTypeOf,
-                loadOvertime, loadTrips, onTabChange, showDetail, openAuditDialog, submitAudit
+                loadOvertime, loadTrips, onTabChange, showDetail, openAudit, submitAudit
             };
         }
     }).use(ElementPlus, { locale: ElementPlusLocaleZhCn }).mount('#app');
