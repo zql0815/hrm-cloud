@@ -525,7 +525,7 @@
                         <div class="desc">加班可提交 / 编辑 / 撤销；出差记录来自 /trip/all/list，按当前账号过滤为「我的出差」</div>
                     </div>
                     <div class="acts">
-                        <button class="btn btn-dark btn-sm" @click="openOtForm()">
+                        <button v-if="sub !== 'trips'" class="btn btn-dark btn-sm" @click="openOtForm()">
                             <h-ic n="plus"></h-ic> 新建加班申请
                         </button>
                     </div>

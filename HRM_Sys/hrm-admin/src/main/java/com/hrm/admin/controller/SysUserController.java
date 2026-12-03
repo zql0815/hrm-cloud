@@ -40,7 +40,7 @@ public class SysUserController {
     }
 
     @GetMapping("/{id}")
-    public ResponseResult<SysUser> getById(@PathVariable Integer id) {
+    public ResponseResult<SysUser> getById(@PathVariable("id") Integer id) {
         return ResponseResult.success(sysUserService.getById(id));
     }
 
@@ -57,7 +57,7 @@ public class SysUserController {
     }
 
     @DeleteMapping("/{id}")
-    public ResponseResult delete(@PathVariable Integer id) {
+    public ResponseResult delete(@PathVariable("id") Integer id) {
         sysUserService.softDelete(id);
         return ResponseResult.success(null);
     }

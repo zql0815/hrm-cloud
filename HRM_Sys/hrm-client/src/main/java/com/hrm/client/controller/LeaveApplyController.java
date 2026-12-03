@@ -29,12 +29,12 @@ public class LeaveApplyController {
     }
 
     @GetMapping("/{id}")
-    public ResponseResult<LeaveApply> getById(@PathVariable Integer id) {
+    public ResponseResult<LeaveApply> getById(@PathVariable("id") Integer id) {
         return ResponseResult.success(leaveApplyService.getById(id));
     }
 
     @GetMapping("/mine")
-    public ResponseResult<List<LeaveApply>> getMine(@RequestParam Integer userId) {
+    public ResponseResult<List<LeaveApply>> getMine(@RequestParam("userId") Integer userId) {
         return ResponseResult.success(leaveApplyService.getMine(userId));
     }
 
@@ -44,9 +44,9 @@ public class LeaveApplyController {
     }
 
     @PutMapping("/audit")
-    public ResponseResult<Void> audit(@RequestParam Integer id,
-                                      @RequestParam String status,
-                                      @RequestParam(required = false) Integer auditorId) {
+    public ResponseResult<Void> audit(@RequestParam("id") Integer id,
+                                      @RequestParam("status") String status,
+                                      @RequestParam(value = "auditorId", required = false) Integer auditorId) {
         leaveApplyService.updateAuditStatus(id, status, auditorId);
         return ResponseResult.success(null);
     }

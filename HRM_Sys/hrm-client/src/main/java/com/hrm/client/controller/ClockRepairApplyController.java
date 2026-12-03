@@ -29,12 +29,12 @@ public class ClockRepairApplyController {
     }
 
     @GetMapping("/{id}")
-    public ResponseResult<ClockRepairApply> getById(@PathVariable Long id) {
+    public ResponseResult<ClockRepairApply> getById(@PathVariable("id") Long id) {
         return ResponseResult.success(clockRepairApplyService.getById(id));
     }
 
     @GetMapping("/mine")
-    public ResponseResult<List<ClockRepairApply>> getMine(@RequestParam Long userId) {
+    public ResponseResult<List<ClockRepairApply>> getMine(@RequestParam("userId") Long userId) {
         return ResponseResult.success(clockRepairApplyService.getMine(userId));
     }
 
@@ -44,9 +44,9 @@ public class ClockRepairApplyController {
     }
 
     @PutMapping("/audit")
-    public ResponseResult<Void> audit(@RequestParam Long id,
-                                      @RequestParam String auditStatus,
-                                      @RequestParam(required = false) Long auditorId) {
+    public ResponseResult<Void> audit(@RequestParam("id") Long id,
+                                      @RequestParam("auditStatus") String auditStatus,
+                                      @RequestParam(value = "auditorId", required = false) Long auditorId) {
         clockRepairApplyService.updateAuditStatus(id, auditStatus, auditorId);
         return ResponseResult.success(null);
     }

@@ -31,6 +31,10 @@
         DELETE FROM leave_apply WHERE id = #{id}
     </delete>
 
+    <select id="selectById" resultType="com.hrm.common.entity.LeaveApply">
+        SELECT * FROM leave_apply WHERE id = #{id} AND deleted = 0
+    </select>
+
     <select id="selectApprovedByUserAndDate" resultType="com.hrm.common.entity.LeaveApply">
         SELECT * FROM leave_apply
         WHERE apply_user_id = #{userId}

@@ -63,11 +63,11 @@
             <if test="overtimeHours != null">overtime_hours = #{overtimeHours},</if>
             <if test="overtimeLocation != null">overtime_location = #{overtimeLocation},</if>
             <if test="reason != null">reason = #{reason},</if>
-            <if test="templateId != null">template_id = #{templateId},</if>
-            <if test="currentNodeId != null">current_node_id = #{currentNodeId},</if>
-            <if test="currentAuditorId != null">current_auditor_id = #{currentAuditorId},</if>
-            <if test="auditLevel != null">audit_level = #{auditLevel},</if>
-            <if test="auditStatus != null">audit_status = #{auditStatus},</if>
+            template_id = #{templateId},
+            current_node_id = #{currentNodeId},
+            current_auditor_id = #{currentAuditorId},
+            audit_level = #{auditLevel},
+            audit_status = #{auditStatus},
             update_time = NOW()
         </set>
         where id = #{id}

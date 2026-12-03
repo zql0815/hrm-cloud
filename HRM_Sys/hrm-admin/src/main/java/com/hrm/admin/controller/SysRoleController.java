@@ -32,11 +32,11 @@ public class SysRoleController {
 
     @GetMapping("/list")
     public ResponseResult<PageInfo<SysRole>> list(
-            @RequestParam(defaultValue = "1") Integer pageNum,
-            @RequestParam(defaultValue = "10") Integer pageSize,
-            @RequestParam(required = false) String roleName,
-            @RequestParam(required = false) String roleKey,
-            @RequestParam(required = false) Integer status) {
+            @RequestParam(value = "pageNum", defaultValue = "1") Integer pageNum,
+            @RequestParam(value = "pageSize", defaultValue = "10") Integer pageSize,
+            @RequestParam(value = "roleName", required = false) String roleName,
+            @RequestParam(value = "roleKey", required = false) String roleKey,
+            @RequestParam(value = "status", required = false) Integer status) {
         return ResponseResult.success(sysRoleService.pageRoles(pageNum, pageSize, roleName, roleKey, status));
     }
 
@@ -46,7 +46,7 @@ public class SysRoleController {
     }
 
     @GetMapping("/{id}")
-    public ResponseResult<SysRole> getById(@PathVariable Long id) {
+    public ResponseResult<SysRole> getById(@PathVariable("id") Long id) {
         return ResponseResult.success(sysRoleService.getById(id));
     }
 
@@ -63,13 +63,13 @@ public class SysRoleController {
     }
 
     @DeleteMapping("/{id}")
-    public ResponseResult delete(@PathVariable Long id) {
+    public ResponseResult delete(@PathVariable("id") Long id) {
         sysRoleService.delete(id);
         return ResponseResult.success(null);
     }
 
     @GetMapping("/menu")
-    public ResponseResult<List<Long>> getMenuIds(@RequestParam Long roleId) {
+    public ResponseResult<List<Long>> getMenuIds(@RequestParam("roleId") Long roleId) {
         return ResponseResult.success(sysRoleService.getMenuIdsByRoleId(roleId));
     }
 

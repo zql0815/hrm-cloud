@@ -17,5 +17,7 @@ public interface LeaveApplyMapper {
 
     void deleteById(@Param("id") Integer id);
 
+    LeaveApply selectById(@Param("id") Integer id);
+
     LeaveApply selectApprovedByUserAndDate(Long userId, LocalDate date);
 }

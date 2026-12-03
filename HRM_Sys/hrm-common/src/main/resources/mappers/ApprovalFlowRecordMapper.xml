@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.hrm.common.mapper.ApprovalFlowRecordMapper">
+
+    <resultMap id="recordMap" type="com.hrm.common.entity.ApprovalFlowRecord">
+        <id column="id" property="id"/>
+        <result column="apply_type" property="applyType"/>
+        <result column="apply_id" property="applyId"/>
+        <result column="node_id" property="nodeId"/>
+        <result column="auditor_id" property="auditorId"/>
+        <result column="action" property="action"/>
+        <result column="remark" property="remark"/>
+        <result column="after_status" property="afterStatus"/>
+        <result column="transfer_to" property="transferTo"/>
+        <result column="audit_time" property="auditTime"/>
+    </resultMap>
+
+    <insert id="insert" parameterType="com.hrm.common.entity.ApprovalFlowRecord" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO approval_flow_record
+            (apply_type, apply_id, node_id, auditor_id, action, remark, after_status, transfer_to, audit_time)
+        VALUES
+            (#{applyType}, #{applyId}, #{nodeId}, #{auditorId}, #{action}, #{remark}, #{afterStatus}, #{transferTo}, #{auditTime})
+    </insert>
+
+    <select id="selectByApply" resultMap="recordMap">
+        SELECT * FROM approval_flow_record
+        WHERE apply_type = #{applyType} AND apply_id = #{applyId}
+        ORDER BY audit_time ASC, id ASC
+    </select>
+
+    <select id="selectByAuditor" resultMap="recordMap">
+        SELECT * FROM approval_flow_record
+        WHERE auditor_id = #{auditorId}
+        ORDER BY audit_time DESC, id DESC
+    </select>
+
+</mapper>

@@ -151,17 +151,16 @@
                 '/system/file': '/pages/sys/file.html'
             };
 
-            // 菜单来自数据库，路径不一定和 pageMap 完全一致：按关键字兜底
+            const APPROVAL_TAB_MAP = {
+                '/approval/overtime': 'overtime',
+                '/approval/trip': 'trip',
+                '/approval/leave': 'leave',
+                '/approval/clockRepair': 'clock'
+            };
+
             const guessPage = (path) => {
-                const p = String(path || '').toLowerCase();
-                if (p.indexOf('file') > -1) return '/pages/sys/file.html';
-                if (p.indexOf('overtime') > -1 || p.indexOf('trip') > -1 || p.indexOf('leave') > -1 ||
-                    p.indexOf('clock') > -1 || p.indexOf('approval') > -1 || p.indexOf('audit') > -1) {
-                    return '/pages/emp/approval.html';
-                }
-                if (p.indexOf('post') > -1) return '/pages/sys/post.html';
-                if (p.indexOf('dashboard') > -1 || p.indexOf('index') > -1 || p.indexOf('home') > -1) return '/pages/emp/dashboard.html';
-                if (p.indexOf('info') > -1 || p.indexOf('emp') > -1) return '/pages/emp/info.html';
+                const tab = APPROVAL_TAB_MAP[path];
+                if (tab) return '/pages/emp/approval.html?tab=' + tab;
                 return '';
             };
 

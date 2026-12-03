@@ -28,7 +28,7 @@ public class SysDeptController {
     }
 
     @GetMapping("/{id}")
-    public ResponseResult<SysDept> getById(@PathVariable Long id) {
+    public ResponseResult<SysDept> getById(@PathVariable("id") Long id) {
         return ResponseResult.success(sysDeptService.getById(id));
     }
 
@@ -45,7 +45,7 @@ public class SysDeptController {
     }
 
     @DeleteMapping("/{id}")
-    public ResponseResult<Void> delete(@PathVariable Long id) {
+    public ResponseResult<Void> delete(@PathVariable("id") Long id) {
         sysDeptService.delete(id);
         return ResponseResult.success(null);
     }

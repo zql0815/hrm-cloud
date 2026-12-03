@@ -37,16 +37,16 @@ public class SysFileController {
 
     @GetMapping("/list")
     public ResponseResult<PageInfo<SysFile>> list(
-            @RequestParam(defaultValue = "1") Integer pageNum,
-            @RequestParam(defaultValue = "10") Integer pageSize,
-            @RequestParam(required = false) String fileName,
-            @RequestParam(required = false) String fileType,
-            @RequestParam(required = false) Long uploadUserId) {
+            @RequestParam(value = "pageNum", defaultValue = "1") Integer pageNum,
+            @RequestParam(value = "pageSize", defaultValue = "10") Integer pageSize,
+            @RequestParam(value = "fileName", required = false) String fileName,
+            @RequestParam(value = "fileType", required = false) String fileType,
+            @RequestParam(value = "uploadUserId", required = false) Long uploadUserId) {
         return ResponseResult.success(sysFileService.pageFiles(pageNum, pageSize, fileName, fileType, uploadUserId));
     }
 
     @GetMapping("/{id}")
-    public ResponseResult<SysFile> getById(@PathVariable Long id) {
+     public ResponseResult<SysFile> getById(@PathVariable("id") Long id) {
         return ResponseResult.success(sysFileService.getById(id));
     }
 
@@ -59,7 +59,7 @@ public class SysFileController {
     }
 
     @GetMapping("/download/{id}")
-    public ResponseEntity<Resource> download(@PathVariable Long id) {
+    public ResponseEntity<Resource> download(@PathVariable("id") Long id) {
         SysFile fileInfo = sysFileService.getById(id);
         File file = new File(new File(uploadDir).getAbsoluteFile(), fileInfo.getFileUrl().substring("/upload/".length()));
         if (!file.exists()) {
@@ -73,14 +73,14 @@ public class SysFileController {
     }
 
     @PutMapping("/{id}/name")
-    public ResponseResult<Void> updateFileName(@PathVariable Long id,
+    public ResponseResult<Void> updateFileName(@PathVariable("id") Long id,
                                                @RequestBody Map<String, String> body) {
         sysFileService.updateFileName(id, body.get("fileName"));
         return ResponseResult.success(null);
     }
 
     @DeleteMapping("/{id}")
-    public ResponseResult<Void> delete(@PathVariable Long id,
+    public ResponseResult<Void> delete(@PathVariable("id") Long id,
                                        @RequestHeader("token") String token) {
         Map<String, Object> payload = jwtTemplate.parseToken(token);
         Long userId = Long.valueOf(payload.get(GlobalConstant.USER_ID).toString());

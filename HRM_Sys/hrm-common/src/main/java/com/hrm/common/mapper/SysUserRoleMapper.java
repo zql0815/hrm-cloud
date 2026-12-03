@@ -13,4 +13,6 @@ public interface SysUserRoleMapper {
     void insert(SysUserRole sysUserRole);
     void deleteByUserId(@Param("userId") Long userId);
     void batchInsert(@Param("userId") Long userId, @Param("roleIds") List<Long> roleIds);
+
+    List<Long> selectUserIdsByRoleId(@Param("roleId") Long roleId);
 }
