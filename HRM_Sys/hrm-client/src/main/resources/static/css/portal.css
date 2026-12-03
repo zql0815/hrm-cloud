@@ -1,4 +1,4 @@
-/* ============================================================
+﻿/* ============================================================
    HRM 员工门户 · 设计系统
    视觉基准：极简浅色面板 / 细边框 / 小字号 / 低饱和强调色
    ============================================================ */
@@ -1130,3 +1130,10 @@ select.sel {
     }
     .btn:hover:not(:disabled), .card:hover { transform: none; }
 }
+.grid-4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 18px; }
+.grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 15px; }
+.stat-box { background: #F7F8FA; border-radius: 12px; padding: 28px 30px; border: 1px solid #EFF0F4; min-height: 110px; display: flex; flex-direction: column; justify-content: center; }
+.stat-box .stat-label { font-size: 12.5px; color: #8A8FA0; margin-bottom: 10px; }
+.stat-box .stat-value { font-size: 28px; font-weight: 700; color: #1B1E28; letter-spacing: -.02em; }
+
+
