@@ -112,47 +112,33 @@ public class AttendanceClockLogServiceImpl implements AttendanceClockLogService 
         LocalTime lunchStart = schedule.getLunchStart() != null ? schedule.getLunchStart() : LocalTime.of(12, 0);
         LocalTime lunchEnd = schedule.getLunchEnd() != null ? schedule.getLunchEnd() : LocalTime.of(13, 30);
 
-        LocalTime beforeStart = startTime.minusHours(2);
-        LocalTime beforeEnd = endTime.minusHours(2);
-        LocalTime afterEnd = endTime.plusHours(2);
+        record Slot(String label, String type, int index, LocalTime windowStart, LocalTime windowEnd) {}
+        Slot[] slots = {
+                new Slot("上班打卡", "IN",  0, startTime.minusMinutes(10),   startTime.plusMinutes(30)),
+                new Slot("午休下班", "OUT", 0, lunchStart.minusMinutes(10), lunchStart.plusMinutes(30)),
+                new Slot("午休上班", "IN",  1, lunchEnd.minusMinutes(10),   lunchEnd.plusMinutes(30)),
+                new Slot("下班打卡", "OUT", 1, endTime.minusMinutes(10),    endTime.plusMinutes(30)),
+        };
 
-        if (!now.isBefore(beforeStart) && !now.isAfter(afterEnd)) {
-            // 在合理的大时间范围内
-        } else {
-            throw new RuntimeException("不在打卡时间段内（" + beforeStart + " ~ " + afterEnd + "）");
+        for (Slot slot : slots) {
+            boolean alreadyDone = switch (slot.type) {
+                case "IN"  -> slot.index < inCount;
+                case "OUT" -> slot.index < outCount;
+                default -> false;
+            };
+            if (alreadyDone) continue;
+
+            if (!now.isBefore(slot.windowStart()) && !now.isAfter(slot.windowEnd())) {
+                return slot.type();
+            }
         }
 
-        if (inCount <= outCount) {
-            // 推断为 IN，需要校验对应时间窗口
-            // 第1次IN：上班打卡  beforeStart ~ lunchStart
-            // 第2次IN：午休回来  lunchEnd ~ beforeEnd
-            if (inCount == 0) {
-                if (now.isAfter(lunchStart)) {
-                    throw new RuntimeException("上班打卡时间已过（" + beforeStart + " ~ " + lunchStart + "）");
-                }
-            } else if (inCount == 1) {
-                if (now.isBefore(lunchEnd)) {
-                    throw new RuntimeException("午休打卡时间未到（" + lunchEnd + " ~ " + beforeEnd + "）");
-                }
-            }
-            return "IN";
-        } else {
-            // 推断为 OUT，需要校验对应时间窗口
-            // 第1次OUT：午休下班  lunchStart - 1h ~ lunchEnd + 30min
-            // 第2次OUT：下班打卡  beforeEnd ~ afterEnd
-            if (outCount == 0) {
-                LocalTime windowStart = lunchStart.minusHours(1);
-                LocalTime windowEnd = lunchEnd.plusMinutes(30);
-                if (now.isBefore(windowStart) || now.isAfter(windowEnd)) {
-                    throw new RuntimeException("午休下班打卡时间未到（" + windowStart + " ~ " + windowEnd + "）");
-                }
-            } else if (outCount == 1) {
-                if (now.isBefore(beforeEnd)) {
-                    throw new RuntimeException("下班打卡时间未到（" + beforeEnd + " ~ " + afterEnd + "）");
-                }
-            }
-            return "OUT";
+        StringBuilder allWindows = new StringBuilder();
+        for (Slot slot : slots) {
+            allWindows.append("\n  ").append(slot.label()).append("：")
+                    .append(slot.windowStart()).append(" ~ ").append(slot.windowEnd());
         }
+        throw new RuntimeException("当前不在任何打卡时间段内，今日可打卡窗口：" + allWindows);
     }
 
     private void recalculateAttendance(Long userId, LocalDate date) {
