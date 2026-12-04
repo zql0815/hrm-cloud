@@ -245,7 +245,7 @@
             var leaveList = ref([]);
             var leaveStatus = ref('');
             var leaveLoading = ref(false);
-            var leaveForm = reactive({ leaveType: '事假', startTime: '', endTime: '', leaveReason: '' });
+            var leaveForm = reactive({ leaveType: '事假', startTime: '', endTime: '', reason: '' });
             var leaveSaving = ref(false);
             var repairList = ref([]);
             var repairLoading = ref(false);
@@ -306,6 +306,15 @@
             var tripsTotal = ref(0);
             var tripsLoading = ref(false);
             var tripStatus = ref('');
+
+            var tripFormOpen = ref(false);
+            var tripFormError = ref('');
+            var tripSaving = ref(false);
+            var tripForm = reactive({
+                id: null, title: '', destination: '', transportType: '',
+                start: '', end: '', reason: '',
+                hotelFee: null, transportFee: null
+            });
 
             /* ============ 审批流 ============ */
             var flowType = ref('');
@@ -993,9 +1002,27 @@
 
             var leaveStat = computed(function () {
                 var days = 0;
-                leaveList.value.forEach(function (r) { days += Number(r.workDay) || 0; });
+                leaveList.value.forEach(function (r) { days += Number(r.totalDay) || 0; });
                 return { count: leaveList.value.length, days: days };
             });
+
+            var leaveMinDate = computed(function () {
+                var d = new Date();
+                return ymd(d) + 'T00:00';
+            });
+
+            var monthLeaveCount = computed(function () {
+                var now = new Date();
+                var y = now.getFullYear();
+                var m = now.getMonth();
+                return leaveList.value.filter(function (r) {
+                    if (!r.createTime) return false;
+                    var d = new Date(r.createTime.indexOf('T') > -1 ? r.createTime.replace('T', ' ') : r.createTime);
+                    return d.getFullYear() === y && d.getMonth() === m;
+                }).length;
+            });
+
+            var LEAVE_MONTH_LIMIT = 3;
 
             var repairStat = computed(function () {
                 return { count: repairList.value.length };
@@ -1066,7 +1093,7 @@
                 return API.leaveMine(me.id).then(function (list) {
                     leaveList.value = (list || []).filter(function (r) {
                         if (!leaveStatus.value) return true;
-                        return (r.status || '').toLowerCase() === leaveStatus.value.toLowerCase();
+                        return (r.auditStatus || '').toLowerCase() === leaveStatus.value.toLowerCase();
                     });
                 }).catch(function () { leaveList.value = []; }).finally(function () { leaveLoading.value = false; });
             }
@@ -1076,23 +1103,33 @@
                 if (!leaveForm.startTime) { leaveFormError.value = '请选择开始时间'; return; }
                 if (!leaveForm.endTime) { leaveFormError.value = '请选择结束时间'; return; }
                 if (leaveDays.value <= 0) { leaveFormError.value = '结束时间不能早于开始时间'; return; }
-                if (!leaveForm.leaveReason || !leaveForm.leaveReason.trim()) { leaveFormError.value = '请填写请假事由'; return; }
+                if (!leaveForm.reason || !leaveForm.reason.trim()) { leaveFormError.value = '请填写请假事由'; return; }
+
+                var now = new Date();
+                var startD = new Date(leaveForm.startTime);
+                var endD = new Date(leaveForm.endTime);
+                var today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+                if (startD < today) { leaveFormError.value = '开始时间不能早于今天'; return; }
+                if (endD < today) { leaveFormError.value = '结束时间不能早于今天'; return; }
+                if (monthLeaveCount.value >= LEAVE_MONTH_LIMIT) {
+                    leaveFormError.value = '每月最多申请 ' + LEAVE_MONTH_LIMIT + ' 次请假，本月已用完'; return;
+                }
 
                 leaveSaving.value = true;
                 var apply = {
-                    applyUserId: me.id,
+                    userId: me.id,
                     leaveType: leaveForm.leaveType,
                     title: leaveForm.leaveType + '申请',
                     startTime: toSql(leaveForm.startTime),
                     endTime: toSql(leaveForm.endTime),
-                    workDay: leaveDays.value,
-                    leaveReason: leaveForm.leaveReason.trim()
+                    totalDay: leaveDays.value,
+                    reason: leaveForm.reason.trim()
                 };
                 API.leaveApply(apply).then(function () {
                     toast('请假申请已提交');
                     leaveForm.startTime = '';
                     leaveForm.endTime = '';
-                    leaveForm.leaveReason = '';
+                    leaveForm.reason = '';
                     loadLeaveList();
                 }).catch(function (err) {
                     toast('提交失败：' + (err.message || '未知错误'), 'err');
@@ -1288,16 +1325,129 @@
             function openTrip(row) {
                 if (!row) return;
                 drawer.value = { type: 'trip', title: '出差申请详情', data: row };
+                API.tripDetail(row.id).then(function (d) {
+                    if (d && drawer.value && drawer.value.type === 'trip') drawer.value.data = d;
+                }).catch(function () {});
+            }
+
+            function resetTripForm() {
+                tripForm.id = null;
+                tripForm.title = '';
+                tripForm.destination = '';
+                tripForm.transportType = '';
+                tripForm.start = '';
+                tripForm.end = '';
+                tripForm.reason = '';
+                tripForm.hotelFee = null;
+                tripForm.transportFee = null;
+                tripFormError.value = '';
+            }
+
+            function openTripForm(row) {
+                resetTripForm();
+                if (row && row.id) {
+                    tripForm.id = row.id;
+                    tripForm.title = row.title || '';
+                    tripForm.destination = row.destination || '';
+                    tripForm.transportType = row.transportType || '';
+                    tripForm.start = toLocalInput(row.startTime);
+                    tripForm.end = toLocalInput(row.endTime);
+                    tripForm.reason = row.reason || '';
+                    tripForm.hotelFee = row.hotelFee != null ? Number(row.hotelFee) : null;
+                    tripForm.transportFee = row.transportFee != null ? Number(row.transportFee) : null;
+                    if (drawer.value) drawer.value = null;
+                } else {
+                    var now = new Date();
+                    var d = ymd(now);
+                    tripForm.start = d + 'T09:00';
+                    tripForm.end = d + 'T18:00';
+                }
+                tripFormOpen.value = true;
+            }
+
+            var tripFormDays = computed(function () {
+                if (!tripForm.start || !tripForm.end) return '';
+                var s = new Date(tripForm.start.replace('T', ' '));
+                var e = new Date(tripForm.end.replace('T', ' '));
+                if (isNaN(s.getTime()) || isNaN(e.getTime()) || e <= s) return '';
+                var days = Math.round((((e - s) / 86400000) * 10 + 10) / 10 * 10) / 10;
+                var totalDays = Math.ceil((e - s) / 86400000) + 1;
+                return '共 ' + totalDays + ' 天';
+            });
+
+            var tripFormTotalFee = computed(function () {
+                var h = tripForm.hotelFee != null ? Number(tripForm.hotelFee) : 0;
+                var t = tripForm.transportFee != null ? Number(tripForm.transportFee) : 0;
+                if (!h && !t) return '';
+                return '¥ ' + (h + t).toFixed(2);
+            });
+
+            function saveTrip() {
+                tripFormError.value = '';
+                if (!tripForm.title) return (tripFormError.value = '请填写申请标题');
+                if (!tripForm.destination) return (tripFormError.value = '请填写出差目的地');
+                if (!tripForm.start || !tripForm.end) return (tripFormError.value = '请选择开始与结束时间');
+                var s = new Date(tripForm.start.replace('T', ' '));
+                var e = new Date(tripForm.end.replace('T', ' '));
+                if (e <= s) return (tripFormError.value = '结束时间必须晚于开始时间');
+                if (!tripForm.reason) return (tripFormError.value = '请填写出差事由');
+
+                var totalDays = Math.ceil((e - s) / 86400000) + 1;
+                var payload = {
+                    userId: me.id,
+                    title: tripForm.title.trim(),
+                    destination: tripForm.destination.trim(),
+                    transportType: tripForm.transportType || null,
+                    startTime: toSql(tripForm.start),
+                    endTime: toSql(tripForm.end),
+                    totalDay: totalDays,
+                    reason: tripForm.reason.trim(),
+                    hotelFee: tripForm.hotelFee != null ? Number(tripForm.hotelFee) : null,
+                    transportFee: tripForm.transportFee != null ? Number(tripForm.transportFee) : null
+                };
+                if (tripForm.id) payload.id = tripForm.id;
+
+                tripSaving.value = true;
+                var req = tripForm.id ? API.tripReedit(payload) : API.tripApply(payload);
+                req.then(function () {
+                    tripSaving.value = false;
+                    tripFormOpen.value = false;
+                    toast(tripForm.id ? '出差申请已更新' : '出差申请已提交');
+                    reloadTrip();
+                }).catch(function (err) {
+                    tripSaving.value = false;
+                    tripFormError.value = err.message || '提交失败';
+                });
+            }
+
+            function cancelTrip(row) {
+                if (!row) return;
+                confirmBox.value = {
+                    title: '撤销申请',
+                    text: '确认撤销「' + (row.title || '出差申请') + '」？撤销后该记录将从列表中移除。',
+                    danger: true,
+                    onOk: function () {
+                        API.tripCancel(row.id).then(function () {
+                            toast('已撤销该申请');
+                            if (drawer.value) drawer.value = null;
+                            reloadTrip();
+                        }).catch(function (err) { toast(err.message || '撤销失败', 'err'); });
+                    }
+                };
+            }
+
+            function reloadTrip() {
+                if (me.id) API.tripMine(me.id).then(function (d) {
+                    tripsPaged.value = d || [];
+                    tripsTotal.value = tripsPaged.value.length;
+                }).catch(function () {});
             }
 
             function loadTrips(page) {
-                // 门户只展示「我的出差」：后端只有全量分页接口，这里一次取回后按 userId 过滤 + 本地分页
                 var p = page || 1;
                 tripsLoading.value = true;
-                API.tripPage(1, 500).then(function (d) {
-                    var all = ((d && d.list) || []).filter(function (t) {
-                        return me.id === null || Number(t.userId) === Number(me.id);
-                    });
+                API.tripMine(me.id).then(function (d) {
+                    var all = d || [];
                     tripsTotal.value = all.length;
                     tripsPages.value = Math.max(1, Math.ceil(all.length / 8));
                     tripsPage.value = Math.min(Math.max(1, p), tripsPages.value);
@@ -1542,6 +1692,7 @@
                         if (drawer.value) drawer.value = null;
                         if (confirmBox.value) confirmBox.value = null;
                         if (otFormOpen.value) otFormOpen.value = false;
+                        if (tripFormOpen.value) tripFormOpen.value = false;
                         if (memberFormOpen.value) memberFormOpen.value = false;
                     }
                 };
@@ -1612,6 +1763,9 @@
                 openOtDetail: openOtDetail, openTrip: openTrip,
                 tripsPaged: tripsPaged, tripsPage: tripsPage, tripsPages: tripsPages, tripsTotal: tripsTotal,
                 tripsLoading: tripsLoading, tripStatus: tripStatus, tripRows: tripRows, loadTrips: loadTrips,
+                tripFormOpen: tripFormOpen, tripForm: tripForm, tripFormError: tripFormError,
+                tripSaving: tripSaving, tripFormDays: tripFormDays, tripFormTotalFee: tripFormTotalFee,
+                openTripForm: openTripForm, saveTrip: saveTrip, cancelTrip: cancelTrip,
                 // 考勤
                 todayAttendance: todayAttendance, todayClockLogs: todayClockLogs,
                 clockNowLoading: clockNowLoading,
@@ -1624,6 +1778,8 @@
                 leaveList: leaveList, leaveStatus: leaveStatus, leaveLoading: leaveLoading,
                 leaveForm: leaveForm, leaveFormError: leaveFormError, leaveSaving: leaveSaving,
                 leaveDays: leaveDays, leaveStat: leaveStat,
+                leaveMinDate: leaveMinDate, monthLeaveCount: monthLeaveCount,
+                LEAVE_MONTH_LIMIT: LEAVE_MONTH_LIMIT,
                 loadLeaveList: loadLeaveList, submitLeave: submitLeave, removeLeave: removeLeave,
                 repairList: repairList, repairLoading: repairLoading, repairStat: repairStat,
                 repairForm: repairForm, repairFormError: repairFormError, repairSaving: repairSaving,

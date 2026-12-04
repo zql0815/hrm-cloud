@@ -4,25 +4,26 @@
 <mapper namespace="com.hrm.common.mapper.LeaveApplyMapper">
 
     <select id="selectAll" resultType="com.hrm.common.entity.LeaveApply">
-        SELECT * FROM leave_apply WHERE deleted = 0 ORDER BY apply_time DESC
+        SELECT * FROM leave_apply WHERE is_deleted = 0 ORDER BY create_time DESC
     </select>
 
     <insert id="insert" parameterType="com.hrm.common.entity.LeaveApply" useGeneratedKeys="true" keyProperty="id">
-        INSERT INTO leave_apply (apply_user_id, title, leave_type, start_time, end_time, work_day,
-                                 leave_reason, medical_cert_url, template_id, current_node_id,
-                                 auditor_id, level, status, apply_time, audit_time, deleted)
-        VALUES (#{applyUserId}, #{title}, #{leaveType}, #{startTime}, #{endTime}, #{workDay},
-                #{leaveReason}, #{medicalCertUrl}, #{templateId}, #{currentNodeId},
-                #{auditorId}, #{level}, #{status}, #{applyTime}, #{auditTime}, 0)
+        INSERT INTO leave_apply (user_id, title, leave_type, start_time, end_time, total_day,
+                                 reason, medical_cert_url, template_id, current_node_id,
+                                 current_auditor_id, audit_level, audit_status, create_time, update_time, is_deleted)
+        VALUES (#{userId}, #{title}, #{leaveType}, #{startTime}, #{endTime}, #{totalDay},
+                #{reason}, #{medicalCertUrl}, #{templateId}, #{currentNodeId},
+                #{currentAuditorId}, #{auditLevel}, #{auditStatus}, #{createTime}, #{updateTime}, 0)
     </insert>
 
     <update id="update" parameterType="com.hrm.common.entity.LeaveApply">
         UPDATE leave_apply
         <set>
-            <if test="status != null">status = #{status},</if>
-            <if test="auditTime != null">audit_time = #{auditTime},</if>
-            <if test="auditorId != null">auditor_id = #{auditorId},</if>
+            <if test="auditStatus != null">audit_status = #{auditStatus},</if>
+            <if test="currentAuditorId != null">current_auditor_id = #{currentAuditorId},</if>
             <if test="currentNodeId != null">current_node_id = #{currentNodeId},</if>
+            <if test="auditLevel != null">audit_level = #{auditLevel},</if>
+            <if test="updateTime != null">update_time = #{updateTime},</if>
         </set>
         WHERE id = #{id}
     </update>
@@ -32,14 +33,14 @@
     </delete>
 
     <select id="selectById" resultType="com.hrm.common.entity.LeaveApply">
-        SELECT * FROM leave_apply WHERE id = #{id} AND deleted = 0
+        SELECT * FROM leave_apply WHERE id = #{id} AND is_deleted = 0
     </select>
 
     <select id="selectApprovedByUserAndDate" resultType="com.hrm.common.entity.LeaveApply">
         SELECT * FROM leave_apply
-        WHERE apply_user_id = #{userId}
-          AND status = 'approved'
-          AND deleted = 0
+        WHERE user_id = #{userId}
+          AND audit_status = 'approved'
+          AND is_deleted = 0
           AND DATE(start_time) &lt;= #{date}
           AND DATE(end_time) &gt;= #{date}
         LIMIT 1

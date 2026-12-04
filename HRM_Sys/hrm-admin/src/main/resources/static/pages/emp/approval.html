@@ -49,6 +49,7 @@
         .ad-type-overtime { background: #e8f3ff; color: #2563eb; }
         .ad-type-trip { background: #e6faf0; color: #059669; }
         .ad-type-clock { background: #fef3c7; color: #b45309; }
+        .ad-type-leave { background: #ede9fe; color: #7c3aed; }
         .ad-id { color: #909399; font-size: 13px; font-family: Menlo, Consolas, monospace; }
 
         .ad-info-grid {
@@ -123,7 +124,56 @@
 
     <el-tabs v-model="activeTab" @tab-change="onTabChange">
         <el-tab-pane label="请假申请" name="leave">
-            <el-empty description="请假后端接口尚未开放"></el-empty>
+            <div class="toolbar">
+                <el-select v-model="statusFilter" placeholder="全部状态" clearable style="width:140px">
+                    <el-option label="待审批" value="pending"></el-option>
+                    <el-option label="已通过" value="approved"></el-option>
+                    <el-option label="已驳回" value="rejected"></el-option>
+                </el-select>
+                <el-input v-model="keyword" placeholder="搜索标题 / 申请人" clearable style="width:220px"></el-input>
+                <el-button @click="loadLeave">刷新</el-button>
+                <span class="muted" style="margin-left:auto;font-size:12px">共 {{ rowsOf('leave').length }} 条</span>
+            </div>
+            <div class="table-wrap">
+            <el-table :data="rowsOf('leave')" v-loading="loading.leave" border stripe>
+                <el-table-column prop="title" label="申请标题" min-width="180">
+                    <template #default="{ row }">{{ row.title || '请假申请' }}</template>
+                </el-table-column>
+                <el-table-column label="申请人" width="120">
+                    <template #default="{ row }">{{ nameOf(row.userId) }}</template>
+                </el-table-column>
+                <el-table-column label="请假类型" width="120" align="center">
+                    <template #default="{ row }">
+                        <el-tag size="small" type="info">{{ leaveTypeLabel(row.leaveType) }}</el-tag>
+                    </template>
+                </el-table-column>
+                <el-table-column label="开始时间" width="170">
+                    <template #default="{ row }">{{ dt(row.startTime) }}</template>
+                </el-table-column>
+                <el-table-column label="结束时间" width="170">
+                    <template #default="{ row }">{{ dt(row.endTime) }}</template>
+                </el-table-column>
+                <el-table-column label="时长" width="90" align="center">
+                    <template #default="{ row }">
+                        <span v-if="row.totalDay != null">{{ row.totalDay }} 天</span>
+                        <span v-else class="muted">—</span>
+                    </template>
+                </el-table-column>
+                <el-table-column label="状态" width="110" align="center">
+                    <template #default="{ row }">
+                        <el-tag size="small" :type="statusOf(row.auditStatus).type">{{ statusOf(row.auditStatus).text }}</el-tag>
+                    </template>
+                </el-table-column>
+                <el-table-column label="当前审批人" width="120">
+                    <template #default="{ row }">{{ row.currentAuditorId ? nameOf(row.currentAuditorId) : '—' }}</template>
+                </el-table-column>
+                <el-table-column label="操作" width="90" align="center" fixed="right">
+                    <template #default="{ row }">
+                        <el-button link type="primary" @click="showDetail('leave', row)">查看</el-button>
+                    </template>
+                </el-table-column>
+            </el-table>
+            </div>
         </el-tab-pane>
 
         <el-tab-pane label="加班申请" name="overtime">
@@ -284,12 +334,23 @@
                     </el-tag>
                 </el-descriptions-item>
             </template>
+            <template v-else-if="detailType === 'leave'">
+                <el-descriptions-item label="请假类型">
+                    <el-tag size="small" type="info">{{ leaveTypeLabel(detailRow.leaveType) }}</el-tag>
+                </el-descriptions-item>
+                <el-descriptions-item label="时长">
+                    <span v-if="detailRow.totalDay != null">{{ detailRow.totalDay }} 天</span>
+                    <span v-else class="muted">—</span>
+                </el-descriptions-item>
+                <el-descriptions-item label="开始时间">{{ dt(detailRow.startTime) }}</el-descriptions-item>
+                <el-descriptions-item label="结束时间">{{ dt(detailRow.endTime) }}</el-descriptions-item>
+            </template>
             <template v-else>
                 <el-descriptions-item label="开始时间">{{ dt(detailRow.startTime) }}</el-descriptions-item>
                 <el-descriptions-item label="结束时间">{{ dt(detailRow.endTime) }}</el-descriptions-item>
                 <el-descriptions-item label="时长">
                     <span v-if="detailRow.overtimeHours != null">{{ detailRow.overtimeHours }} h</span>
-                    <span v-else-if="detailRow.days != null">{{ detailRow.days }} 天</span>
+                    <span v-else-if="detailRow.totalDay != null">{{ detailRow.totalDay }} 天</span>
                     <span v-else class="muted">—</span>
                 </el-descriptions-item>
                 <el-descriptions-item :label="detailType === 'trip' ? '目的地' : '地点'">
@@ -349,8 +410,8 @@
 
         <div class="ad-card">
             <div class="ad-card-top">
-                <div class="ad-type-badge" :class="detailType === 'trip' ? 'ad-type-trip' : (detailType === 'clock' ? 'ad-type-clock' : 'ad-type-overtime')">
-                    {{ detailType === 'trip' ? '出差申请' : (detailType === 'clock' ? '补卡申请' : '加班申请') }}
+                <div class="ad-type-badge" :class="detailType === 'trip' ? 'ad-type-trip' : (detailType === 'clock' ? 'ad-type-clock' : (detailType === 'leave' ? 'ad-type-leave' : 'ad-type-overtime'))">
+                    {{ detailType === 'trip' ? '出差申请' : (detailType === 'clock' ? '补卡申请' : (detailType === 'leave' ? '请假申请' : '加班申请')) }}
                 </div>
                 <span class="ad-id">#{{ detailRow.id }}</span>
                 <el-tag size="small" type="warning" effect="dark" round>待审批</el-tag>
@@ -375,6 +436,28 @@
                     <div class="ad-info-value reason">{{ detailRow.reason || '—' }}</div>
                 </div>
             </div>
+            <div class="ad-info-grid" v-else-if="detailType === 'leave'">
+                <div class="ad-info-item">
+                    <div class="ad-info-label">申请人</div>
+                    <div class="ad-info-value">{{ nameOf(detailRow.userId) }}</div>
+                </div>
+                <div class="ad-info-item">
+                    <div class="ad-info-label">请假类型</div>
+                    <div class="ad-info-value highlight">{{ leaveTypeLabel(detailRow.leaveType) }}</div>
+                </div>
+                <div class="ad-info-item">
+                    <div class="ad-info-label">时长</div>
+                    <div class="ad-info-value highlight">{{ detailRow.totalDay ? detailRow.totalDay + ' 天' : '—' }}</div>
+                </div>
+                <div class="ad-info-item ad-info-full">
+                    <div class="ad-info-label">时间范围</div>
+                    <div class="ad-info-value">{{ dt(detailRow.startTime) }} → {{ dt(detailRow.endTime) }}</div>
+                </div>
+                <div class="ad-info-item ad-info-full">
+                    <div class="ad-info-label">请假事由</div>
+                    <div class="ad-info-value reason">{{ detailRow.reason || '—' }}</div>
+                </div>
+            </div>
             <div class="ad-info-grid" v-else>
                 <div class="ad-info-item">
                     <div class="ad-info-label">申请人</div>
@@ -383,7 +466,7 @@
                 <div class="ad-info-item">
                     <div class="ad-info-label">时长</div>
                     <div class="ad-info-value highlight">
-                        {{ detailRow.overtimeHours ? detailRow.overtimeHours + ' h' : (detailRow.days ? detailRow.days + ' 天' : '—') }}
+                        {{ detailRow.overtimeHours ? detailRow.overtimeHours + ' h' : (detailRow.totalDay ? detailRow.totalDay + ' 天' : '—') }}
                     </div>
                 </div>
                 <div class="ad-info-item ad-info-full">
@@ -472,8 +555,8 @@
             const activeTab = ref(_defaultTab);
             const statusFilter = ref('');
             const keyword = ref('');
-            const loading = reactive({ overtime: false, trip: false, clock: false });
-            const data = reactive({ overtime: [], trip: [], clock: [] });
+            const loading = reactive({ overtime: false, trip: false, clock: false, leave: false });
+            const data = reactive({ overtime: [], trip: [], clock: [], leave: [] });
             const userMap = ref({});
 
             const detailVisible = ref(false);
@@ -508,6 +591,12 @@
                 if (!v) return '—';
                 return String(v).replace('T', ' ').slice(0, 16);
             };
+
+            const leaveTypeLabel = (t) => ({
+                ANNUAL: '年假', SICK: '病假', PERSONAL: '事假',
+                MARRIAGE: '婚假', MATERNITY: '产假', PATERNITY: '陪产假',
+                FUNERAL: '丧假', COMPENSATORY: '调休', OTHER: '其他'
+            }[t] || t || '—');
 
             const nameOf = (userId) => {
                 if (userId == null) return '—';
@@ -544,7 +633,7 @@
             };
 
             const counts = computed(() => {
-                const all = _scopeListForNormalUser([...data.overtime, ...data.trip, ...data.clock]);
+                const all = _scopeListForNormalUser([...data.overtime, ...data.trip, ...data.clock, ...data.leave]);
                 const c = { pending: 0, approved: 0, rejected: 0, cancelled: 0, withdrawn: 0, total: all.length };
                 all.forEach(r => {
                     const k = statusOf(r.auditStatus).key;
@@ -616,22 +705,35 @@
                 }
             };
 
+            const loadLeave = async () => {
+                loading.leave = true;
+                try {
+                    const { data: res } = await axiosInstance.get('/admin/leave/list');
+                    data.leave = (res.code === '200' && Array.isArray(res.data)) ? res.data : [];
+                } catch (e) {
+                    data.leave = [];
+                } finally {
+                    loading.leave = false;
+                }
+            };
+
             const onTabChange = (name) => {
                 if (name === 'overtime' && !data.overtime.length) loadOvertime();
                 if (name === 'trip' && !data.trip.length) loadTrips();
                 if (name === 'clock' && !data.clock.length) loadClockRepair();
+                if (name === 'leave' && !data.leave.length) loadLeave();
             };
 
             const showDetail = async (type, row) => {
                 detailType.value = type;
                 detailRow.value = row;
-                const titles = { overtime: '加班申请详情', trip: '出差申请详情', clock: '补卡申请详情' };
+                const titles = { overtime: '加班申请详情', trip: '出差申请详情', clock: '补卡申请详情', leave: '请假申请详情' };
                 detailTitle.value = (titles[type] || '申请详情') + ' #' + row.id;
                 detailRecords.value = [];
                 auditRemark.value = '';
                 auditVisible.value = false;
                 try {
-                    const applyTypeMap = { overtime: 'OVERTIME', trip: 'TRIP', clock: 'CLOCK_REPAIR' };
+                    const applyTypeMap = { overtime: 'OVERTIME', trip: 'TRIP', clock: 'CLOCK_REPAIR', leave: 'LEAVE' };
                     const { data: res } = await axiosInstance.get('/approval/records', {
                         params: { applyType: applyTypeMap[type] || 'OVERTIME', applyId: row.id }
                     });
@@ -658,7 +760,8 @@
 
                 try {
                     const api = action === 'approve' ? '/approval/approve' : '/approval/reject';
-                    const applyType = detailType.value === 'trip' ? 'TRIP' : (detailType.value === 'clock' ? 'CLOCK_REPAIR' : 'OVERTIME');
+                    const applyTypeMap = { trip: 'TRIP', clock: 'CLOCK_REPAIR', leave: 'LEAVE' };
+                    const applyType = applyTypeMap[detailType.value] || 'OVERTIME';
                     const { data: res } = await axiosInstance.post(api, {
                         applyType: applyType,
                         applyId: detailRow.value.id,
@@ -671,6 +774,7 @@
                         detailVisible.value = false;
                         if (detailType.value === 'trip') await loadTrips();
                         else if (detailType.value === 'clock') await loadClockRepair();
+                        else if (detailType.value === 'leave') await loadLeave();
                         else await loadOvertime();
                     } else {
                         ElementPlus.ElMessage.error(res.message || '审批失败');
@@ -689,6 +793,7 @@
                 loadUsers();
                 if (activeTab.value === 'trip') loadTrips();
                 else if (activeTab.value === 'clock') loadClockRepair();
+                else if (activeTab.value === 'leave') loadLeave();
                 else loadOvertime();
             });
 
@@ -697,8 +802,9 @@
                 detailVisible, detailTitle, detailRow, detailType, detailRecords,
                 detailIsPending, isCurrentUserAuditor,
                 auditVisible, auditRemark, auditLoading,
+                leaveTypeLabel,
                 statusOf, dt, nameOf, rowsOf, counts, actionLabelOf, timelineTypeOf,
-                loadOvertime, loadTrips, loadClockRepair, onTabChange,
+                loadOvertime, loadTrips, loadClockRepair, loadLeave, onTabChange,
                 showDetail, openAudit, submitAudit
             };
         }

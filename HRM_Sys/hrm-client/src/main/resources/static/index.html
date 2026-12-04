@@ -522,11 +522,14 @@
                 <div class="page-head">
                     <div>
                         <h2>我的申请</h2>
-                        <div class="desc">加班可提交 / 编辑 / 撤销；出差记录来自 /trip/all/list，按当前账号过滤为「我的出差」</div>
+                        <div class="desc">加班 / 出差均可提交、编辑、撤销，审批通过后自动联动考勤状态</div>
                     </div>
                     <div class="acts">
                         <button v-if="sub !== 'trips'" class="btn btn-dark btn-sm" @click="openOtForm()">
                             <h-ic n="plus"></h-ic> 新建加班申请
+                        </button>
+                        <button v-if="sub === 'trips'" class="btn btn-dark btn-sm" @click="openTripForm()">
+                            <h-ic n="plus"></h-ic> 新建出差申请
                         </button>
                     </div>
                 </div>
@@ -637,6 +640,8 @@
                                     <td><span class="pill" :class="auditInfo(t.auditStatus).tone"><i></i>{{ auditInfo(t.auditStatus).text }}</span></td>
                                     <td class="c-actions">
                                         <button class="btn-text" title="详情" @click="openTrip(t)"><h-ic n="search"></h-ic></button>
+                                        <button class="btn-text" title="编辑" v-if="auditInfo(t.auditStatus).key==='pending'" @click="openTripForm(t)"><h-ic n="edit"></h-ic></button>
+                                        <button class="btn-text" title="撤销" v-if="auditInfo(t.auditStatus).key==='pending'" @click="cancelTrip(t)"><h-ic n="trash"></h-ic></button>
                                     </td>
                                 </tr>
                                 </tbody>
@@ -771,15 +776,15 @@
                                 </div>
                                 <div class="field">
                                     <label>开始时间<span class="req">*</span></label>
-                                    <input class="inp" type="datetime-local" v-model="leaveForm.startTime">
+                                    <input class="inp" type="datetime-local" v-model="leaveForm.startTime" :min="leaveMinDate">
                                 </div>
                                 <div class="field">
                                     <label>结束时间<span class="req">*</span></label>
-                                    <input class="inp" type="datetime-local" v-model="leaveForm.endTime">
+                                    <input class="inp" type="datetime-local" v-model="leaveForm.endTime" :min="leaveMinDate">
                                 </div>
                                 <div class="field full">
                                     <label>请假事由<span class="req">*</span></label>
-                                    <textarea class="inp inp-area" rows="3" v-model="leaveForm.leaveReason"
+                                    <textarea class="inp inp-area" rows="3" v-model="leaveForm.reason"
                                               placeholder="简要说明请假原因，便于审批"></textarea>
                                 </div>
                             </div>
@@ -787,7 +792,7 @@
                             <div class="form-error" v-if="leaveFormError">{{ leaveFormError }}</div>
 
                             <div class="apply-foot">
-                                <span class="apply-sum">合计 <b>{{ leaveDays }}</b> 工作日</span>
+                                <span class="apply-sum">合计 <b>{{ leaveDays }}</b> 工作日 · 本月剩余 <b>{{ LEAVE_MONTH_LIMIT - monthLeaveCount }}</b>/{{ LEAVE_MONTH_LIMIT }} 次</span>
                                 <button class="btn btn-dark btn-sm" :disabled="leaveSaving" @click="submitLeave">
                                     {{ leaveSaving ? '提交中...' : '提交申请' }}
                                 </button>
@@ -832,10 +837,10 @@
                                     <td class="muted" style="font-variant-numeric:tabular-nums">
                                         {{ dateText(r.startTime) }}<br>{{ dateText(r.endTime) }}
                                     </td>
-                                    <td>{{ r.workDay }} 天</td>
-                                    <td><span class="pill" :class="auditInfo(r.status).tone"><i></i>{{ auditInfo(r.status).text }}</span></td>
+                                    <td>{{ r.totalDay }} 天</td>
+                                    <td><span class="pill" :class="auditInfo(r.auditStatus).tone"><i></i>{{ auditInfo(r.auditStatus).text }}</span></td>
                                     <td class="c-actions">
-                                        <button class="btn-text" title="撤销" v-if="r.status==='PENDING' || r.status==='pending'" @click="removeLeave(r)"><h-ic n="trash"></h-ic></button>
+                                        <button class="btn-text" title="撤销" v-if="r.auditStatus==='PENDING' || r.auditStatus==='pending'" @click="removeLeave(r)"><h-ic n="trash"></h-ic></button>
                                     </td>
                                 </tr>
                                 </tbody>
@@ -1160,6 +1165,10 @@
                 <button class="btn btn-sm" v-if="auditInfo(drawer.data.auditStatus).key==='pending'" @click="openOtForm(drawer.data)">编辑</button>
                 <button class="btn btn-danger btn-sm" v-if="auditInfo(drawer.data.auditStatus).key==='pending'" @click="cancelOt(drawer.data)">撤销</button>
             </template>
+            <template v-else-if="drawer.type === 'trip'">
+                <button class="btn btn-sm" v-if="auditInfo(drawer.data.auditStatus).key==='pending'" @click="openTripForm(drawer.data)">编辑</button>
+                <button class="btn btn-danger btn-sm" v-if="auditInfo(drawer.data.auditStatus).key==='pending'" @click="cancelTrip(drawer.data)">撤销</button>
+            </template>
         </div>
     </aside>
 
@@ -1205,6 +1214,77 @@
                 <button class="btn btn-sm" @click="otFormOpen = false">取消</button>
                 <button class="btn btn-dark btn-sm" :disabled="otSaving" @click="saveOt">
                     {{ otSaving ? '提交中…' : (otForm.id ? '保存修改' : '提交申请') }}
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ============================ 出差表单 ============================ -->
+    <div class="modal-mask" v-if="tripFormOpen" @click.self="tripFormOpen = false">
+        <div class="modal" style="width:560px">
+            <div class="modal-h">
+                <div>
+                    <h3>{{ tripForm.id ? '编辑出差申请' : '新建出差申请' }}</h3>
+                    <p>{{ tripForm.id ? 'PUT /trip/reedit' : 'POST /trip/apply' }}</p>
+                </div>
+                <button class="icon-btn" style="width:28px;height:28px;border:none" @click="tripFormOpen = false">
+                    <h-ic n="close"></h-ic>
+                </button>
+            </div>
+            <div class="modal-b">
+                <div class="field" style="margin-bottom:12px">
+                    <label>申请标题<span class="req">*</span></label>
+                    <input class="inp" v-model="tripForm.title" placeholder="例如：客户拜访 / 市场调研">
+                </div>
+                <div class="form-grid">
+                    <div class="field">
+                        <label>出差目的地<span class="req">*</span></label>
+                        <input class="inp" v-model="tripForm.destination" placeholder="例如：上海 · 浦东新区">
+                    </div>
+                    <div class="field">
+                        <label>交通方式</label>
+                        <select class="inp" v-model="tripForm.transportType">
+                            <option value="">请选择</option>
+                            <option value="飞机">飞机</option>
+                            <option value="高铁">高铁</option>
+                            <option value="火车">火车</option>
+                            <option value="汽车">汽车</option>
+                            <option value="自驾">自驾</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="form-grid">
+                    <div class="field">
+                        <label>开始时间<span class="req">*</span></label>
+                        <input class="inp" type="datetime-local" v-model="tripForm.start">
+                    </div>
+                    <div class="field">
+                        <label>结束时间<span class="req">*</span></label>
+                        <input class="inp" type="datetime-local" v-model="tripForm.end">
+                    </div>
+                </div>
+                <div class="hint" style="margin:6px 0 12px">{{ tripFormDays || '填写起止时间后自动计算天数' }}</div>
+                <div class="form-grid">
+                    <div class="field">
+                        <label>预估住宿费（元）</label>
+                        <input class="inp" type="number" step="0.01" v-model.number="tripForm.hotelFee" placeholder="选填">
+                    </div>
+                    <div class="field">
+                        <label>预估交通费（元）</label>
+                        <input class="inp" type="number" step="0.01" v-model.number="tripForm.transportFee" placeholder="选填">
+                    </div>
+                </div>
+                <div class="hint" style="margin:2px 0 12px">{{ tripFormTotalFee || '' }}</div>
+                <div class="field">
+                    <label>出差事由<span class="req">*</span></label>
+                    <textarea class="ta" rows="3" v-model="tripForm.reason" placeholder="简要说明出差目的与主要工作内容"></textarea>
+                </div>
+                <div class="form-error" v-if="tripFormError">{{ tripFormError }}</div>
+            </div>
+            <div class="modal-f">
+                <button class="btn btn-sm" @click="tripFormOpen = false">取消</button>
+                <button class="btn btn-dark btn-sm" :disabled="tripSaving" @click="saveTrip">
+                    {{ tripSaving ? '提交中…' : (tripForm.id ? '保存修改' : '提交申请') }}
                 </button>
             </div>
         </div>

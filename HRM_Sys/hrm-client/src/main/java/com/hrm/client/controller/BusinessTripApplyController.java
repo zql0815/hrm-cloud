@@ -20,7 +20,7 @@ public class BusinessTripApplyController {
 
     @PostMapping("/apply")
     public ResponseResult<Void> apply(@RequestBody BusinessTripApply businessTripApply) {
-        businessTripApplyService.insert(businessTripApply);
+        businessTripApplyService.add(businessTripApply);
         return ResponseResult.success(null);
     }
 
@@ -32,7 +32,7 @@ public class BusinessTripApplyController {
 
     @DeleteMapping("/{id}")
     public ResponseResult<Void> delete(@PathVariable Long id) {
-        businessTripApplyService.remove(id);
+        businessTripApplyService.deleteById(id);
         return ResponseResult.success(null);
     }
 
@@ -46,11 +46,6 @@ public class BusinessTripApplyController {
         return ResponseResult.success(businessTripApplyService.getMine(userId));
     }
 
-    @GetMapping("/all")
-    public ResponseResult<List<BusinessTripApply>> getAll() {
-        return ResponseResult.success(businessTripApplyService.getAll());
-    }
-
     @GetMapping("/all/list")
     public ResponseResult<Map<String, Object>> pageAll(@RequestParam(defaultValue = "1") int pageNum,
                                                        @RequestParam(defaultValue = "10") int pageSize) {
@@ -62,13 +57,5 @@ public class BusinessTripApplyController {
         result.put("list", from >= total ? List.of() : all.subList(from, to));
         result.put("total", total);
         return ResponseResult.success(result);
-    }
-
-    @PutMapping("/audit")
-    public ResponseResult<Void> audit(@RequestParam Long id,
-                                      @RequestParam String auditStatus,
-                                      @RequestParam(required = false) Long auditorId) {
-        businessTripApplyService.updateAuditStatus(id, auditStatus, auditorId);
-        return ResponseResult.success(null);
     }
 }

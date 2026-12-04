@@ -76,7 +76,7 @@ public class AttendanceServiceImpl implements AttendanceService {
             att.setLeaveApplyId(Long.valueOf(leave.getId()));
             att.setStatus("请假");
             att.setRemark("请假：" + leave.getLeaveType()
-                    + (leave.getWorkDay() != null ? leave.getWorkDay() + "天" : ""));
+                    + (leave.getTotalDay() != null ? leave.getTotalDay() + "天" : ""));
             att.setLateMinutes(0);
             att.setEarlyMinutes(0);
             att.setWorkHours(BigDecimal.ZERO);
