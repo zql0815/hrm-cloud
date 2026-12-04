@@ -16,4 +16,6 @@ public interface ClockRepairApplyService {
     List<ClockRepairApply> getAll();
 
     void updateAuditStatus(Long id, String auditStatus, Long auditorId);
+
+    void transfer(Long id, Long fromAuditorId, Long toAuditorId);
 }

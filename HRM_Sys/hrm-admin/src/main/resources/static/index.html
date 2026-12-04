@@ -159,14 +159,18 @@
             };
 
             const guessPage = (path) => {
-                const tab = APPROVAL_TAB_MAP[path];
-                if (tab) return '/pages/emp/approval.html?tab=' + tab;
+                if (!path) return '';
+                if (APPROVAL_TAB_MAP[path]) return '/pages/emp/approval.html?tab=' + APPROVAL_TAB_MAP[path];
+                if (path.includes('clockRepair')) return '/pages/emp/approval.html?tab=clock';
+                if (path.includes('overtime')) return '/pages/emp/approval.html?tab=overtime';
+                if (path.includes('trip')) return '/pages/emp/approval.html?tab=trip';
+                if (path.includes('leave')) return '/pages/emp/approval.html?tab=leave';
                 return '';
             };
 
             const hasVisibleChildren = (menu) => !!(menu.children && menu.children.length);
 
-            const currentPageSrc = computed(() => pageMap[activeMenu.value] || guessPage(activeMenu.value) || '');
+            const currentPageSrc = computed(() => guessPage(activeMenu.value) || pageMap[activeMenu.value] || '');
 
             // 数据库菜单未必包含这几个入口，补齐固定项，保证业务可进入
             const EXT_MENUS = [

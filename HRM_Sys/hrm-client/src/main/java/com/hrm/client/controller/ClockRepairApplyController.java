@@ -46,8 +46,13 @@ public class ClockRepairApplyController {
     @PutMapping("/audit")
     public ResponseResult<Void> audit(@RequestParam("id") Long id,
                                       @RequestParam("auditStatus") String auditStatus,
-                                      @RequestParam(value = "auditorId", required = false) Long auditorId) {
-        clockRepairApplyService.updateAuditStatus(id, auditStatus, auditorId);
+                                      @RequestParam(value = "auditorId", required = false) Long auditorId,
+                                      @RequestParam(value = "transferTo", required = false) Long transferTo) {
+        if (transferTo != null) {
+            clockRepairApplyService.transfer(id, auditorId, transferTo);
+        } else {
+            clockRepairApplyService.updateAuditStatus(id, auditStatus, auditorId);
+        }
         return ResponseResult.success(null);
     }
 }

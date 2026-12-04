@@ -8,6 +8,7 @@
         <result column="apply_type" property="applyType"/>
         <result column="apply_id" property="applyId"/>
         <result column="node_id" property="nodeId"/>
+        <result column="sort" property="sort"/>
         <result column="auditor_id" property="auditorId"/>
         <result column="action" property="action"/>
         <result column="remark" property="remark"/>
@@ -18,9 +19,9 @@
 
     <insert id="insert" parameterType="com.hrm.common.entity.ApprovalFlowRecord" useGeneratedKeys="true" keyProperty="id">
         INSERT INTO approval_flow_record
-            (apply_type, apply_id, node_id, auditor_id, action, remark, after_status, transfer_to, audit_time)
+            (apply_type, apply_id, node_id, sort, auditor_id, action, remark, after_status, transfer_to, audit_time)
         VALUES
-            (#{applyType}, #{applyId}, #{nodeId}, #{auditorId}, #{action}, #{remark}, #{afterStatus}, #{transferTo}, #{auditTime})
+            (#{applyType}, #{applyId}, #{nodeId}, #{sort}, #{auditorId}, #{action}, #{remark}, #{afterStatus}, #{transferTo}, #{auditTime})
     </insert>
 
     <select id="selectByApply" resultMap="recordMap">

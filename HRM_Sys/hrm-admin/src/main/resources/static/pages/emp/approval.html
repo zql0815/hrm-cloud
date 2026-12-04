@@ -48,6 +48,7 @@
         }
         .ad-type-overtime { background: #e8f3ff; color: #2563eb; }
         .ad-type-trip { background: #e6faf0; color: #059669; }
+        .ad-type-clock { background: #fef3c7; color: #b45309; }
         .ad-id { color: #909399; font-size: 13px; font-family: Menlo, Consolas, monospace; }
 
         .ad-info-grid {
@@ -99,7 +100,7 @@
 <body>
 <div id="app" class="page-wrap">
     <h2 class="adm-title">审批中心</h2>
-    <p class="adm-sub">集中处理加班、出差申请，支持通过 / 驳回审批。</p>
+    <p class="adm-sub">集中处理加班、出差、补卡申请，支持通过 / 驳回审批。</p>
 
     <div class="stat-row">
         <div class="adm-card stat-card">
@@ -216,7 +217,50 @@
         </el-tab-pane>
 
         <el-tab-pane label="补卡申请" name="clock">
-            <el-empty description="补卡后端接口尚未开放"></el-empty>
+            <div class="toolbar">
+                <el-select v-model="statusFilter" placeholder="全部状态" clearable style="width:140px">
+                    <el-option label="待审批" value="pending"></el-option>
+                    <el-option label="已通过" value="approved"></el-option>
+                    <el-option label="已驳回" value="rejected"></el-option>
+                </el-select>
+                <el-input v-model="keyword" placeholder="搜索标题 / 申请人" clearable style="width:220px"></el-input>
+                <el-button @click="loadClockRepair">刷新</el-button>
+                <span class="muted" style="margin-left:auto;font-size:12px">共 {{ rowsOf('clock').length }} 条</span>
+            </div>
+            <div class="table-wrap">
+            <el-table :data="rowsOf('clock')" v-loading="loading.clock" border stripe>
+                <el-table-column prop="title" label="申请标题" min-width="180">
+                    <template #default="{ row }">{{ row.title || '补卡申请' }}</template>
+                </el-table-column>
+                <el-table-column label="申请人" width="120">
+                    <template #default="{ row }">{{ nameOf(row.userId) }}</template>
+                </el-table-column>
+                <el-table-column label="补卡时间" width="170">
+                    <template #default="{ row }">{{ dt(row.targetClockTime) }}</template>
+                </el-table-column>
+                <el-table-column label="补卡类型" width="100" align="center">
+                    <template #default="{ row }">
+                        <el-tag size="small" :type="row.clockType === 'IN' ? 'primary' : 'success'">
+                            {{ row.clockType === 'IN' ? '上班' : row.clockType === 'OUT' ? '下班' : (row.clockType || '—') }}
+                        </el-tag>
+                    </template>
+                </el-table-column>
+                <el-table-column prop="reason" label="补卡原因" min-width="200" show-overflow-tooltip></el-table-column>
+                <el-table-column label="状态" width="110" align="center">
+                    <template #default="{ row }">
+                        <el-tag size="small" :type="statusOf(row.auditStatus).type">{{ statusOf(row.auditStatus).text }}</el-tag>
+                    </template>
+                </el-table-column>
+                <el-table-column label="当前审批人" width="120">
+                    <template #default="{ row }">{{ row.currentAuditorId ? nameOf(row.currentAuditorId) : '—' }}</template>
+                </el-table-column>
+                <el-table-column label="操作" width="90" align="center" fixed="right">
+                    <template #default="{ row }">
+                        <el-button link type="primary" @click="showDetail('clock', row)">查看</el-button>
+                    </template>
+                </el-table-column>
+            </el-table>
+            </div>
         </el-tab-pane>
 
         <el-tab-pane label="离职申请" name="resign">
@@ -231,16 +275,28 @@
             <el-descriptions-item label="状态">
                 <el-tag :type="statusOf(detailRow.auditStatus).type">{{ statusOf(detailRow.auditStatus).text }}</el-tag>
             </el-descriptions-item>
-            <el-descriptions-item label="开始时间">{{ dt(detailRow.startTime) }}</el-descriptions-item>
-            <el-descriptions-item label="结束时间">{{ dt(detailRow.endTime) }}</el-descriptions-item>
-            <el-descriptions-item label="时长">
-                <span v-if="detailRow.overtimeHours != null">{{ detailRow.overtimeHours }} h</span>
-                <span v-else-if="detailRow.days != null">{{ detailRow.days }} 天</span>
-                <span v-else class="muted">—</span>
-            </el-descriptions-item>
-            <el-descriptions-item :label="detailType === 'trip' ? '目的地' : '地点'">
-                {{ (detailType === 'trip' ? detailRow.destination : detailRow.overtimeLocation) || '—' }}
-            </el-descriptions-item>
+
+            <template v-if="detailType === 'clock'">
+                <el-descriptions-item label="补卡时间">{{ dt(detailRow.targetClockTime) }}</el-descriptions-item>
+                <el-descriptions-item label="补卡类型">
+                    <el-tag size="small" :type="detailRow.clockType === 'IN' ? 'primary' : 'success'">
+                        {{ detailRow.clockType === 'IN' ? '上班' : detailRow.clockType === 'OUT' ? '下班' : (detailRow.clockType || '—') }}
+                    </el-tag>
+                </el-descriptions-item>
+            </template>
+            <template v-else>
+                <el-descriptions-item label="开始时间">{{ dt(detailRow.startTime) }}</el-descriptions-item>
+                <el-descriptions-item label="结束时间">{{ dt(detailRow.endTime) }}</el-descriptions-item>
+                <el-descriptions-item label="时长">
+                    <span v-if="detailRow.overtimeHours != null">{{ detailRow.overtimeHours }} h</span>
+                    <span v-else-if="detailRow.days != null">{{ detailRow.days }} 天</span>
+                    <span v-else class="muted">—</span>
+                </el-descriptions-item>
+                <el-descriptions-item :label="detailType === 'trip' ? '目的地' : '地点'">
+                    {{ (detailType === 'trip' ? detailRow.destination : detailRow.overtimeLocation) || '—' }}
+                </el-descriptions-item>
+            </template>
+
             <el-descriptions-item label="提交时间">{{ dt(detailRow.createTime) }}</el-descriptions-item>
             <el-descriptions-item label="当前审批人">
                 {{ detailRow.currentAuditorId ? nameOf(detailRow.currentAuditorId) : '—' }}
@@ -293,13 +349,33 @@
 
         <div class="ad-card">
             <div class="ad-card-top">
-                <div class="ad-type-badge" :class="detailType === 'trip' ? 'ad-type-trip' : 'ad-type-overtime'">
-                    {{ detailType === 'trip' ? '出差申请' : '加班申请' }}
+                <div class="ad-type-badge" :class="detailType === 'trip' ? 'ad-type-trip' : (detailType === 'clock' ? 'ad-type-clock' : 'ad-type-overtime')">
+                    {{ detailType === 'trip' ? '出差申请' : (detailType === 'clock' ? '补卡申请' : '加班申请') }}
                 </div>
                 <span class="ad-id">#{{ detailRow.id }}</span>
                 <el-tag size="small" type="warning" effect="dark" round>待审批</el-tag>
             </div>
-            <div class="ad-info-grid">
+            <div class="ad-info-grid" v-if="detailType === 'clock'">
+                <div class="ad-info-item">
+                    <div class="ad-info-label">申请人</div>
+                    <div class="ad-info-value">{{ nameOf(detailRow.userId) }}</div>
+                </div>
+                <div class="ad-info-item">
+                    <div class="ad-info-label">补卡类型</div>
+                    <div class="ad-info-value highlight">
+                        {{ detailRow.clockType === 'IN' ? '上班补卡' : detailRow.clockType === 'OUT' ? '下班补卡' : (detailRow.clockType || '—') }}
+                    </div>
+                </div>
+                <div class="ad-info-item ad-info-full">
+                    <div class="ad-info-label">补卡时间</div>
+                    <div class="ad-info-value">{{ dt(detailRow.targetClockTime) }}</div>
+                </div>
+                <div class="ad-info-item ad-info-full">
+                    <div class="ad-info-label">补卡原因</div>
+                    <div class="ad-info-value reason">{{ detailRow.reason || '—' }}</div>
+                </div>
+            </div>
+            <div class="ad-info-grid" v-else>
                 <div class="ad-info-item">
                     <div class="ad-info-label">申请人</div>
                     <div class="ad-info-value">{{ nameOf(detailRow.userId) }}</div>
@@ -371,15 +447,15 @@
     const currentUserRoles = (() => {
         const payload = decodeJwtPayload(localStorage.getItem('token'));
         if (!payload) return [];
-        if (Array.isArray(payload.roles)) return payload.roles;
-        if (typeof payload.roles === 'string') return payload.roles.split(',').map(s => s.trim());
-        if (Array.isArray(payload.roleList)) return payload.roleList.map(r => (r.roleKey || '').toLowerCase());
+        if (typeof payload.roleKey === 'string') return payload.roleKey.split(',').map(s => s.trim().toLowerCase()).filter(Boolean);
+        if (Array.isArray(payload.roleList)) return payload.roleList.map(r => (r.roleKey || '').toLowerCase()).filter(Boolean);
+        if (Array.isArray(payload.roles)) return payload.roles.map(r => (typeof r === 'string' ? r.toLowerCase() : (r.roleKey || '').toLowerCase())).filter(Boolean);
+        if (typeof payload.roles === 'string') return payload.roles.split(',').map(s => s.trim().toLowerCase()).filter(Boolean);
         return [];
     })();
 
     const isAdminOrHr = () => {
-        const keys = currentUserRoles.map(r => (r.roleKey || r || '').toString().toLowerCase());
-        return keys.includes('admin') || keys.includes('hr');
+        return currentUserRoles.includes('admin') || currentUserRoles.includes('hr');
     };
 
     createApp({
@@ -391,13 +467,13 @@
             const _defaultTab = (() => {
                 const params = new URLSearchParams(window.location.search);
                 const t = params.get('tab');
-                return ['overtime', 'trip', 'leave', 'clock'].includes(t) ? t : 'overtime';
+                return ['overtime', 'trip', 'clock', 'leave'].includes(t) ? t : 'overtime';
             })();
             const activeTab = ref(_defaultTab);
             const statusFilter = ref('');
             const keyword = ref('');
-            const loading = reactive({ overtime: false, trip: false });
-            const data = reactive({ overtime: [], trip: [] });
+            const loading = reactive({ overtime: false, trip: false, clock: false });
+            const data = reactive({ overtime: [], trip: [], clock: [] });
             const userMap = ref({});
 
             const detailVisible = ref(false);
@@ -410,16 +486,22 @@
             const auditRemark = ref('');
             const auditLoading = ref(false);
 
-            const actionLabelOf = (a) => ({ PASS: '通过', REJECT: '驳回' }[a] || a || '—');
-            const timelineTypeOf = (a) => ({ PASS: 'success', REJECT: 'danger' }[a] || 'primary');
-
+            const actionLabelOf = (a) => ({
+                SUBMIT: '提交', PASS: '通过', REJECT: '驳回',
+                TRANSFER: '转办', WITHDRAW: '撤销', REEDIT: '重新编辑'
+            }[a] || a || '—');
+            const timelineTypeOf = (a) => ({
+                SUBMIT: 'primary', PASS: 'success', REJECT: 'danger',
+                TRANSFER: 'warning', WITHDRAW: 'info', REEDIT: 'info'
+            }[a] || 'primary');
             const statusOf = (s) => {
                 const v = (s === null || s === undefined || s === '') ? 'pending' : String(s).trim().toLowerCase();
                 if (['pass', 'approved', '通过'].includes(v)) return { text: '已通过', type: 'success', key: 'approved' };
                 if (['reject', 'rejected', '驳回'].includes(v)) return { text: '已驳回', type: 'danger', key: 'rejected' };
                 if (['withdrawn', 'withdraw', '撤销'].includes(v)) return { text: '已撤销', type: 'info', key: 'withdrawn' };
                 if (['pending', '待审批', '审核中'].includes(v)) return { text: '待审批', type: 'warning', key: 'pending' };
-                return { text: v, type: 'info', key: 'other' };
+                if (['cancel', 'cancelled'].includes(v)) return { text: '已撤销', type: 'info', key: 'cancelled' };
+                return { text: '待审批', type: 'warning', key: 'pending' };
             };
 
             const dt = (v) => {
@@ -434,8 +516,20 @@
                 return '#' + userId;
             };
 
+            const _scopeListForNormalUser = (list) => {
+                if (isAdminOrHr()) return list;
+                return list.filter(r => {
+                    const k = statusOf(r.auditStatus).key;
+                    if (['approved', 'rejected', 'cancelled', 'withdrawn'].includes(k)) return true;
+                    if (k === 'pending') {
+                        return r.currentAuditorId != null && Number(r.currentAuditorId) === currentUserId;
+                    }
+                    return false;
+                });
+            };
+
             const rowsOf = (type) => {
-                let list = data[type] || [];
+                let list = _scopeListForNormalUser(data[type] || []);
                 if (statusFilter.value) {
                     list = list.filter(r => statusOf(r.auditStatus).key === statusFilter.value);
                 }
@@ -450,8 +544,8 @@
             };
 
             const counts = computed(() => {
-                const all = [...data.overtime, ...data.trip];
-                const c = { pending: 0, approved: 0, rejected: 0, withdrawn: 0, total: all.length };
+                const all = _scopeListForNormalUser([...data.overtime, ...data.trip, ...data.clock]);
+                const c = { pending: 0, approved: 0, rejected: 0, cancelled: 0, withdrawn: 0, total: all.length };
                 all.forEach(r => {
                     const k = statusOf(r.auditStatus).key;
                     if (c[k] !== undefined) c[k] += 1;
@@ -510,22 +604,36 @@
                 }
             };
 
+            const loadClockRepair = async () => {
+                loading.clock = true;
+                try {
+                    const { data: res } = await axiosInstance.get('/admin/clock/list');
+                    data.clock = (res.code === '200' && Array.isArray(res.data)) ? res.data : [];
+                } catch (e) {
+                    data.clock = [];
+                } finally {
+                    loading.clock = false;
+                }
+            };
+
             const onTabChange = (name) => {
                 if (name === 'overtime' && !data.overtime.length) loadOvertime();
                 if (name === 'trip' && !data.trip.length) loadTrips();
+                if (name === 'clock' && !data.clock.length) loadClockRepair();
             };
 
             const showDetail = async (type, row) => {
                 detailType.value = type;
                 detailRow.value = row;
-                detailTitle.value = (type === 'trip' ? '出差申请详情' : '加班申请详情') + ' #' + row.id;
+                const titles = { overtime: '加班申请详情', trip: '出差申请详情', clock: '补卡申请详情' };
+                detailTitle.value = (titles[type] || '申请详情') + ' #' + row.id;
                 detailRecords.value = [];
                 auditRemark.value = '';
                 auditVisible.value = false;
                 try {
-                    const applyType = type === 'trip' ? 'TRIP' : 'OVERTIME';
+                    const applyTypeMap = { overtime: 'OVERTIME', trip: 'TRIP', clock: 'CLOCK_REPAIR' };
                     const { data: res } = await axiosInstance.get('/approval/records', {
-                        params: { applyType: applyType, applyId: row.id }
+                        params: { applyType: applyTypeMap[type] || 'OVERTIME', applyId: row.id }
                     });
                     if (res.code === '200') detailRecords.value = res.data || [];
                 } catch (e) { }
@@ -542,25 +650,27 @@
 
                 const remark = auditRemark.value.trim();
                 if (action === 'reject' && !remark) {
-                    ElementPlus.ElMessage.warning('驳回申请必须填写理由');
+                    ElementPlus.ElMessage.warning('驳回申请必须填写审批意见');
                     return;
                 }
 
-                const api = action === 'approve' ? '/approval/approve' : '/approval/reject';
-                const applyType = detailType.value === 'trip' ? 'TRIP' : 'OVERTIME';
                 auditLoading.value = true;
+
                 try {
+                    const api = action === 'approve' ? '/approval/approve' : '/approval/reject';
+                    const applyType = detailType.value === 'trip' ? 'TRIP' : (detailType.value === 'clock' ? 'CLOCK_REPAIR' : 'OVERTIME');
                     const { data: res } = await axiosInstance.post(api, {
                         applyType: applyType,
                         applyId: detailRow.value.id,
                         auditorId: currentUserId,
-                        remark: auditRemark.value.trim()
+                        remark: remark
                     });
                     if (res.code === '200') {
                         ElementPlus.ElMessage.success(action === 'approve' ? '已审批通过' : '已驳回');
                         auditVisible.value = false;
                         detailVisible.value = false;
                         if (detailType.value === 'trip') await loadTrips();
+                        else if (detailType.value === 'clock') await loadClockRepair();
                         else await loadOvertime();
                     } else {
                         ElementPlus.ElMessage.error(res.message || '审批失败');
@@ -578,7 +688,8 @@
             onMounted(() => {
                 loadUsers();
                 if (activeTab.value === 'trip') loadTrips();
-                else if (activeTab.value === 'overtime') loadOvertime();
+                else if (activeTab.value === 'clock') loadClockRepair();
+                else loadOvertime();
             });
 
             return {
@@ -587,7 +698,8 @@
                 detailIsPending, isCurrentUserAuditor,
                 auditVisible, auditRemark, auditLoading,
                 statusOf, dt, nameOf, rowsOf, counts, actionLabelOf, timelineTypeOf,
-                loadOvertime, loadTrips, onTabChange, showDetail, openAudit, submitAudit
+                loadOvertime, loadTrips, loadClockRepair, onTabChange,
+                showDetail, openAudit, submitAudit
             };
         }
     }).use(ElementPlus, { locale: ElementPlusLocaleZhCn }).mount('#app');

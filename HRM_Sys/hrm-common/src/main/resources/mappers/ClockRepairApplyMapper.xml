@@ -31,9 +31,15 @@
     <update id="update" parameterType="com.hrm.common.entity.ClockRepairApply">
         UPDATE clock_repair_apply
         <set>
-            <if test="auditStatus != null">audit_status = #{auditStatus},</if>
+            <if test="title != null">title = #{title},</if>
+            <if test="targetClockTime != null">target_clock_time = #{targetClockTime},</if>
+            <if test="clockType != null">clock_type = #{clockType},</if>
+            <if test="reason != null">reason = #{reason},</if>
+            <if test="templateId != null">template_id = #{templateId},</if>
             <if test="currentNodeId != null">current_node_id = #{currentNodeId},</if>
             <if test="currentAuditorId != null">current_auditor_id = #{currentAuditorId},</if>
+            <if test="auditLevel != null">audit_level = #{auditLevel},</if>
+            <if test="auditStatus != null">audit_status = #{auditStatus},</if>
             update_time = NOW()
         </set>
         WHERE id = #{id}

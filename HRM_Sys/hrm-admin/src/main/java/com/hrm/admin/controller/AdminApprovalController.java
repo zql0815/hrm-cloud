@@ -6,8 +6,10 @@ import com.hrm.common.entity.*;
 import com.hrm.common.mapper.*;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.client.RestTemplate;
 
-import java.util.Date;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 
@@ -15,25 +17,39 @@ import java.util.Map;
 @RequestMapping("/approval")
 public class AdminApprovalController {
 
+    private static final String CLIENT_BASE = "http://localhost:8080";
+
     private final OvertimeApplyMapper overtimeMapper;
     private final BusinessTripApplyMapper tripMapper;
+    private final ClockRepairApplyMapper clockMapper;
     private final ApprovalFlowRecordMapper recordMapper;
     private final ApprovalFlowNodeMapper nodeMapper;
     private final SysUserRoleMapper userRoleMapper;
     private final SysRoleMapper roleMapper;
+    private final SysDeptMapper deptMapper;
+    private final SysUserMapper userMapper;
+    private final RestTemplate restTemplate;
 
     public AdminApprovalController(OvertimeApplyMapper overtimeMapper,
                                    BusinessTripApplyMapper tripMapper,
+                                   ClockRepairApplyMapper clockMapper,
                                    ApprovalFlowRecordMapper recordMapper,
                                    ApprovalFlowNodeMapper nodeMapper,
                                    SysUserRoleMapper userRoleMapper,
-                                   SysRoleMapper roleMapper) {
+                                   SysRoleMapper roleMapper,
+                                   SysDeptMapper deptMapper,
+                                   SysUserMapper userMapper,
+                                   RestTemplate restTemplate) {
         this.overtimeMapper = overtimeMapper;
         this.tripMapper = tripMapper;
+        this.clockMapper = clockMapper;
         this.recordMapper = recordMapper;
         this.nodeMapper = nodeMapper;
         this.userRoleMapper = userRoleMapper;
         this.roleMapper = roleMapper;
+        this.deptMapper = deptMapper;
+        this.userMapper = userMapper;
+        this.restTemplate = restTemplate;
     }
 
     @GetMapping("/records")
@@ -78,6 +94,8 @@ public class AdminApprovalController {
 
         validateAuditor(h, auditorId);
 
+        String oldStatus = h.auditStatus;
+
         Integer nextLevel = h.auditLevel != null ? h.auditLevel + 1 : 2;
         ApprovalFlowNode nextNode = null;
         Long nextAuditorId = null;
@@ -85,21 +103,23 @@ public class AdminApprovalController {
         if (h.templateId != null) {
             nextNode = nodeMapper.selectByTemplateAndSort(h.templateId, nextLevel);
             if (nextNode != null) {
-                nextAuditorId = resolveAuditorId(nextNode);
+                nextAuditorId = resolveAuditorId(nextNode, h.userId);
             }
         }
 
         String afterStatus;
         if (nextNode == null || nextAuditorId == null) {
-            afterStatus = "APPROVED";
-            updateStatus(h, "APPROVED", null, null, null);
+            afterStatus = "approved";
+            updateStatus(h, "approved", null, null, null);
         } else {
-            afterStatus = "PENDING";
-            updateStatus(h, "PENDING", nextAuditorId, nextNode.getId(), nextLevel);
+            afterStatus = "pending";
+            updateStatus(h, "pending", nextAuditorId, nextNode.getId(), nextLevel);
         }
 
         ApprovalFlowRecord rec = buildRecord(applyType, applyId, auditorId, "PASS", remark, afterStatus);
         recordMapper.insert(rec);
+
+        triggerClockRecalcIfNeeded(h, oldStatus, afterStatus);
     }
 
     private void doReject(String applyType, Long applyId, Long auditorId, String remark) {
@@ -108,12 +128,32 @@ public class AdminApprovalController {
         }
         ApplyHolder h = load(applyType, applyId);
         if (h == null) throw new RuntimeException("申请单不存在");
+        if (remark == null || remark.trim().isEmpty()) {
+            throw new RuntimeException("驳回申请必须填写审批意见");
+        }
 
         validateAuditor(h, auditorId);
-        updateStatus(h, "REJECTED", null, null, null);
 
-        ApprovalFlowRecord rec = buildRecord(applyType, applyId, auditorId, "REJECT", remark, "REJECTED");
+        String oldStatus = h.auditStatus;
+        updateStatus(h, "rejected", null, null, null);
+
+        ApprovalFlowRecord rec = buildRecord(applyType, applyId, auditorId, "REJECT", remark, "rejected");
         recordMapper.insert(rec);
+
+        triggerClockRecalcIfNeeded(h, oldStatus, "rejected");
+    }
+
+    private void triggerClockRecalcIfNeeded(ApplyHolder h, String oldStatus, String newStatus) {
+        if (!"CLOCK_REPAIR".equals(h.type)) return;
+        if (h.userId == null || h.targetClockTime == null) return;
+        boolean wasApproved = "approved".equalsIgnoreCase(oldStatus);
+        boolean nowApproved = "approved".equalsIgnoreCase(newStatus);
+        if (wasApproved == nowApproved) return;
+        try {
+            LocalDate date = h.targetClockTime.toLocalDate();
+            String url = CLIENT_BASE + "/attendance/recalc?userId=" + h.userId + "&date=" + date;
+            restTemplate.postForEntity(url, null, String.class);
+        } catch (Exception ignored) {}
     }
 
     private void validateAuditor(ApplyHolder h, Long auditorId) {
@@ -157,7 +197,7 @@ public class AdminApprovalController {
         r.setAction(action);
         r.setRemark(remark);
         r.setAfterStatus(afterStatus);
-        r.setAuditTime(new Date());
+        r.setAuditTime(LocalDateTime.now());
         return r;
     }
 
@@ -184,10 +224,20 @@ public class AdminApprovalController {
                 tripMapper.update(t);
                 break;
             }
+            case "CLOCK_REPAIR": {
+                ClockRepairApply c = new ClockRepairApply();
+                c.setId(h.id);
+                c.setAuditStatus(status);
+                c.setCurrentAuditorId(currentAuditorId);
+                c.setCurrentNodeId(currentNodeId);
+                c.setAuditLevel(auditLevel);
+                clockMapper.update(c);
+                break;
+            }
         }
     }
 
-    private Long resolveAuditorId(ApprovalFlowNode node) {
+    private Long resolveAuditorId(ApprovalFlowNode node, Long applicantUserId) {
         if (node == null) return null;
         String auditorType = node.getAuditorType();
         String auditorRef = node.getAuditorRef();
@@ -196,6 +246,13 @@ public class AdminApprovalController {
             if (role != null && role.getId() != null) {
                 List<Long> userIds = userRoleMapper.selectUserIdsByRoleId(role.getId());
                 if (userIds != null && !userIds.isEmpty()) return userIds.get(0);
+            }
+        }
+        if ("DEPT_LEADER".equalsIgnoreCase(auditorType) && applicantUserId != null) {
+            SysUser u = userMapper.selectById(applicantUserId.intValue());
+            if (u != null && u.getDeptId() != null) {
+                SysDept d = deptMapper.selectById(u.getDeptId());
+                if (d != null && d.getLeaderId() != null) return d.getLeaderId();
             }
         }
         if (auditorRef != null) {
@@ -234,6 +291,21 @@ public class AdminApprovalController {
                 h.templateId = t.getTemplateId();
                 return h;
             }
+            case "CLOCK_REPAIR": {
+                ClockRepairApply c = clockMapper.selectById(applyId);
+                if (c == null) return null;
+                ApplyHolder h = new ApplyHolder();
+                h.type = "CLOCK_REPAIR";
+                h.id = applyId;
+                h.userId = c.getUserId();
+                h.auditStatus = c.getAuditStatus();
+                h.currentAuditorId = c.getCurrentAuditorId();
+                h.currentNodeId = c.getCurrentNodeId();
+                h.auditLevel = c.getAuditLevel();
+                h.templateId = c.getTemplateId();
+                h.targetClockTime = c.getTargetClockTime();
+                return h;
+            }
             default: return null;
         }
     }
@@ -247,5 +319,6 @@ public class AdminApprovalController {
         Long currentNodeId;
         Integer auditLevel;
         Long templateId;
+        LocalDateTime targetClockTime;
     }
 }
