@@ -2,17 +2,22 @@ package com.hrm.client.service.impl;
 
 import com.hrm.client.service.AttendanceService;
 import com.hrm.client.service.OvertimeApplyService;
+import com.hrm.client.service.SysUserScheduleService;
 import com.hrm.common.config.GlobalConstant;
 import com.hrm.common.entity.ApprovalFlowNode;
 import com.hrm.common.entity.OvertimeApply;
 import com.hrm.common.entity.SysRole;
+import com.hrm.common.entity.SysSchedule;
+import com.hrm.common.entity.SysUserSchedule;
 import com.hrm.common.mapper.ApprovalFlowNodeMapper;
 import com.hrm.common.mapper.OvertimeApplyMapper;
 import com.hrm.common.mapper.SysRoleMapper;
+import com.hrm.common.mapper.SysScheduleMapper;
 import com.hrm.common.mapper.SysUserRoleMapper;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDate;
+import java.time.LocalTime;
 import java.util.List;
 
 @Service
@@ -25,21 +30,28 @@ public class OvertimeApplyServiceImpl implements OvertimeApplyService {
     private final ApprovalFlowNodeMapper nodeMapper;
     private final SysRoleMapper roleMapper;
     private final SysUserRoleMapper userRoleMapper;
+    private final SysUserScheduleService userScheduleService;
+    private final SysScheduleMapper scheduleMapper;
 
     public OvertimeApplyServiceImpl(OvertimeApplyMapper overtimeApplyMapper,
                                     AttendanceService attendanceService,
                                     ApprovalFlowNodeMapper nodeMapper,
                                     SysRoleMapper roleMapper,
-                                    SysUserRoleMapper userRoleMapper) {
+                                    SysUserRoleMapper userRoleMapper,
+                                    SysUserScheduleService userScheduleService,
+                                    SysScheduleMapper scheduleMapper) {
         this.overtimeApplyMapper = overtimeApplyMapper;
         this.attendanceService = attendanceService;
         this.nodeMapper = nodeMapper;
         this.roleMapper = roleMapper;
         this.userRoleMapper = userRoleMapper;
+        this.userScheduleService = userScheduleService;
+        this.scheduleMapper = scheduleMapper;
     }
 
     @Override
     public void add(OvertimeApply overtimeApply) {
+        validateOvertimeTime(overtimeApply);
         overtimeApply.setAuditStatus("PENDING");
         overtimeApply.setAuditLevel(1);
 
@@ -100,6 +112,18 @@ public class OvertimeApplyServiceImpl implements OvertimeApplyService {
     @Override
     public void edit(OvertimeApply overtimeApply) {
         OvertimeApply before = overtimeApplyMapper.selectById(overtimeApply.getId());
+        if (before == null) {
+            throw new RuntimeException("加班申请不存在");
+        }
+        if (!"PENDING".equalsIgnoreCase(before.getAuditStatus())) {
+            throw new RuntimeException("仅待审批状态可编辑");
+        }
+        overtimeApply.setUserId(before.getUserId());
+        validateOvertimeTime(overtimeApply);
+        overtimeApply.setAuditStatus(before.getAuditStatus());
+        overtimeApply.setAuditLevel(before.getAuditLevel());
+        overtimeApply.setCurrentNodeId(before.getCurrentNodeId());
+        overtimeApply.setCurrentAuditorId(before.getCurrentAuditorId());
         overtimeApplyMapper.update(overtimeApply);
         triggerRecalcIfStatusChanged(before, overtimeApply);
     }
@@ -117,10 +141,13 @@ public class OvertimeApplyServiceImpl implements OvertimeApplyService {
     @Override
     public void deleteById(Integer id) {
         OvertimeApply before = overtimeApplyMapper.selectById(id);
-        overtimeApplyMapper.deleteById(id);
-        if (before != null && "approved".equalsIgnoreCase(before.getAuditStatus())) {
-            recalcRange(before.getUserId(), before.getStartTime(), before.getEndTime());
+        if (before == null) {
+            throw new RuntimeException("加班申请不存在");
         }
+        if (!"PENDING".equalsIgnoreCase(before.getAuditStatus())) {
+            throw new RuntimeException("仅待审批状态可撤销");
+        }
+        overtimeApplyMapper.deleteById(id);
     }
 
     @Override
@@ -148,6 +175,29 @@ public class OvertimeApplyServiceImpl implements OvertimeApplyService {
                 attendanceService.recalcForUserAndDate(userId.longValue(), d);
             } catch (Exception ignored) {
             }
+        }
+    }
+
+    private void validateOvertimeTime(OvertimeApply apply) {
+        if (apply.getUserId() == null || apply.getStartTime() == null) return;
+
+        LocalDate startDate = apply.getStartTime().toLocalDate();
+        LocalTime startTime = apply.getStartTime().toLocalTime();
+
+        SysUserSchedule us = userScheduleService.selectByUserAndDate(apply.getUserId().longValue(), startDate);
+        if (us == null || us.getScheduleId() == null) return;
+
+        SysSchedule schedule = scheduleMapper.selectById(us.getScheduleId());
+        if (schedule == null) return;
+
+        LocalTime endTime = schedule.getEndTime() != null ? schedule.getEndTime() : LocalTime.of(18, 0);
+
+        if (startTime.isBefore(endTime)) {
+            throw new RuntimeException("加班开始时间应晚于下班时间（" + endTime + "）");
+        }
+
+        if (apply.getEndTime() != null && apply.getEndTime().toLocalTime().isBefore(startTime)) {
+            throw new RuntimeException("加班结束时间不能早于开始时间");
         }
     }
 }

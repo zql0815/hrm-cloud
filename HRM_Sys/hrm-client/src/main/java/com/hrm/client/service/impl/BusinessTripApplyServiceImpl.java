@@ -23,15 +23,28 @@ public class BusinessTripApplyServiceImpl implements BusinessTripApplyService {
     @Override
     public void remove(Long id) {
         BusinessTripApply before = mapper.selectById(id);
-        mapper.deleteById(id);
-        if (before != null && "approved".equalsIgnoreCase(before.getAuditStatus())) {
-            recalcRange(before.getUserId(), before.getStartTime(), before.getEndTime());
+        if (before == null) {
+            throw new RuntimeException("出差申请不存在");
         }
+        if (!"PENDING".equalsIgnoreCase(before.getAuditStatus())) {
+            throw new RuntimeException("仅待审批状态可撤销");
+        }
+        mapper.deleteById(id);
     }
 
     @Override
     public void edit(BusinessTripApply apply) {
         BusinessTripApply before = mapper.selectById(apply.getId());
+        if (before == null) {
+            throw new RuntimeException("出差申请不存在");
+        }
+        if (!"PENDING".equalsIgnoreCase(before.getAuditStatus())) {
+            throw new RuntimeException("仅待审批状态可编辑");
+        }
+        apply.setAuditStatus(before.getAuditStatus());
+        apply.setAuditLevel(before.getAuditLevel());
+        apply.setCurrentNodeId(before.getCurrentNodeId());
+        apply.setCurrentAuditorId(before.getCurrentAuditorId());
         mapper.update(apply);
         triggerRecalcIfStatusChanged(before, apply);
     }

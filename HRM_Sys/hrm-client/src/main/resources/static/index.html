@@ -582,8 +582,8 @@
                                     <td><span class="pill" :class="auditInfo(o.auditStatus).tone"><i></i>{{ auditInfo(o.auditStatus).text }}</span></td>
                                     <td class="c-actions">
                                         <button class="btn-text" title="详情" @click="openOtDetail(o)"><h-ic n="search"></h-ic></button>
-                                        <button class="btn-text" title="编辑" @click="openOtForm(o)"><h-ic n="edit"></h-ic></button>
-                                        <button class="btn-text" title="撤销" @click="cancelOt(o)"><h-ic n="trash"></h-ic></button>
+                                        <button class="btn-text" title="编辑" v-if="auditInfo(o.auditStatus).key==='pending'" @click="openOtForm(o)"><h-ic n="edit"></h-ic></button>
+                                        <button class="btn-text" title="撤销" v-if="auditInfo(o.auditStatus).key==='pending'" @click="cancelOt(o)"><h-ic n="trash"></h-ic></button>
                                     </td>
                                 </tr>
                                 </tbody>
@@ -1157,8 +1157,8 @@
                 <span style="font-size:11px;color:#969BA3">通讯录为只读信息</span>
             </template>
             <template v-else-if="drawer.type === 'ot'">
-                <button class="btn btn-sm" @click="openOtForm(drawer.data)">编辑</button>
-                <button class="btn btn-danger btn-sm" @click="cancelOt(drawer.data)">撤销</button>
+                <button class="btn btn-sm" v-if="auditInfo(drawer.data.auditStatus).key==='pending'" @click="openOtForm(drawer.data)">编辑</button>
+                <button class="btn btn-danger btn-sm" v-if="auditInfo(drawer.data.auditStatus).key==='pending'" @click="cancelOt(drawer.data)">撤销</button>
             </template>
         </div>
     </aside>
