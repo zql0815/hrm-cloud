@@ -105,6 +105,25 @@ public class AdminDataScope {
                 .collect(Collectors.toList());
     }
 
+    public Long getUserDeptId(Long userId) {
+        if (userId == null) return null;
+        SysUser user = userMapper.selectById(userId.intValue());
+        return user == null ? null : user.getDeptId();
+    }
+
+    /**
+     * 部门主管可管辖的部门范围（本部门 + 所有子部门）；非主管返回空集合。
+     */
+    public Set<Long> collectManagedDeptIds(Long userId) {
+        Set<Long> deptIds = new HashSet<>();
+        if (userId == null) return deptIds;
+        Long deptId = getUserDeptId(userId);
+        if (deptId == null) return deptIds;
+        deptIds.add(deptId);
+        collectSubDeptIds(deptId, deptIds);
+        return deptIds;
+    }
+
     private Set<Long> collectDeptUserIds(Long leaderUserId) {
         Set<Long> userIds = new HashSet<>();
         SysUser leader = userMapper.selectById(leaderUserId.intValue());

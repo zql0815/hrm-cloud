@@ -23,6 +23,9 @@ public class SysWorkCalendar {
     /** 日期类型：0-休息日（周末），1-工作日，2-法定节假日，3-调休工作日 */
     private Integer type;
 
+    /** 适用部门ID：0-全局（全员生效），其他值表示仅对该部门生效 */
+    private Long deptId;
+
     /** 备注（如"春节"、"国庆调休上班"） */
     private String remark;
 
