@@ -20,6 +20,8 @@ public interface BusinessTripApplyMapper {
 
     void deleteById(@Param("id") Long id);
 
+    List<BusinessTripApply> selectByUserId(@Param("userId") Long userId);
+
     BusinessTripApply selectApprovedByUserAndDate(Long userId, LocalDate date);
 
 }

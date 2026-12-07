@@ -209,16 +209,37 @@ public class AdminApprovalController {
     }
 
     private void triggerClockRecalcIfNeeded(ApplyHolder h, String oldStatus, String newStatus) {
-        if (!"CLOCK_REPAIR".equals(h.type)) return;
-        if (h.userId == null || h.targetClockTime == null) return;
+        if (h.userId == null) return;
         boolean wasApproved = "approved".equalsIgnoreCase(oldStatus);
         boolean nowApproved = "approved".equalsIgnoreCase(newStatus);
         if (wasApproved == nowApproved) return;
-        try {
-            LocalDate date = h.targetClockTime.toLocalDate();
-            String url = CLIENT_BASE + "/attendance/recalc?userId=" + h.userId + "&date=" + date;
-            restTemplate.postForEntity(url, null, String.class);
-        } catch (Exception ignored) {}
+
+        switch (h.type.toUpperCase()) {
+            case "CLOCK_REPAIR": {
+                if (h.targetClockTime == null) return;
+                try {
+                    LocalDate date = h.targetClockTime.toLocalDate();
+                    String url = CLIENT_BASE + "/attendance/recalc?userId=" + h.userId + "&date=" + date;
+                    restTemplate.postForEntity(url, null, String.class);
+                } catch (Exception ignored) {}
+                break;
+            }
+            case "OVERTIME":
+            case "TRIP":
+            case "LEAVE": {
+                if (h.startTime == null || h.endTime == null) return;
+                try {
+                    LocalDate start = h.startTime.toLocalDate();
+                    LocalDate end = h.endTime.toLocalDate();
+                    for (LocalDate d = start; !d.isAfter(end); d = d.plusDays(1)) {
+                        String url = CLIENT_BASE + "/attendance/recalc?userId=" + h.userId + "&date=" + d;
+                        restTemplate.postForEntity(url, null, String.class);
+                    }
+                } catch (Exception ignored) {}
+                break;
+            }
+            default: break;
+        }
     }
 
     private void validateAuditor(ApplyHolder h, Long auditorId) {
@@ -302,11 +323,10 @@ public class AdminApprovalController {
             case "LEAVE": {
                 LeaveApply l = new LeaveApply();
                 l.setId(h.id.intValue());
-                l.setStatus(status);
-                l.setAuditorId(currentAuditorId != null ? currentAuditorId.intValue() : null);
+                l.setAuditStatus(status);
+                l.setCurrentAuditorId(currentAuditorId != null ? currentAuditorId.intValue() : null);
                 l.setCurrentNodeId(currentNodeId != null ? currentNodeId.intValue() : null);
-                l.setLevel(auditLevel);
-                l.setAuditTime(new java.util.Date());
+                l.setAuditLevel(auditLevel);
                 leaveMapper.update(l);
                 break;
             }
@@ -351,6 +371,8 @@ public class AdminApprovalController {
                 h.currentNodeId = o.getCurrentNodeId() != null ? o.getCurrentNodeId().longValue() : null;
                 h.auditLevel = o.getAuditLevel();
                 h.templateId = o.getTemplateId() != null ? o.getTemplateId().longValue() : null;
+                h.startTime = o.getStartTime();
+                h.endTime = o.getEndTime();
                 return h;
             }
             case "TRIP": {
@@ -365,6 +387,8 @@ public class AdminApprovalController {
                 h.currentNodeId = t.getCurrentNodeId();
                 h.auditLevel = t.getAuditLevel();
                 h.templateId = t.getTemplateId();
+                h.startTime = t.getStartTime();
+                h.endTime = t.getEndTime();
                 return h;
             }
             case "CLOCK_REPAIR": {
@@ -388,12 +412,14 @@ public class AdminApprovalController {
                 ApplyHolder h = new ApplyHolder();
                 h.type = "LEAVE";
                 h.id = applyId;
-                h.userId = l.getApplyUserId() != null ? l.getApplyUserId().longValue() : null;
-                h.auditStatus = l.getStatus();
-                h.currentAuditorId = l.getAuditorId() != null ? l.getAuditorId().longValue() : null;
+                h.userId = l.getUserId() != null ? l.getUserId().longValue() : null;
+                h.auditStatus = l.getAuditStatus();
+                h.currentAuditorId = l.getCurrentAuditorId() != null ? l.getCurrentAuditorId().longValue() : null;
                 h.currentNodeId = l.getCurrentNodeId() != null ? l.getCurrentNodeId().longValue() : null;
-                h.auditLevel = l.getLevel();
+                h.auditLevel = l.getAuditLevel();
                 h.templateId = l.getTemplateId() != null ? l.getTemplateId().longValue() : null;
+                h.startTime = l.getStartTime();
+                h.endTime = l.getEndTime();
                 return h;
             }
             default: return null;
@@ -410,5 +436,7 @@ public class AdminApprovalController {
         Integer auditLevel;
         Long templateId;
         LocalDateTime targetClockTime;
+        LocalDateTime startTime;
+        LocalDateTime endTime;
     }
 }

@@ -51,9 +51,16 @@
         where id = #{id} and is_deleted = 0
     </select>
 
-    <delete id="deleteById">
-        delete from business_trip_apply where id = #{id}
-    </delete>
+    <update id="deleteById">
+        update business_trip_apply set is_deleted = 1 where id = #{id}
+    </update>
+
+    <select id="selectByUserId" resultMap="BaseResultMap">
+        select <include refid="Base_Column_List"/>
+        from business_trip_apply
+        where user_id = #{userId} and is_deleted = 0
+        order by create_time desc
+    </select>
 
     <update id="update" parameterType="com.hrm.common.entity.BusinessTripApply">
         update business_trip_apply
