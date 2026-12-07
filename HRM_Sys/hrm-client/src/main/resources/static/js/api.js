@@ -241,6 +241,26 @@
         return http.put('/clockRepairApply/audit', null, { params: { id: id, auditStatus: status, auditorId: auditorId } });
     }
 
+    // 离职
+    function resignationApply(apply) {
+        return http.post('/resignationApply/apply', apply);
+    }
+    function resignationMine(userId) {
+        return http.get('/resignationApply/mine', { params: { userId: userId } });
+    }
+    function resignationAll() {
+        return http.get('/resignationApply/all');
+    }
+    function resignationDetail(id) {
+        return http.get('/resignationApply/' + id);
+    }
+    function resignationReedit(apply) {
+        return http.put('/resignationApply/reedit', apply);
+    }
+    function resignationCancel(id) {
+        return http.delete('/resignationApply/' + id);
+    }
+
     window.API = {
         TOKEN_KEY: TOKEN_KEY,
         http: http,
@@ -290,6 +310,12 @@
         repairMine: repairMine,
         repairAll: repairAll,
         repairDetail: repairDetail,
-        repairAudit: repairAudit
+        repairAudit: repairAudit,
+        resignationApply: resignationApply,
+        resignationMine: resignationMine,
+        resignationAll: resignationAll,
+        resignationDetail: resignationDetail,
+        resignationReedit: resignationReedit,
+        resignationCancel: resignationCancel
     };
 })();

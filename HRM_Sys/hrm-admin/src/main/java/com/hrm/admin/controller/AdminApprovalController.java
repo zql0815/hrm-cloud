@@ -23,6 +23,7 @@ public class AdminApprovalController {
     private final BusinessTripApplyMapper tripMapper;
     private final ClockRepairApplyMapper clockMapper;
     private final LeaveApplyMapper leaveMapper;
+    private final ResignationApplyMapper resignationMapper;
     private final ApprovalFlowRecordMapper recordMapper;
     private final ApprovalFlowNodeMapper nodeMapper;
     private final SysUserRoleMapper userRoleMapper;
@@ -35,6 +36,7 @@ public class AdminApprovalController {
                                    BusinessTripApplyMapper tripMapper,
                                    ClockRepairApplyMapper clockMapper,
                                    LeaveApplyMapper leaveMapper,
+                                   ResignationApplyMapper resignationMapper,
                                    ApprovalFlowRecordMapper recordMapper,
                                    ApprovalFlowNodeMapper nodeMapper,
                                    SysUserRoleMapper userRoleMapper,
@@ -46,6 +48,7 @@ public class AdminApprovalController {
         this.tripMapper = tripMapper;
         this.clockMapper = clockMapper;
         this.leaveMapper = leaveMapper;
+        this.resignationMapper = resignationMapper;
         this.recordMapper = recordMapper;
         this.nodeMapper = nodeMapper;
         this.userRoleMapper = userRoleMapper;
@@ -123,6 +126,10 @@ public class AdminApprovalController {
         recordMapper.insert(rec);
 
         triggerClockRecalcIfNeeded(h, oldStatus, afterStatus);
+
+        if ("RESIGNATION".equalsIgnoreCase(applyType) && "approved".equalsIgnoreCase(afterStatus)) {
+            executeResignation(h.userId, h.expectLeaveDate);
+        }
     }
 
     private void doReject(String applyType, Long applyId, Long auditorId, String remark) {
@@ -144,6 +151,17 @@ public class AdminApprovalController {
         recordMapper.insert(rec);
 
         triggerClockRecalcIfNeeded(h, oldStatus, "rejected");
+    }
+
+    private void executeResignation(Long userId, LocalDate expectLeaveDate) {
+        if (userId == null) return;
+        SysUser user = userMapper.selectById(userId.intValue());
+        if (user == null) return;
+        SysUser update = new SysUser();
+        update.setId(user.getId());
+        update.setStatus(0);
+        update.setResignDate(expectLeaveDate != null ? expectLeaveDate : LocalDate.now());
+        userMapper.updateById(update);
     }
 
     private void triggerClockRecalcIfNeeded(ApplyHolder h, String oldStatus, String newStatus) {
@@ -268,6 +286,16 @@ public class AdminApprovalController {
                 leaveMapper.update(l);
                 break;
             }
+            case "RESIGNATION": {
+                ResignationApply r = new ResignationApply();
+                r.setId(h.id);
+                r.setAuditStatus(status);
+                r.setCurrentAuditorId(currentAuditorId);
+                r.setCurrentNodeId(currentNodeId);
+                r.setAuditLevel(auditLevel);
+                resignationMapper.update(r);
+                break;
+            }
         }
     }
 
@@ -360,6 +388,21 @@ public class AdminApprovalController {
                 h.endTime = l.getEndTime();
                 return h;
             }
+            case "RESIGNATION": {
+                ResignationApply r = resignationMapper.selectById(applyId);
+                if (r == null) return null;
+                ApplyHolder h = new ApplyHolder();
+                h.type = "RESIGNATION";
+                h.id = applyId;
+                h.userId = r.getUserId();
+                h.auditStatus = r.getAuditStatus();
+                h.currentAuditorId = r.getCurrentAuditorId();
+                h.currentNodeId = r.getCurrentNodeId();
+                h.auditLevel = r.getAuditLevel();
+                h.templateId = r.getTemplateId();
+                h.expectLeaveDate = r.getExpectLeaveDate();
+                return h;
+            }
             default: return null;
         }
     }
@@ -376,5 +419,6 @@ public class AdminApprovalController {
         LocalDateTime targetClockTime;
         LocalDateTime startTime;
         LocalDateTime endTime;
+        LocalDate expectLeaveDate;
     }
 }

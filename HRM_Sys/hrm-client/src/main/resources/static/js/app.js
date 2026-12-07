@@ -158,6 +158,14 @@
         return s.charAt(0).toUpperCase();
     }
 
+    function sortByCreateTimeDesc(a, b) {
+        var ta = a.createTime || a.create_time || a.id || 0;
+        var tb = b.createTime || b.create_time || b.id || 0;
+        if (typeof ta === 'string') ta = new Date(ta).getTime() || 0;
+        if (typeof tb === 'string') tb = new Date(tb).getTime() || 0;
+        return tb - ta;
+    }
+
     /* ---------------- 审批状态 ---------------- */
     function auditInfo(status) {
         var v = (status === null || status === undefined || status === '') ? 'pending' : String(status).trim().toLowerCase();
@@ -209,7 +217,11 @@
                 },
                 {
                     key: 'time', label: '我的申请', icon: 'time',
-                    children: [{ key: 'overtime', label: '加班申请' }, { key: 'trips', label: '出差记录' }]
+                    children: [
+                        { key: 'overtime', label: '加班申请' },
+                        { key: 'trips', label: '出差记录' },
+                        { key: 'resignation', label: '离职申请' }
+                    ]
                 }
             ];
             var openKeys = reactive({ members: false, attendance: false, time: false, company: false });
@@ -225,6 +237,16 @@
             var overtimeMineList = ref([]);
             var tripsAll = ref([]);
             var tripsAllTotal = ref(0);
+            var resignationAllList = ref([]);
+            var resignationMineList = ref([]);
+            var resignationStatus = ref('');
+            var resignationFormOpen = ref(false);
+            var resignationFormError = ref('');
+            var resignationSaving = ref(false);
+            var resignationForm = reactive({
+                id: null, title: '', resignType: '主动', expectLeaveDate: '',
+                handoverPersonId: null, reason: ''
+            });
 
             /* ============ 请假 / 补卡 ============ */
             var LEAVE_TYPES = ['年假', '事假', '病假', '调休', '婚假', '丧假', '产假', '陪产假'];
@@ -691,10 +713,12 @@
                 }).catch(function () { offline.value = true; }));
                 tasks.push(API.deptList().then(function (d) { depts.value = d || []; }).catch(function () {}));
                 tasks.push(API.postList().then(function (d) { posts.value = d || []; }).catch(function () {}));
-                tasks.push(API.overtimeAll().then(function (d) { overtimeAllList.value = d || []; }).catch(function () {}));
+                tasks.push(API.overtimeAll().then(function (d) { overtimeAllList.value = (d || []).sort(sortByCreateTimeDesc); }).catch(function () {}));
                 tasks.push(loadTripsAll().catch(function () {}));
+                tasks.push(API.resignationAll().then(function (d) { resignationAllList.value = (d || []).sort(sortByCreateTimeDesc); }).catch(function () {}));
                 if (me.id) {
-                    tasks.push(API.overtimeMine(me.id).then(function (d) { overtimeMineList.value = d || []; }).catch(function () {}));
+                    tasks.push(API.overtimeMine(me.id).then(function (d) { overtimeMineList.value = (d || []).sort(sortByCreateTimeDesc); }).catch(function () {}));
+                    tasks.push(API.resignationMine(me.id).then(function (d) { resignationMineList.value = (d || []).sort(sortByCreateTimeDesc); }).catch(function () {}));
                     tasks.push(API.userDetail(me.id).then(function (u) {
                         profile.value = u;
                         if (u) {
@@ -713,8 +737,13 @@
             }
 
             function reloadOvertime() {
-                API.overtimeAll().then(function (d) { overtimeAllList.value = d || []; }).catch(function () {});
-                if (me.id) API.overtimeMine(me.id).then(function (d) { overtimeMineList.value = d || []; }).catch(function () {});
+                API.overtimeAll().then(function (d) { overtimeAllList.value = (d || []).sort(sortByCreateTimeDesc); }).catch(function () {});
+                if (me.id) API.overtimeMine(me.id).then(function (d) { overtimeMineList.value = (d || []).sort(sortByCreateTimeDesc); }).catch(function () {});
+            }
+
+            function reloadResignation() {
+                API.resignationAll().then(function (d) { resignationAllList.value = (d || []).sort(sortByCreateTimeDesc); }).catch(function () {});
+                if (me.id) API.resignationMine(me.id).then(function (d) { resignationMineList.value = (d || []).sort(sortByCreateTimeDesc); }).catch(function () {});
             }
 
             /* =================================================================
@@ -1094,7 +1123,7 @@
                     leaveList.value = (list || []).filter(function (r) {
                         if (!leaveStatus.value) return true;
                         return (r.auditStatus || '').toLowerCase() === leaveStatus.value.toLowerCase();
-                    });
+                    }).sort(sortByCreateTimeDesc);
                 }).catch(function () { leaveList.value = []; }).finally(function () { leaveLoading.value = false; });
             }
 
@@ -1158,7 +1187,7 @@
                 if (!me.id) return Promise.resolve();
                 repairLoading.value = true;
                 return API.repairMine(me.id).then(function (list) {
-                    repairList.value = list || [];
+                    repairList.value = (list || []).sort(sortByCreateTimeDesc);
                 }).catch(function () { repairList.value = []; }).finally(function () { repairLoading.value = false; });
             }
 
@@ -1214,7 +1243,7 @@
                 return src.filter(function (o) {
                     if (st && auditInfo(o.auditStatus).key !== st) return false;
                     return true;
-                });
+                }).sort(sortByCreateTimeDesc);
             });
 
             function otHours(o) {
@@ -1465,8 +1494,105 @@
                 return tripsPaged.value.filter(function (t) {
                     if (st && auditInfo(t.auditStatus).key !== st) return false;
                     return true;
+                }).sort(sortByCreateTimeDesc);
+            });
+
+            var resignationRows = computed(function () {
+                var st = resignationStatus.value;
+                return resignationMineList.value.filter(function (r) {
+                    if (st && auditInfo(r.auditStatus).key !== st) return false;
+                    return true;
+                }).sort(sortByCreateTimeDesc);
+            });
+
+            var activeDirectory = computed(function () {
+                return directory.value.filter(function (u) {
+                    return u.status === 1 && !u.resignDate;
                 });
             });
+
+            function resetResignationForm() {
+                resignationForm.id = null;
+                resignationForm.title = '';
+                resignationForm.resignType = '主动';
+                resignationForm.expectLeaveDate = '';
+                resignationForm.handoverPersonId = null;
+                resignationForm.reason = '';
+                resignationFormError.value = '';
+            }
+
+            function openResignationForm(row) {
+                resetResignationForm();
+                if (row && row.id) {
+                    resignationForm.id = row.id;
+                    resignationForm.title = row.title || '';
+                    resignationForm.resignType = row.resignType || '主动';
+                    resignationForm.expectLeaveDate = row.expectLeaveDate || '';
+                    resignationForm.handoverPersonId = row.handoverPersonId || null;
+                    resignationForm.reason = row.reason || '';
+                    if (drawer.value) drawer.value = null;
+                }
+                resignationFormOpen.value = true;
+            }
+
+            function saveResignation() {
+                resignationFormError.value = '';
+                if (!resignationForm.title) return (resignationFormError.value = '请填写申请标题');
+                if (!resignationForm.expectLeaveDate) return (resignationFormError.value = '请选择期望离职日期');
+                var expectDate = new Date(resignationForm.expectLeaveDate + 'T00:00:00');
+                var today = new Date(); today.setHours(0, 0, 0, 0);
+                if (isNaN(expectDate.getTime()) || expectDate < today) {
+                    return (resignationFormError.value = '期望离职日期不能早于今天');
+                }
+                if (!resignationForm.reason) return (resignationFormError.value = '请填写离职原因');
+
+                var payload = {
+                    userId: me.id,
+                    title: resignationForm.title.trim(),
+                    resignType: resignationForm.resignType,
+                    expectLeaveDate: resignationForm.expectLeaveDate,
+                    applyDate: resignationForm.expectLeaveDate,
+                    handoverPersonId: resignationForm.handoverPersonId || null,
+                    reason: resignationForm.reason.trim()
+                };
+                if (resignationForm.id) payload.id = resignationForm.id;
+
+                resignationSaving.value = true;
+                var req = resignationForm.id ? API.resignationReedit(payload) : API.resignationApply(payload);
+                req.then(function () {
+                    resignationSaving.value = false;
+                    resignationFormOpen.value = false;
+                    toast(resignationForm.id ? '离职申请已更新' : '离职申请已提交');
+                    reloadResignation();
+                }).catch(function (err) {
+                    resignationSaving.value = false;
+                    resignationFormError.value = err.message || '提交失败';
+                });
+            }
+
+            function cancelResignation(row) {
+                if (!row) return;
+                confirmBox.value = {
+                    title: '撤销离职申请',
+                    text: '确认撤销「' + (row.title || '离职申请') + '」？撤销后该记录将从列表中移除。',
+                    danger: true,
+                    onOk: function () {
+                        API.resignationCancel(row.id).then(function () {
+                            toast('已撤销该申请');
+                            if (drawer.value) drawer.value = null;
+                            reloadResignation();
+                        }).catch(function (err) { toast(err.message || '撤销失败', 'err'); });
+                    }
+                };
+            }
+
+            function openResignationDetail(row) {
+                if (!row) return;
+                drawer.value = { type: 'resignation', title: '离职申请详情', data: row };
+                API.resignationDetail(row.id).then(function (d) {
+                    if (d && drawer.value && drawer.value.type === 'resignation') drawer.value.data = d;
+                }).catch(function () {});
+            }
 
             /* =================================================================
                审批流
@@ -1647,6 +1773,9 @@
                 if (route.value === 'time' && sub.value === 'trips') {
                     loadTrips(tripsPage.value || 1);
                 }
+                if (route.value === 'time' && sub.value === 'resignation') {
+                    reloadResignation();
+                }
                 if (route.value === 'attendance') {
                     if (!sub.value || sub.value === 'records') {
                         loadAttendanceMonth();
@@ -1766,6 +1895,12 @@
                 tripFormOpen: tripFormOpen, tripForm: tripForm, tripFormError: tripFormError,
                 tripSaving: tripSaving, tripFormDays: tripFormDays, tripFormTotalFee: tripFormTotalFee,
                 openTripForm: openTripForm, saveTrip: saveTrip, cancelTrip: cancelTrip,
+                // 离职
+                resignationStatus: resignationStatus, resignationRows: resignationRows,
+                resignationFormOpen: resignationFormOpen, resignationForm: resignationForm,
+                resignationFormError: resignationFormError, resignationSaving: resignationSaving,
+                openResignationForm: openResignationForm, saveResignation: saveResignation,
+                cancelResignation: cancelResignation, openResignationDetail: openResignationDetail,
                 // 考勤
                 todayAttendance: todayAttendance, todayClockLogs: todayClockLogs,
                 clockNowLoading: clockNowLoading,
@@ -1788,7 +1923,7 @@
                 // 审批流
                 flowType: flowType, flowStatus: flowStatus, flowRows: flowRows, flowCounts: flowCounts,
                 // 组织
-                depts: depts, posts: posts, deptCards: deptCards, postRows: postRows,
+                depts: depts, posts: posts, directory: directory, activeDirectory: activeDirectory, deptCards: deptCards, postRows: postRows,
                 // 设置
                 profileForm: profileForm, profileSaving: profileSaving, avatarUploading: avatarUploading,
                 fileInput: fileInput, saveProfile: saveProfile, pickAvatar: pickAvatar,

@@ -155,22 +155,56 @@
                 '/approval/overtime': 'overtime',
                 '/approval/trip': 'trip',
                 '/approval/leave': 'leave',
-                '/approval/clockRepair': 'clock'
+                '/approval/clockRepair': 'clock',
+                '/approval/resignation': 'resign',
+                '/admin/overtime': 'overtime',
+                '/admin/trip': 'trip',
+                '/admin/leave': 'leave',
+                '/admin/clock': 'clock',
+                '/admin/resignation': 'resign',
+                '/admin/resign': 'resign'
             };
 
             const guessPage = (path) => {
                 if (!path) return '';
                 if (APPROVAL_TAB_MAP[path]) return '/pages/emp/approval.html?tab=' + APPROVAL_TAB_MAP[path];
-                if (path.includes('clockRepair')) return '/pages/emp/approval.html?tab=clock';
-                if (path.includes('overtime')) return '/pages/emp/approval.html?tab=overtime';
-                if (path.includes('trip')) return '/pages/emp/approval.html?tab=trip';
-                if (path.includes('leave')) return '/pages/emp/approval.html?tab=leave';
+                const lower = path.toLowerCase();
+                if (lower.includes('clockrepair') || lower.includes('clock') || lower.includes('repair')) return '/pages/emp/approval.html?tab=clock';
+                if (lower.includes('overtime')) return '/pages/emp/approval.html?tab=overtime';
+                if (lower.includes('trip')) return '/pages/emp/approval.html?tab=trip';
+                if (lower.includes('leave')) return '/pages/emp/approval.html?tab=leave';
+                if (lower.includes('resign') || lower.includes('sign') || lower.includes('quit')) return '/pages/emp/approval.html?tab=resign';
                 return '';
+            };
+
+            const findMenuByName = (tree, path) => {
+                for (const m of tree) {
+                    const key = m.path || String(m.id);
+                    if (key === path) return m;
+                    if (m.children) {
+                        const found = findMenuByName(m.children, path);
+                        if (found) return found;
+                    }
+                }
+                return null;
             };
 
             const hasVisibleChildren = (menu) => !!(menu.children && menu.children.length);
 
-            const currentPageSrc = computed(() => guessPage(activeMenu.value) || pageMap[activeMenu.value] || '');
+            const currentPageSrc = computed(() => {
+                const byPath = guessPage(activeMenu.value) || pageMap[activeMenu.value];
+                if (byPath) return byPath;
+                const menu = findMenuByName(menuTree.value, activeMenu.value);
+                if (menu) {
+                    const name = menu.menuName || '';
+                    if (name.includes('离职')) return '/pages/emp/approval.html?tab=resign';
+                    if (name.includes('请假')) return '/pages/emp/approval.html?tab=leave';
+                    if (name.includes('加班')) return '/pages/emp/approval.html?tab=overtime';
+                    if (name.includes('出差')) return '/pages/emp/approval.html?tab=trip';
+                    if (name.includes('补卡')) return '/pages/emp/approval.html?tab=clock';
+                }
+                return '';
+            });
 
             // 数据库菜单未必包含这几个入口，补齐固定项，保证业务可进入
             const EXT_MENUS = [

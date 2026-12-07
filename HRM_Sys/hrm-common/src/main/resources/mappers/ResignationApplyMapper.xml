@@ -1,0 +1,80 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.hrm.common.mapper.ResignationApplyMapper">
+
+    <select id="selectAll" resultType="com.hrm.common.entity.ResignationApply">
+        SELECT * FROM resignation_apply WHERE is_deleted = 0 ORDER BY create_time DESC
+    </select>
+
+    <select id="selectById" resultType="com.hrm.common.entity.ResignationApply">
+        SELECT * FROM resignation_apply WHERE id = #{id} AND is_deleted = 0
+    </select>
+
+    <select id="selectByUserId" resultType="com.hrm.common.entity.ResignationApply">
+        SELECT * FROM resignation_apply WHERE user_id = #{userId} AND is_deleted = 0 ORDER BY create_time DESC
+    </select>
+
+    <insert id="insert" parameterType="com.hrm.common.entity.ResignationApply"
+            useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO resignation_apply
+        <trim prefix="(" suffix=")" suffixOverrides=",">
+            <if test="userId != null">user_id,</if>
+            <if test="title != null">title,</if>
+            <if test="resignType != null">resign_type,</if>
+            <if test="applyDate != null">apply_date,</if>
+            <if test="expectLeaveDate != null">expect_leave_date,</if>
+            <if test="handoverPersonId != null">handover_person_id,</if>
+            <if test="reason != null">reason,</if>
+            <if test="templateId != null">template_id,</if>
+            <if test="currentNodeId != null">current_node_id,</if>
+            <if test="currentAuditorId != null">current_auditor_id,</if>
+            <if test="auditLevel != null">audit_level,</if>
+            <if test="auditStatus != null">audit_status,</if>
+            create_time,
+            update_time,
+            is_deleted
+        </trim>
+        <trim prefix="VALUES (" suffix=")" suffixOverrides=",">
+            <if test="userId != null">#{userId},</if>
+            <if test="title != null">#{title},</if>
+            <if test="resignType != null">#{resignType},</if>
+            <if test="applyDate != null">#{applyDate},</if>
+            <if test="expectLeaveDate != null">#{expectLeaveDate},</if>
+            <if test="handoverPersonId != null">#{handoverPersonId},</if>
+            <if test="reason != null">#{reason},</if>
+            <if test="templateId != null">#{templateId},</if>
+            <if test="currentNodeId != null">#{currentNodeId},</if>
+            <if test="currentAuditorId != null">#{currentAuditorId},</if>
+            <if test="auditLevel != null">#{auditLevel},</if>
+            <if test="auditStatus != null">#{auditStatus},</if>
+            NOW(),
+            NOW(),
+            0
+        </trim>
+    </insert>
+
+    <update id="update" parameterType="com.hrm.common.entity.ResignationApply">
+        UPDATE resignation_apply
+        <set>
+            <if test="title != null">title = #{title},</if>
+            <if test="resignType != null">resign_type = #{resignType},</if>
+            <if test="applyDate != null">apply_date = #{applyDate},</if>
+            <if test="expectLeaveDate != null">expect_leave_date = #{expectLeaveDate},</if>
+            <if test="handoverPersonId != null">handover_person_id = #{handoverPersonId},</if>
+            <if test="reason != null">reason = #{reason},</if>
+            <if test="templateId != null">template_id = #{templateId},</if>
+            <if test="currentNodeId != null">current_node_id = #{currentNodeId},</if>
+            <if test="currentAuditorId != null">current_auditor_id = #{currentAuditorId},</if>
+            <if test="auditLevel != null">audit_level = #{auditLevel},</if>
+            <if test="auditStatus != null">audit_status = #{auditStatus},</if>
+            update_time = NOW()
+        </set>
+        WHERE id = #{id}
+    </update>
+
+    <update id="deleteById">
+        UPDATE resignation_apply SET is_deleted = 1, update_time = NOW() WHERE id = #{id}
+    </update>
+
+</mapper>
