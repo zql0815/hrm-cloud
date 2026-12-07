@@ -8,8 +8,13 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.client.RestTemplate;
 
+import org.springframework.http.HttpEntity;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -22,6 +27,7 @@ public class AdminApprovalController {
     private final OvertimeApplyMapper overtimeMapper;
     private final BusinessTripApplyMapper tripMapper;
     private final ClockRepairApplyMapper clockMapper;
+    private final LeaveApplyMapper leaveMapper;
     private final ApprovalFlowRecordMapper recordMapper;
     private final ApprovalFlowNodeMapper nodeMapper;
     private final SysUserRoleMapper userRoleMapper;
@@ -33,6 +39,7 @@ public class AdminApprovalController {
     public AdminApprovalController(OvertimeApplyMapper overtimeMapper,
                                    BusinessTripApplyMapper tripMapper,
                                    ClockRepairApplyMapper clockMapper,
+                                   LeaveApplyMapper leaveMapper,
                                    ApprovalFlowRecordMapper recordMapper,
                                    ApprovalFlowNodeMapper nodeMapper,
                                    SysUserRoleMapper userRoleMapper,
@@ -43,6 +50,7 @@ public class AdminApprovalController {
         this.overtimeMapper = overtimeMapper;
         this.tripMapper = tripMapper;
         this.clockMapper = clockMapper;
+        this.leaveMapper = leaveMapper;
         this.recordMapper = recordMapper;
         this.nodeMapper = nodeMapper;
         this.userRoleMapper = userRoleMapper;
@@ -67,6 +75,11 @@ public class AdminApprovalController {
         String remark = (String) params.getOrDefault("remark", "");
         try {
             doApprove(applyType, applyId, auditorId, remark);
+            String finalStatus = resolveStatus(applyType, applyId);
+            if ("approved".equals(finalStatus)) {
+                Long receiverId = resolveApplicant(applyType, applyId);
+                if (receiverId != null) notifyClient(receiverId, auditorId, applyType, applyId, "APPROVE", remark);
+            }
             return ResponseResult.success(null);
         } catch (RuntimeException e) {
             return ResponseResult.failure("500", e.getMessage());
@@ -82,10 +95,62 @@ public class AdminApprovalController {
         String remark = (String) params.getOrDefault("remark", "");
         try {
             doReject(applyType, applyId, auditorId, remark);
+            Long receiverId = resolveApplicant(applyType, applyId);
+            if (receiverId != null) notifyClient(receiverId, auditorId, applyType, applyId, "REJECT", remark);
             return ResponseResult.success(null);
         } catch (RuntimeException e) {
             return ResponseResult.failure("500", e.getMessage());
         }
+    }
+
+    private String resolveStatus(String applyType, Long applyId) {
+        ApplyHolder h = load(applyType, applyId);
+        return h != null ? h.auditStatus : null;
+    }
+
+    private Long resolveApplicant(String applyType, Long applyId) {
+        ApplyHolder h = load(applyType, applyId);
+        return h != null ? h.userId : null;
+    }
+
+    private void notifyClient(Long receiverId, Long auditorId, String applyType,
+                               Long applyId, String action, String remark) {
+        try {
+            Map<String, Object> body = new HashMap<>();
+            body.put("receiverId", receiverId);
+            body.put("senderId", auditorId);
+            String typeLabel = typeLabel(applyType);
+            String actionLabel = "APPROVE".equals(action) ? "已通过" : "已驳回";
+            String title = typeLabel + "申请" + actionLabel;
+            body.put("title", title);
+            body.put("content", "审批人：" + userName(auditorId) + "。"
+                    + (remark != null && !remark.trim().isEmpty() ? "审批意见：" + remark : ""));
+            body.put("msgType", "APPROVE".equals(action) ? "APPROVE" : "REJECT");
+            body.put("bizType", applyType);
+            body.put("bizId", applyId);
+
+            HttpHeaders headers = new HttpHeaders();
+            headers.setContentType(MediaType.APPLICATION_JSON);
+            restTemplate.postForEntity(CLIENT_BASE + "/message/internal/notify",
+                    new HttpEntity<>(body, headers), String.class);
+        } catch (Exception ignored) {}
+    }
+
+    private String typeLabel(String applyType) {
+        if (applyType == null) return "申请";
+        switch (applyType.toUpperCase()) {
+            case "OVERTIME": return "加班";
+            case "TRIP": return "出差";
+            case "LEAVE": return "请假";
+            case "CLOCK_REPAIR": return "补卡";
+            default: return "申请";
+        }
+    }
+
+    private String userName(Long userId) {
+        if (userId == null) return "管理员";
+        SysUser u = userMapper.selectById(userId.intValue());
+        return u != null && u.getRealName() != null ? u.getRealName() : "管理员";
     }
 
     private void doApprove(String applyType, Long applyId, Long auditorId, String remark) {
@@ -234,6 +299,17 @@ public class AdminApprovalController {
                 clockMapper.update(c);
                 break;
             }
+            case "LEAVE": {
+                LeaveApply l = new LeaveApply();
+                l.setId(h.id.intValue());
+                l.setStatus(status);
+                l.setAuditorId(currentAuditorId != null ? currentAuditorId.intValue() : null);
+                l.setCurrentNodeId(currentNodeId != null ? currentNodeId.intValue() : null);
+                l.setLevel(auditLevel);
+                l.setAuditTime(new java.util.Date());
+                leaveMapper.update(l);
+                break;
+            }
         }
     }
 
@@ -304,6 +380,20 @@ public class AdminApprovalController {
                 h.auditLevel = c.getAuditLevel();
                 h.templateId = c.getTemplateId();
                 h.targetClockTime = c.getTargetClockTime();
+                return h;
+            }
+            case "LEAVE": {
+                LeaveApply l = leaveMapper.selectById(applyId.intValue());
+                if (l == null) return null;
+                ApplyHolder h = new ApplyHolder();
+                h.type = "LEAVE";
+                h.id = applyId;
+                h.userId = l.getApplyUserId() != null ? l.getApplyUserId().longValue() : null;
+                h.auditStatus = l.getStatus();
+                h.currentAuditorId = l.getAuditorId() != null ? l.getAuditorId().longValue() : null;
+                h.currentNodeId = l.getCurrentNodeId() != null ? l.getCurrentNodeId().longValue() : null;
+                h.auditLevel = l.getLevel();
+                h.templateId = l.getTemplateId() != null ? l.getTemplateId().longValue() : null;
                 return h;
             }
             default: return null;

@@ -16,6 +16,9 @@ import com.hrm.common.mapper.SysScheduleMapper;
 import com.hrm.common.mapper.SysUserRoleMapper;
 import org.springframework.stereotype.Service;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.List;
@@ -51,6 +54,7 @@ public class OvertimeApplyServiceImpl implements OvertimeApplyService {
 
     @Override
     public void add(OvertimeApply overtimeApply) {
+        overtimeApply.setOvertimeHours(calcOvertimeHours(overtimeApply.getStartTime(), overtimeApply.getEndTime()));
         validateOvertimeTime(overtimeApply);
         overtimeApply.setAuditStatus("PENDING");
         overtimeApply.setAuditLevel(1);
@@ -119,6 +123,7 @@ public class OvertimeApplyServiceImpl implements OvertimeApplyService {
             throw new RuntimeException("仅待审批状态可编辑");
         }
         overtimeApply.setUserId(before.getUserId());
+        overtimeApply.setOvertimeHours(calcOvertimeHours(overtimeApply.getStartTime(), overtimeApply.getEndTime()));
         validateOvertimeTime(overtimeApply);
         overtimeApply.setAuditStatus(before.getAuditStatus());
         overtimeApply.setAuditLevel(before.getAuditLevel());
@@ -199,5 +204,13 @@ public class OvertimeApplyServiceImpl implements OvertimeApplyService {
         if (apply.getEndTime() != null && apply.getEndTime().toLocalTime().isBefore(startTime)) {
             throw new RuntimeException("加班结束时间不能早于开始时间");
         }
+    }
+
+    private BigDecimal calcOvertimeHours(java.time.LocalDateTime start, java.time.LocalDateTime end) {
+        if (start == null || end == null || !end.isAfter(start)) {
+            return BigDecimal.ZERO;
+        }
+        long minutes = Duration.between(start, end).toMinutes();
+        return BigDecimal.valueOf(minutes).divide(BigDecimal.valueOf(60), 1, RoundingMode.HALF_UP);
     }
 }
