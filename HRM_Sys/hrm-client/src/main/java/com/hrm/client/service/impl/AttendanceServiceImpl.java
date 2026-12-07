@@ -7,6 +7,7 @@ import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
@@ -20,6 +21,7 @@ public class AttendanceServiceImpl implements AttendanceService {
     private final SysUserScheduleMapper sysUserScheduleMapper;
     private final SysScheduleMapper sysScheduleMapper;
     private final SysWorkCalendarMapper sysWorkCalendarMapper;
+    private final SysUserMapper sysUserMapper;
     private final LeaveApplyMapper leaveApplyMapper;
     private final BusinessTripApplyMapper businessTripApplyMapper;
     private final AttendanceClockLogMapper attendanceClockLogMapper;
@@ -30,6 +32,7 @@ public class AttendanceServiceImpl implements AttendanceService {
                                  SysUserScheduleMapper sysUserScheduleMapper,
                                  SysScheduleMapper sysScheduleMapper,
                                  SysWorkCalendarMapper sysWorkCalendarMapper,
+                                 SysUserMapper sysUserMapper,
                                  LeaveApplyMapper leaveApplyMapper,
                                  BusinessTripApplyMapper businessTripApplyMapper,
                                  AttendanceClockLogMapper attendanceClockLogMapper,
@@ -39,6 +42,7 @@ public class AttendanceServiceImpl implements AttendanceService {
         this.sysUserScheduleMapper = sysUserScheduleMapper;
         this.sysScheduleMapper = sysScheduleMapper;
         this.sysWorkCalendarMapper = sysWorkCalendarMapper;
+        this.sysUserMapper = sysUserMapper;
         this.leaveApplyMapper = leaveApplyMapper;
         this.businessTripApplyMapper = businessTripApplyMapper;
         this.attendanceClockLogMapper = attendanceClockLogMapper;
@@ -48,10 +52,19 @@ public class AttendanceServiceImpl implements AttendanceService {
 
     @Override
     public void recalcForUserAndDate(Long userId, LocalDate date) {
-        SysWorkCalendar cal = sysWorkCalendarMapper.selectByDate(date);
-        if (cal != null && (cal.getType() == 0 || cal.getType() == 2)) {
-            attendanceMapper.deleteByUserAndDate(userId, date);
-            return;
+        Long deptId = resolveDeptId(userId);
+        SysWorkCalendar cal = sysWorkCalendarMapper.selectEffectiveByDate(date, deptId);
+        if (cal != null) {
+            if (cal.getType() == 0 || cal.getType() == 2) {
+                attendanceMapper.deleteByUserAndDate(userId, date);
+                return;
+            }
+        } else {
+            DayOfWeek dow = date.getDayOfWeek();
+            if (dow == DayOfWeek.SATURDAY || dow == DayOfWeek.SUNDAY) {
+                attendanceMapper.deleteByUserAndDate(userId, date);
+                return;
+            }
         }
 
         SysUserSchedule userSched = sysUserScheduleMapper.selectByUserAndDate(userId, date);
@@ -236,5 +249,13 @@ public class AttendanceServiceImpl implements AttendanceService {
     @Override
     public void update(Attendance attendance) {
         attendanceMapper.update(attendance);
+    }
+
+    private Long resolveDeptId(Long userId) {
+        if (userId == null) {
+            return 0L;
+        }
+        SysUser user = sysUserMapper.selectById(userId.intValue());
+        return (user != null && user.getDeptId() != null) ? user.getDeptId() : 0L;
     }
 }
