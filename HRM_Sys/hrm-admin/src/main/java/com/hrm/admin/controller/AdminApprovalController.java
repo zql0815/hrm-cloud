@@ -131,9 +131,14 @@ public class AdminApprovalController {
 
             HttpHeaders headers = new HttpHeaders();
             headers.setContentType(MediaType.APPLICATION_JSON);
-            restTemplate.postForEntity(CLIENT_BASE + "/message/internal/notify",
-                    new HttpEntity<>(body, headers), String.class);
-        } catch (Exception ignored) {}
+            String url = CLIENT_BASE + "/message/internal/notify";
+            System.out.println("[NOTIFY] 发送通知 -> userId=" + receiverId + " url=" + url + " body=" + body);
+            restTemplate.postForEntity(url, new HttpEntity<>(body, headers), String.class);
+            System.out.println("[NOTIFY] 通知发送成功 userId=" + receiverId);
+        } catch (Exception e) {
+            System.err.println("[NOTIFY] 通知发送失败 userId=" + receiverId + " error=" + e.getMessage());
+            e.printStackTrace();
+        }
     }
 
     private String typeLabel(String applyType) {

@@ -1,1376 +1,824 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="zh-CN">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>HRM · 员工门户</title>
-    <link rel="stylesheet" href="/css/portal.css?v=20261202c">
+    <link rel="stylesheet" href="/css/portal.css?v=20261207c">
     <script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
     <script src="https://unpkg.com/axios@1.6.8/dist/axios.min.js"></script>
-    <script src="/js/api.js?v=20261201b"></script>
+    <script src="/js/api.js?v=20261207c"></script>
 </head>
 <body>
-<div id="app" class="app" v-cloak>
+<div id="app" v-cloak :class="{ introing: introIng }">
 
-    <!-- ============================ 左侧导航 ============================ -->
-    <aside class="rail" :class="{ collapsed: railCollapsed }">
-        <div class="rail-brand">
-            <span class="rail-mark">
+    <div class="shell">
+
+        <!-- ================= 左侧图标栏 ================= -->
+        <aside class="rail">
+            <div class="rail-logo" title="HRM 员工门户">
                 <svg viewBox="0 0 24 24">
-                    <rect x="4" y="4" width="7" height="7" rx="1.6"></rect>
-                    <rect x="13" y="4" width="7" height="7" rx="1.6" opacity=".55"></rect>
-                    <rect x="4" y="13" width="7" height="7" rx="1.6" opacity=".55"></rect>
-                    <rect x="13" y="13" width="7" height="7" rx="1.6"></rect>
+                    <rect x="3.4" y="3.4" width="7.6" height="7.6" rx="2.2"></rect>
+                    <circle cx="17.4" cy="7.2" r="3.7"></circle>
+                    <rect x="3.4" y="12.9" width="7.6" height="7.6" rx="2.2" opacity=".5"></rect>
+                    <circle cx="17.4" cy="16.6" r="3.7" opacity=".5"></circle>
                 </svg>
-            </span>
-            <div class="rail-word">
-                <b>hrm</b>
-                <small>HR-Management</small>
-            </div>
-            <button class="rail-toggle" title="收起导航" @click="railCollapsed = !railCollapsed">
-                <h-ic n="railCollapsed ? 'right' : 'left'"></h-ic>
-            </button>
-        </div>
-
-        <div class="rail-scroll">
-            <div class="menu-cap">MENU</div>
-
-            <template v-for="item in nav" :key="item.key">
-                <div class="nav-item"
-                     :class="{ active: isActive(item.key), open: openKeys[item.key] }"
-                     @click="clickNav(item)">
-                    <h-ic :n="item.icon"></h-ic>
-                    <span class="nav-label">{{ item.label }}</span>
-                    <span class="nav-caret" v-if="item.children && item.children.length">
-                        <h-ic n="down"></h-ic>
-                    </span>
-                </div>
-                <div class="nav-sub" v-if="item.children && item.children.length && openKeys[item.key]">
-                    <a v-for="c in item.children" :key="c.key"
-                       :class="{ active: subActive(item.key, c.key) }"
-                       @click.stop="go(item.key, c.key)">{{ c.label }}</a>
-                </div>
-            </template>
-        </div>
-
-        <div class="rail-foot">
-            <div class="nav-item" :class="{ active: isActive('help') }" @click="go('help')">
-                <h-ic n="help"></h-ic>
-                <span class="nav-label">帮助中心</span>
-            </div>
-            <div class="nav-item" :class="{ active: isActive('settings') }" @click="go('settings', 'profile')">
-                <h-ic n="settings"></h-ic>
-                <span class="nav-label">我的资料</span>
-                <span class="nav-caret"><h-ic n="down"></h-ic></span>
             </div>
 
-            <div class="org-card" @click="orgMenuOpen = !orgMenuOpen">
-                <span class="org-mark">{{ (me.realName || me.username || 'H').charAt(0).toUpperCase() }}</span>
-                <div class="org-text">
-                    <b>{{ me.realName || me.username || '未登录' }}</b>
-                    <small>{{ roleText }}</small>
-                </div>
-                <span class="org-chev"><h-ic n="updown"></h-ic></span>
-            </div>
-        </div>
-    </aside>
-
-    <!-- ============================ 主区域 ============================ -->
-    <div class="main">
-        <header class="topbar">
-            <div class="greet">
-                <h1>{{ greeting }}，<em>{{ me.realName || me.username || '同事' }}</em> <span class="wave">👋</span></h1>
-                <span class="sub">{{ todayLabel }}</span>
-            </div>
-
-            <div class="top-actions">
-                <div class="search">
-                    <span class="ic"><h-ic n="search"></h-ic></span>
-                    <input id="globalSearch" v-model="q" placeholder="搜索同事姓名"
-                           @focus="searchFocused = true" @keyup.esc="q = ''">
-                    <kbd>⌘ K</kbd>
-                    <div class="search-pop" v-if="searchFocused && q">
-                        <div class="row" v-for="u in searchResults" :key="u.id" @click="pickSearchUser(u)">
-                            <span class="ava" :style="avaStyle(u)">
-                                <img v-if="u.avatar" :src="u.avatar" alt="">
-                                <span v-else>{{ initial(u) }}</span>
-                            </span>
-                            <div style="flex:1;min-width:0">
-                                <div class="u-name">{{ u.realName || u.username }}</div>
-                                <div class="u-sub">{{ deptNameOf(u) }} · {{ postNameOf(u) }}</div>
-                            </div>
-                        </div>
-                        <div class="empty" v-if="!searchResults.length">没有匹配的同事</div>
-                    </div>
-                </div>
-
-                <div class="pop-host" style="position:relative">
-                    <button class="icon-btn" title="待审批提醒" @click="notifOpen = !notifOpen; orgMenuOpen = false">
-                        <h-ic n="bell"></h-ic>
-                        <span class="badge" v-if="pendingCount">{{ pendingCount > 9 ? '9+' : pendingCount }}</span>
-                    </button>
-                    <div class="popover" v-if="notifOpen">
-                        <div class="pop-h">
-                            <span>我的待审批</span>
-                            <span class="pill pill-amber pill-lg">{{ pendingCount }} 条</span>
-                        </div>
-                        <div class="pop-list">
-                            <div class="pop-row" v-for="(p, i) in pendingList.slice(0, 6)" :key="i"
-                                 @click="notifOpen = false; go('time', 'overtime')">
-                                <span class="pill pill-plain">{{ p.kind }}</span>
-                                <div class="pr-main">
-                                    <div class="pr-t">{{ p.title }}</div>
-                                    <div class="pr-s">{{ p.who }} · {{ p.time }}</div>
-                                </div>
-                            </div>
-                            <div class="empty" v-if="!pendingList.length" style="padding:18px;text-align:center;color:#969BA3;font-size:11.5px">
-                                暂无待审批事项
-                            </div>
-                        </div>
-                    </div>
-                </div>
-
-                <button class="icon-btn" title="新建加班申请" @click="openOtForm()">
-                    <h-ic n="plus"></h-ic>
+            <nav class="rail-nav">
+                <button class="rail-btn" :class="{ active: page === 'home' }"
+                        data-tip="工作台" @click="go('home')">
+                    <svg viewBox="0 0 24 24">
+                        <rect x="3.5" y="3.5" width="7" height="7" rx="2"></rect>
+                        <rect x="13.5" y="3.5" width="7" height="7" rx="2"></rect>
+                        <rect x="3.5" y="13.5" width="7" height="7" rx="2"></rect>
+                        <rect x="13.5" y="13.5" width="7" height="7" rx="2"></rect>
+                    </svg>
                 </button>
 
-                <div class="vline"></div>
-
-                <button class="ai-btn" @click="aiOpen = true">
-                    <span class="ic spark"><h-ic n="spark"></h-ic></span>
-                    <span>试试 HRM AI</span>
+                <button class="rail-btn" :class="{ active: page === 'apply' }"
+                        data-tip="我的申请" @click="go('apply')">
+                    <svg viewBox="0 0 24 24">
+                        <path d="M7 3.8h7.5L18.5 8v12.2H7z"></path>
+                        <path d="M14.2 3.8V8h4.3"></path>
+                        <path d="M9.8 12.4h5.8M9.8 16h4"></path>
+                    </svg>
                 </button>
-            </div>
-        </header>
 
-        <div class="content">
-            <div v-if="offline" class="notice-bar">
+                <button class="rail-btn" :class="{ active: page === 'attendance' }"
+                        data-tip="我的考勤" @click="go('attendance')">
+                    <svg viewBox="0 0 24 24">
+                        <circle cx="12" cy="12" r="8.2"></circle>
+                        <path d="M12 7.6V12l3 1.9"></path>
+                    </svg>
+                </button>
+
+                <button class="rail-btn" :class="{ active: page === 'org' }"
+                        data-tip="组织架构" @click="go('org')">
+                    <svg viewBox="0 0 24 24">
+                        <rect x="9" y="3.6" width="6" height="5" rx="1.6"></rect>
+                        <rect x="3.2" y="15.4" width="6" height="5" rx="1.6"></rect>
+                        <rect x="14.8" y="15.4" width="6" height="5" rx="1.6"></rect>
+                        <path d="M12 8.6v3.4M6.2 15.4v-3.4h11.6v3.4"></path>
+                    </svg>
+                </button>
+
+                <button class="rail-btn" :class="{ active: page === 'profile' }"
+                        data-tip="我的资料" @click="go('profile')">
+                    <svg viewBox="0 0 24 24">
+                        <circle cx="12" cy="8.4" r="3.6"></circle>
+                        <path d="M4.8 20c.6-3.9 3.5-5.9 7.2-5.9s6.6 2 7.2 5.9"></path>
+                    </svg>
+                </button>
+
+                <button class="rail-btn" :class="{ active: msgDrawer }"
+                        data-tip="消息中心" @click="openMessages">
+                    <svg viewBox="0 0 24 24">
+                        <rect x="3.6" y="5.8" width="16.8" height="12.4" rx="2.2"></rect>
+                        <path d="M3.6 8l8.4 5 8.4-5"></path>
+                    </svg>
+                    <span v-if="msgUnread > 0" class="rail-badge">{{ msgUnread > 99 ? '99+' : msgUnread }}</span>
+                </button>
+            </nav>
+
+            <div class="rail-foot">
+                <div class="rail-ava" title="我的资料" @click="go('profile')">
+                    <img v-if="me.avatar" :src="me.avatar" alt="">
+                    <span v-else>{{ initials }}</span>
+                </div>
+            </div>
+        </aside>
+
+        <!-- ================= 主区 ================= -->
+        <main class="page">
+
+            <!-- 顶部问候 -->
+            <header class="hero">
                 <div>
-                    <strong>未连接到后端服务</strong>
-                    <span>请确认 hrm-client 已在 8080 端口启动，数据库可访问；当前页面只展示空数据。</span>
+                    <div class="hero-date">{{ todayText }}</div>
+                    <h1 class="hero-title">{{ greeting }}，{{ me.realName || '同事' }}</h1>
                 </div>
-                <button class="btn btn-sm" @click="loadCore">重新连接</button>
-            </div>
 
-            <!-- ======================= 工作台 ======================= -->
-            <section v-if="isActive('dashboard')">
-                <div class="dash">
-                    <div class="dash-col">
-                        <!-- 日程 -->
-                        <div class="card">
-                            <div class="card-h">
-                                <div>
-                                    <div class="card-title">日程</div>
-                                    <div class="card-sub">加班与出差申请的时间安排</div>
-                                </div>
-                                <button class="btn btn-dark btn-sm" @click="openOtForm()">
-                                    <h-ic n="plus"></h-ic> 新建申请
+                <div class="hero-right">
+                    <div class="ask-wrap">
+                        <div class="ask">
+                            <input v-model="askText" placeholder="问点什么，比如：我这个月加了多少班"
+                                   @focus="askOpen = true" @blur="closeAskLater">
+                            <kbd>⏎</kbd>
+                        </div>
+                        <transition name="fade">
+                            <div class="ask-pop" v-if="askOpen">
+                                <div class="cap">试试这样问</div>
+                                <button v-for="q in askSamples" :key="q.q"
+                                        @mousedown.prevent="askRun(q)">
+                                    <i>›</i>{{ q.q }}
                                 </button>
                             </div>
-
-                            <div class="monthbar">
-                                <button @click="shiftWeek(-7)"><h-ic n="left"></h-ic></button>
-                                <span>{{ weekTitle }}</span>
-                                <button @click="shiftWeek(7)"><h-ic n="right"></h-ic></button>
-                            </div>
-
-                            <div class="week">
-                                <div v-for="d in weekDays" :key="d.key"
-                                     class="wd" :class="{ sel: d.key === selDay, has: d.has }"
-                                     @click="selDay = d.key">
-                                    <span class="wl">{{ d.w }}</span>
-                                    <span class="wn" :class="{ today: d.today }">{{ d.n }}</span>
-                                    <span class="wd-dot"></span>
-                                </div>
-                            </div>
-
-                            <div class="sched-date">{{ selDayLabel }}</div>
-
-                            <div v-for="(it, idx) in dayItems" :key="idx" class="ev" :class="it.type">
-                                <div class="ev-top">
-                                    <div style="min-width:0">
-                                        <div class="ev-title">{{ it.title }}</div>
-                                        <div class="ev-desc">{{ it.desc }}</div>
-                                    </div>
-                                    <button class="more" @click="it.type === 'ot' ? openOtDetail(it.raw) : openTrip(it.raw)">···</button>
-                                </div>
-                                <div class="ev-foot">
-                                    <span class="ev-time">{{ it.time }}</span>
-                                    <span class="pill pill-lg" :class="it.tone"><i></i>{{ it.status }}</span>
-                                </div>
-                            </div>
-
-                            <div class="empty-sm" v-if="!dayItems.length">这一天还没有安排</div>
-
-                            <div class="sched-more">
-                                <button class="btn btn-ghost btn-sm" @click="go('time', 'overtime')">查看全部申请 ›</button>
-                            </div>
-                        </div>
-
-                        <!-- 人员构成 -->
-                        <div class="card">
-                            <div class="card-h">
-                                <span class="card-title">我的申请构成</span>
-                                <button class="more">···</button>
-                            </div>
-                            <div class="emp-status-card" v-for="s in employment" :key="s.name">
-                                <div class="es-name">{{ s.name }}</div>
-                                <div class="dotline">
-                                    <span v-for="i in 30" :key="i" class="seg-i"
-                                          :class="[{ on: i <= s.dots }, s.color]"></span>
-                                </div>
-                                <div class="es-foot">
-                                    <div class="es-num">{{ s.count }}<small>条</small></div>
-                                    <div class="es-pct">{{ s.pct }}%</div>
-                                </div>
-                            </div>
-                        </div>
+                        </transition>
                     </div>
 
-                    <div class="dash-col">
-                        <!-- 趋势 -->
-                        <div class="card">
-                            <div class="card-h">
-                                <div>
-                                    <div class="card-title">申请趋势</div>
-                                    <div class="card-sub">按开始时间所在月份统计</div>
-                                </div>
-                                <div style="display:flex;gap:8px">
-                                    <select class="sel sel-sm" style="width:104px" v-model="chartRange">
-                                        <option value="3">近 3 个月</option>
-                                        <option value="6">近 6 个月</option>
-                                        <option value="12">近 12 个月</option>
-                                    </select>
-                                </div>
-                            </div>
-                            <div class="chart-box">
-                                <div class="chart">
-                                    <div class="baseline"></div>
-                                    <div class="bars">
-                                        <div class="bcol" v-for="m in chartData" :key="m.key">
-                                            <div class="bgroup">
-                                                <span class="bar green" :class="{ zero: !m.ot }"
-                                                      :style="{ height: m.h1 + '%' }"
-                                                      :title="m.label + ' 加班 ' + m.ot + ' 条'"></span>
-                                                <span class="bar orange" :class="{ zero: !m.trip }"
-                                                      :style="{ height: m.h2 + '%' }"
-                                                      :title="m.label + ' 出差 ' + m.trip + ' 条'"></span>
-                                            </div>
-                                            <span class="blabel">{{ m.label }}</span>
-                                        </div>
-                                    </div>
-                                </div>
-                                <div class="legend">
-                                    <span><i style="background:var(--green)"></i>加班</span>
-                                    <span><i style="background:var(--amber)"></i>出差</span>
-                                </div>
-                            </div>
-                        </div>
+                    <div class="hero-bell" :class="{ 'has-dot': msgUnread > 0 }"
+                         @click="openMessages" title="消息中心">
+                        <svg viewBox="0 0 24 24">
+                            <path d="M6.5 17.5h11l-1.2-2.2V11a4.3 4.3 0 0 0-8.6 0v4.3z"></path>
+                            <path d="M10 20a2 2 0 0 0 4 0"></path>
+                        </svg>
+                        <span v-if="msgUnread > 0" class="bell-badge">{{ msgUnread > 9 ? '9+' : msgUnread }}</span>
+                    </div>
 
-                        <!-- 三张指标卡 -->
-                        <div class="stats">
-                            <div class="card stat" v-for="s in stats" :key="s.label">
-                                <div class="stat-top">
-                                    <span class="stat-ic"><h-ic :n="s.icon"></h-ic></span>
-                                    <button class="more">···</button>
-                                </div>
-                                <div class="stat-num">
-                                    <b>{{ s.value }}</b>
-                                    <span class="delta up">+{{ s.delta }}</span>
-                                </div>
-                                <div class="stat-foot">
-                                    <span class="stat-label">{{ s.label }}</span>
-                                    <span class="stat-vs">{{ s.unit }}</span>
-                                </div>
-                            </div>
-                        </div>
-
-                        <!-- 打卡快捷卡片 -->
-                        <div class="card clock-card">
-                            <div class="clock-main">
-                                <div class="clock-left">
-                                    <div class="clock-time">{{ clockDisplay }}</div>
-                                    <div class="clock-meta">
-                                        <span class="clock-date">{{ clockDateLabel }}</span>
-                                        <template v-if="attendanceToday">
-                                            <span class="pill" :class="attendanceToday.status === 'NORMAL' ? 'pill-green' : (attendanceToday.status === 'LATE' || attendanceToday.status === 'EARLY' ? 'pill-amber' : 'pill-gray')">
-                                                <i></i>{{ attendanceToday.status === 'NORMAL' ? '正常' : (attendanceToday.status === 'LATE' ? '迟到' : (attendanceToday.status === 'EARLY' ? '早退' : '—')) }}
-                                            </span>
-                                        </template>
-                                        <template v-else>
-                                            <span class="pill pill-plain"><i></i>待打卡</span>
-                                        </template>
-                                    </div>
-                                </div>
-                                <div class="clock-center">
-                                    <button class="clock-btn" :disabled="!canClock" @click="doClock($event)" :class="{ secondary: nextClockType === 'OUT' }">
-                                        <span class="ic"><h-ic :n="nextClockType === 'OUT' ? 'logout' : 'hold'"></h-ic></span>
-                                        <span v-if="clockLoading">打卡中…</span>
-                                        <span v-else>{{ clockDoneCount >= 4 ? '已完成' : (nextClockType === 'IN' ? '上班打卡' : (nextClockType === 'OUT' ? '下班打卡' : '打卡')) }}</span>
-                                    </button>
-                                    <div class="clock-next">{{ clockNextTip }}<b v-if="clockDoneCount < 4"> · 已打 {{ clockDoneCount }}/4</b></div>
-                                </div>
-                                <div class="clock-right">
-                                    <div class="clock-row-label">今日打卡记录</div>
-                                    <div class="clock-slots">
-                                        <div class="clock-slot" :class="slot.done ? 'done' : 'pending'" v-for="slot in clockSlots" :key="slot.seq">
-                                            <div class="slot-type"><span class="dot"></span>{{ slot.label }}</div>
-                                            <div class="slot-time">{{ slot.done ? slot.time : '--:--' }}</div>
-                                            <div class="slot-remark" v-if="slot.done">{{ slot.remark }}</div>
-                                            <div class="slot-remark" v-else>{{ slot.isNext ? '下一次' : '待打卡' }}</div>
-                                        </div>
-                                    </div>
-                                    <div class="clock-status-bar" v-if="attendanceToday">
-                                        <span class="pill pill-plain" v-if="attendanceToday.lateMinute"><i></i>迟到 {{ attendanceToday.lateMinute }} 分钟</span>
-                                        <span class="pill pill-plain" v-if="attendanceToday.earlyMinute"><i></i>早退 {{ attendanceToday.earlyMinute }} 分钟</span>
-                                        <span class="pill pill-plain" v-if="attendanceToday.absentDays"><i></i>缺卡 {{ attendanceToday.absentDays }} 次</span>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-
-                        <!-- 员工表 -->
-                        <div class="card">
-                            <div class="card-h">
-                                <span class="card-title">通讯录</span>
-                                <div style="display:flex;gap:8px;align-items:center">
-                                    <div class="mini-search">
-                                        <span class="ic"><h-ic n="search"></h-ic></span>
-                                        <input v-model="empSearch" placeholder="搜索姓名 / 工号">
-                                    </div>
-                                    <select class="sel sel-sm" style="width:108px" v-model="empStatus">
-                                        <option value="">全部状态</option>
-                                        <option value="1">在职</option>
-                                        <option value="probation">试用</option>
-                                        <option value="resign">离职</option>
-                                        <option value="0">停用</option>
-                                    </select>
-                                    <button class="btn btn-sm" @click="go('members', 'roster')">
-                                        <h-ic n="filter"></h-ic> 全部
-                                    </button>
-                                </div>
-                            </div>
-                            <div class="table-wrap">
-                                <table class="tbl">
-                                    <thead>
-                                    <tr>
-                                        <th>员工姓名 <span class="sort"><h-ic n="updown"></h-ic></span></th>
-                                        <th>部门 / 岗位 <span class="sort"><h-ic n="updown"></h-ic></span></th>
-                                        <th>邮箱 <span class="sort"><h-ic n="updown"></h-ic></span></th>
-                                        <th>状态 <span class="sort"><h-ic n="updown"></h-ic></span></th>
-                                        <th class="c-more"></th>
-                                    </tr>
-                                    </thead>
-                                    <tbody>
-                                    <tr v-for="u in dashUsers" :key="u.id" @click="openMember(u)">
-                                        <td>
-                                            <div class="u-cell">
-                                                <span class="ava" :style="avaStyle(u)">
-                                                    <img v-if="u.avatar" :src="u.avatar" alt="">
-                                                    <span v-else>{{ initial(u) }}</span>
-                                                </span>
-                                                <div class="u-text">
-                                                    <div class="u-name">{{ u.realName || u.username }}</div>
-                                                    <div class="u-sub">#{{ u.empNo || u.id }}</div>
-                                                </div>
-                                            </div>
-                                        </td>
-                                        <td>{{ deptNameOf(u) }} <span class="muted">· {{ postNameOf(u) }}</span></td>
-                                        <td class="muted">{{ u.email || '—' }}</td>
-                                        <td><span class="pill" :class="empInfo(u).tone"><i></i>{{ empInfo(u).text }}</span></td>
-                                        <td class="c-more"><button class="more" @click.stop="openMember(u)">···</button></td>
-                                    </tr>
-                                    </tbody>
-                                </table>
-                                <div class="empty-sm" v-if="!dashUsers.length">没有匹配的员工</div>
-                            </div>
-                        </div>
+                    <div class="hero-ava" :class="{ 'has-dot': pendingCount > 0 }"
+                         @click="go('profile')">
+                        <img v-if="me.avatar" :src="me.avatar" alt="">
+                        <span v-else>{{ initials }}</span>
                     </div>
                 </div>
-            </section>
+            </header>
 
-            <!-- ======================= 成员 ======================= -->
-            <section v-else-if="isActive('members')">
-                <div class="page-head">
-                    <div>
-                        <h2>通讯录</h2>
-                        <div class="desc">只读查看同事的姓名、部门与岗位；手机号、邮箱、工号等属于人事信息，仅在管理端可见</div>
+            <!-- ==================== 工作台 ==================== -->
+            <section v-if="page === 'home'" class="grid">
+
+                <!-- 今日简报 -->
+                <div class="card c-brief">
+                    <div class="brief-top">
+                        <span class="brief-ico">
+                            <svg viewBox="0 0 24 24">
+                                <path d="M12 2.6l1.9 5.3 5.5 1.9-5.5 1.9L12 17l-1.9-5.3L4.6 9.8l5.5-1.9z"></path>
+                            </svg>
+                        </span>
+                        <span class="brief-meta"><b>今日简报</b> · {{ nowTime }}</span>
+                    </div>
+
+                    <p class="brief-text">
+                        今天有 <em>{{ briefHead }}</em>。{{ briefTail }}
+                    </p>
+
+                    <div class="brief-foot">
+                        <button class="pill ghost" @click="go('attendance')">我今天打卡了吗</button>
+                        <button class="pill ghost" @click="go('apply')">这个月加了多少班</button>
+                        <button class="pill ghost" @click="go('profile')">我的入职信息</button>
+                        <span class="spacer"></span>
+                        <a class="brief-more" @click="go('apply')">查看全部记录 →</a>
                     </div>
                 </div>
 
-                <div class="card">
-                    <div class="tabs">
-                        <button :class="{ on: sub === 'roster' || !sub }" @click="go('members', 'roster')">员工名册</button>
-                        <button :class="{ on: sub === 'org' }" @click="go('members', 'org')">组织架构</button>
+                <!-- 待我处理 -->
+                <div class="card c-approve">
+                    <div class="card-head">
+                        <div>
+                            <div class="card-title">待我处理</div>
+                            <div class="card-sub">{{ pendingCount }} 项 · 需要你补充或确认</div>
+                        </div>
+                        <span class="spacer"></span>
+                        <span class="pill purple" v-if="pendingCount">今天就办</span>
                     </div>
 
-                    <!-- 名册 -->
-                    <div v-if="sub !== 'org'">
-                        <div class="list-toolbar">
-                            <div class="mini-search" style="min-width:210px">
-                                <span class="ic"><h-ic n="search"></h-ic></span>
-                                <input v-model="memberQuery" placeholder="搜索同事姓名" @keyup.enter="loadMembers(1)">
-                            </div>
-                            <button class="btn btn-sm" @click="loadMembers(1)">查询</button>
-                            <span class="spacer"></span>
-                            <span style="font-size:11px;color:#969BA3">共 {{ memberTotal }} 位同事</span>
-                        </div>
-
-                        <div class="table-wrap">
-                            <table class="tbl">
-                                <thead>
-                                <tr>
-                                    <th>员工 <span class="sort"><h-ic n="updown"></h-ic></span></th>
-                                    <th>部门 / 岗位</th>
-                                    <th>在职状态</th>
-                                    <th class="c-actions">详情</th>
-                                </tr>
-                                </thead>
-                                <tbody>
-                                <tr v-for="u in memberRows" :key="u.id">
-                                    <td>
-                                        <div class="u-cell">
-                                            <span class="ava" :style="avaStyle(u)">
-                                                <img v-if="u.avatar" :src="u.avatar" alt="">
-                                                <span v-else>{{ initial(u) }}</span>
-                                            </span>
-                                            <div class="u-text">
-                                                <div class="u-name">{{ u.realName || u.username }}</div>
-                                            </div>
-                                        </div>
-                                    </td>
-                                    <td>{{ deptNameOf(u) }} <span class="muted">· {{ postNameOf(u) }}</span></td>
-                                    <td><span class="pill" :class="empInfo(u).tone"><i></i>{{ empInfo(u).text }}</span></td>
-                                    <td class="c-actions">
-                                        <button class="btn-text" title="查看详情" @click="openMember(u)"><h-ic n="search"></h-ic></button>
-                                    </td>
-                                </tr>
-                                </tbody>
-                            </table>
-                            <div class="empty-sm" v-if="memberLoading">正在加载员工数据…</div>
-                            <div class="empty-sm" v-else-if="!memberRows.length">没有符合条件的员工</div>
-                        </div>
-
-                        <div style="padding:0 16px 14px">
-                            <div class="pager">
-                                <span>第 {{ memberPage }} / {{ memberPages }} 页</span>
-                                <div class="pages">
-                                    <button :disabled="memberPage <= 1" @click="loadMembers(memberPage - 1)">‹</button>
-                                    <button v-for="p in decidePager(memberPage, memberPages)" :key="p"
-                                            :class="{ on: p === memberPage }" @click="loadMembers(p)">{{ p }}</button>
-                                    <button :disabled="memberPage >= memberPages" @click="loadMembers(memberPage + 1)">›</button>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- 组织架构 -->
-                    <div v-else>
-                        <div class="list-toolbar">
-                            <span style="font-size:11.5px;color:#969BA3">
-                                共 {{ depts.length }} 个部门 / {{ posts.length }} 个岗位
+                    <div class="approve-item" v-if="firstPending">
+                        <div class="approve-top">
+                            <span class="approve-ico" :style="{ background: firstPending.bg, color: firstPending.fg }">
+                                {{ firstPending.mark }}
                             </span>
+                            <div style="min-width:0">
+                                <div class="approve-title">{{ firstPending.title }}</div>
+                                <div class="approve-desc">{{ firstPending.desc }}</div>
+                            </div>
                         </div>
-                        <div class="dept-grid">
-                            <div class="dept-card" v-for="d in deptCards" :key="d.id">
-                                <div class="d-name">{{ d.name }}</div>
-                                <div class="d-meta">
-                                    <span>共 {{ d.count }} 位成员</span>
-                                </div>
-                                <div class="d-foot">
-                                    <div class="avatar-row">
-                                        <span class="ava" v-for="m in d.members" :key="m.id" :style="avaStyle(m)">
-                                            <img v-if="m.avatar" :src="m.avatar" alt="">
-                                            <span v-else>{{ initial(m) }}</span>
-                                        </span>
-                                        <span class="more-n" v-if="d.count > 3">+{{ d.count - 3 }}</span>
-                                        <span class="more-n" v-if="!d.count">暂无成员</span>
-                                    </div>
-                                    <span class="pill pill-plain pill-lg">{{ d.count }} 人</span>
-                                </div>
-                            </div>
-                            <div class="empty-sm" v-if="!deptCards.length" style="grid-column:1/-1">
-                                暂无部门数据（接口 /system/dept/list 未返回记录）
-                            </div>
+                        <div class="approve-btns">
+                            <button class="btn btn-dark" @click="go(firstPending.go)">去处理</button>
+                            <button class="btn btn-soft" @click="go('apply')">先看看</button>
+                        </div>
+                    </div>
+
+                    <div class="empty" v-else style="padding:32px 0">
+                        <b>暂时没有待办</b>
+                        今天的申请都处理完了
+                    </div>
+
+                    <div class="approve-foot" v-if="pendingCount > 1">
+                        +{{ pendingCount - 1 }} 项 · {{ pendingRestText }}
+                    </div>
+                </div>
+
+                <!-- 本月出勤 -->
+                <div class="card stat stat-green c-green">
+                    <div class="stat-head">
+                        <span class="stat-label">本月出勤</span>
+                        <button class="stat-arrow" @click="go('attendance')">
+                            <svg viewBox="0 0 24 24"><path d="M7 17L17 7M9 7h8v8"></path></svg>
+                        </button>
+                    </div>
+                    <div class="stat-main">
+                        <div class="stat-value">{{ attendDays }}<small>天</small></div>
+                        <div class="stat-ring" v-html="attendRing"></div>
+                    </div>
+                    <div class="stat-foot">
+                        <span class="stat-pill">{{ attendPill }}</span>
+                        <span class="stat-note">应出勤 {{ shouldDays }} 天</span>
+                    </div>
+                </div>
+
+                <!-- 本月加班 -->
+                <div class="card stat stat-orange c-orange">
+                    <div class="stat-head">
+                        <span class="stat-label">本月加班</span>
+                        <button class="stat-arrow" @click="go('apply')">
+                            <svg viewBox="0 0 24 24"><path d="M7 17L17 7M9 7h8v8"></path></svg>
+                        </button>
+                    </div>
+                    <div class="stat-main">
+                        <div class="stat-value">{{ overtimeHoursText }}<small>h</small></div>
+                        <div class="stat-chart" v-html="otSpark"></div>
+                    </div>
+                    <div class="stat-foot">
+                        <span class="stat-pill">{{ otPill }}</span>
+                        <span class="stat-note">近 5 周</span>
+                    </div>
+                </div>
+
+                <!-- 今日考勤 -->
+                <div class="card c-schedule">
+                    <div class="sched-head">
+                        <div>
+                            <div class="card-title">今日考勤</div>
+                            <div class="card-sub">08:00 – 22:00 · {{ todayLogs.length }} 次打卡</div>
+                        </div>
+                        <span class="pill green" v-if="hasClockedIn">
+                            <span class="dot-live"></span>已上班打卡
+                        </span>
+                        <span class="pill amber" v-else>尚未打卡</span>
+                        <span class="spacer"></span>
+                        <button class="pill ghost" @click="go('attendance')">考勤详情</button>
+                    </div>
+
+                    <div class="timeline">
+                        <div class="tl-grid"></div>
+
+                        <div v-if="workSpan" class="tl-slot work"
+                             :style="{ left: workSpan.left + '%', width: workSpan.width + '%' }">
+                            在岗 {{ workSpan.label }}
+                        </div>
+                        <div v-if="otSpan" class="tl-slot ot"
+                             :style="{ left: otSpan.left + '%', width: otSpan.width + '%' }">
+                            加班 {{ otSpan.label }}
                         </div>
 
-                        <div class="table-wrap">
-                            <table class="tbl">
-                                <thead>
-                                <tr>
-                                    <th>岗位</th>
-                                    <th>岗位描述</th>
-                                    <th class="c-actions">在岗人数</th>
-                                </tr>
-                                </thead>
-                                <tbody>
-                                <tr v-for="p in postRows" :key="p.id">
-                                    <td style="font-weight:600">{{ p.name }}</td>
-                                    <td class="muted">{{ p.desc }}</td>
-                                    <td class="c-actions muted">{{ p.count }} 人</td>
-                                </tr>
-                                </tbody>
-                            </table>
-                            <div class="empty-sm" v-if="!postRows.length">暂无岗位数据（接口 /system/post/list 未返回记录）</div>
+                        <div class="tl-now" :style="{ left: nowPercent + '%' }"></div>
+
+                        <div class="tl-marks">
+                            <span>8:00</span><span>11:00</span><span>14:00</span>
+                            <span>17:00</span><span>20:00</span><span>22:00</span>
                         </div>
+                    </div>
+
+                    <div class="sched-foot">
+                        <span class="sched-time">{{ lastClockTime || '--:--' }}</span>
+                        <div class="sched-next">
+                            <b>{{ scheduleTitle }}</b>
+                            <small>{{ scheduleSub }}</small>
+                        </div>
+                        <span class="spacer"></span>
+                        <span class="pill gray">{{ todayWorkHours }}h 工时</span>
+                    </div>
+                </div>
+
+                <!-- 我的申请 -->
+                <div class="card c-priorities">
+                    <div class="card-head">
+                        <div>
+                            <div class="card-title">我的申请</div>
+                            <div class="card-sub">{{ passedCount }} 条已通过 · 共 {{ allApplyCount }} 条记录</div>
+                        </div>
+                        <span class="spacer"></span>
+                        <button class="pill" @click="go('apply')">查看全部</button>
+                    </div>
+
+                    <div v-if="recentApplies.length">
+                        <div class="list-row" v-for="(r, i) in recentApplies" :key="'r' + i"
+                             :class="{ 'row-done': r.done }">
+                            <span class="row-mark" :class="{ done: r.done }">
+                                <svg v-if="r.done" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7"></path></svg>
+                            </span>
+                            <div class="row-body">
+                                <div class="row-title">{{ r.title }}</div>
+                                <div class="row-sub">{{ r.sub }}</div>
+                            </div>
+                            <div class="row-actions">
+                                <span class="pill" :class="r.tone">{{ r.status }}</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="empty" v-else>
+                        <b>还没有提交过申请</b>
+                        加班、出差、请假、补卡都可以在这里发起
+                    </div>
+                </div>
+
+                <!-- 快速办理 -->
+                <div class="card c-team">
+                    <div class="card-head">
+                        <div>
+                            <div class="card-title">快速办理</div>
+                            <div class="card-sub">常用人事事务</div>
+                        </div>
+                        <span class="spacer"></span>
+                        <span class="pill">4 类</span>
+                    </div>
+
+                    <div class="mini-grid">
+                        <button class="mini" v-for="q in quickEntries" :key="q.key" @click="openCreate(q.key)">
+                            <span class="mini-ico" :style="{ background: q.bg, color: q.fg }">{{ q.mark }}</span>
+                            <span>
+                                <b>{{ q.name }}</b>
+                                <small>{{ q.desc }}</small>
+                            </span>
+                        </button>
+                    </div>
+
+                    <div class="sched-foot" style="margin-top:12px">
+                        <div class="sched-next">
+                            <b>出差申请</b>
+                            <small>在「我的申请」里切换标签发起</small>
+                        </div>
+                        <span class="spacer"></span>
+                        <button class="pill ghost" @click="go('apply')">前往 →</button>
                     </div>
                 </div>
             </section>
 
-            <!-- ======================= 我的申请 ======================= -->
-            <section v-else-if="isActive('time')">
-                <div class="page-head">
+            <!-- ==================== 我的申请 ==================== -->
+            <section v-else-if="page === 'apply'" class="panel">
+                <div class="panel-head">
                     <div>
-                        <h2>我的申请</h2>
-                        <div class="desc">加班 / 出差均可提交、编辑、撤销，审批通过后自动联动考勤状态</div>
+                        <div class="panel-title">我的申请</div>
+                        <div class="card-sub">只显示你本人提交的记录</div>
                     </div>
-                    <div class="acts">
-                        <button v-if="sub !== 'trips'" class="btn btn-dark btn-sm" @click="openOtForm()">
-                            <h-ic n="plus"></h-ic> 新建加班申请
-                        </button>
-                        <button v-if="sub === 'trips'" class="btn btn-dark btn-sm" @click="openTripForm()">
-                            <h-ic n="plus"></h-ic> 新建出差申请
-                        </button>
-                    </div>
+                    <span class="spacer"></span>
+                    <button class="pill solid" @click="openCreate(applyTab)">＋ 新建{{ applyTabName }}</button>
                 </div>
 
-                <div class="card">
+                <div class="panel-head">
                     <div class="tabs">
-                        <button :class="{ on: sub === 'overtime' || !sub }" @click="go('time', 'overtime')">加班申请</button>
-                        <button :class="{ on: sub === 'trips' }" @click="go('time', 'trips')">出差记录</button>
+                        <button v-for="t in applyTabs" :key="t.key" class="tab"
+                                :class="{ on: applyTab === t.key }" @click="switchApplyTab(t.key)">
+                            {{ t.name }}
+                            <template v-if="t.count">· {{ t.count }}</template>
+                        </button>
                     </div>
+                    <span class="spacer"></span>
+                    <span class="pill gray">共 {{ currentList.length }} 条</span>
+                </div>
 
-                    <!-- 加班 -->
-                    <div v-if="sub !== 'trips'">
-                        <div class="list-toolbar">
-                            <div class="seg">
-                                <button :class="{ on: otScope === 'mine' }" @click="otScope = 'mine'">我的申请</button>
-                                <button :class="{ on: otScope === 'all' }" @click="otScope = 'all'">全部记录</button>
-                            </div>
-                            <select class="sel sel-sm" style="width:112px" v-model="otStatus">
-                                <option value="">全部状态</option>
-                                <option value="pending">待审批</option>
-                                <option value="approved">已通过</option>
-                                <option value="rejected">已驳回</option>
-                            </select>
-                            <span class="spacer"></span>
-                            <span style="font-size:11px;color:#969BA3">共 {{ otRows.length }} 条</span>
-                        </div>
+                <div class="table-wrap" v-if="currentList.length">
+                    <table class="table">
+                        <thead>
+                        <tr>
+                            <th style="width:34%">标题</th>
+                            <th>时间</th>
+                            <th>{{ applyTab === 'overtime' ? '时长' : (applyTab === 'trip' ? '天数' : (applyTab === 'leave' ? '请假天数' : '补卡类型')) }}</th>
+                            <th>状态</th>
+                            <th style="width:150px">操作</th>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        <tr v-for="(row, i) in currentList" :key="'ap' + i">
+                            <td>
+                                <div style="font-weight:500">{{ row.title }}</div>
+                                <div class="muted" style="font-size:10.5px">{{ row.extra }}</div>
+                            </td>
+                            <td class="num muted">{{ row.range }}</td>
+                            <td class="num">{{ row.metric }}</td>
+                            <td><span class="pill" :class="row.tone">{{ row.status }}</span></td>
+                            <td>
+                                <button class="pill ghost" @click="openDetail(row)">详情</button>
+                                <button class="pill" v-if="row.reeditable"
+                                        style="margin-left:6px" @click="openReedit(row)">编辑</button>
+                                <button class="pill" v-if="row.cancelable && applyTab === 'overtime'"
+                                        style="margin-left:6px" @click="cancelOvertime(row)">撤回</button>
+                                <button class="pill" v-if="row.cancelable && applyTab === 'trip'"
+                                        style="margin-left:6px" @click="cancelTrip(row)">撤回</button>
+                            </td>
+                        </tr>
+                        </tbody>
+                    </table>
+                </div>
 
-                        <div class="table-wrap">
-                            <table class="tbl">
-                                <thead>
-                                <tr>
-                                    <th>申请标题</th>
-                                    <th>申请人</th>
-                                    <th>开始 / 结束</th>
-                                    <th>时长</th>
-                                    <th>地点</th>
-                                    <th>状态</th>
-                                    <th class="c-actions">操作</th>
-                                </tr>
-                                </thead>
-                                <tbody>
-                                <tr v-for="o in otRows" :key="o.id">
-                                    <td>
-                                        <div style="font-weight:600">{{ o.title || '加班申请' }}</div>
-                                        <div style="font-size:10px;color:#969BA3">#{{ o.id }} · {{ dtText(o.createTime) }}</div>
-                                    </td>
-                                    <td class="muted">{{ nameOf(o.userId) }}</td>
-                                    <td class="muted" style="font-variant-numeric:tabular-nums">
-                                        {{ dtText(o.startTime) }}<br>{{ dtText(o.endTime) }}
-                                    </td>
-                                    <td>{{ otHours(o) !== null ? otHours(o) + ' h' : '—' }}</td>
-                                    <td class="muted">{{ o.overtimeLocation || '—' }}</td>
-                                    <td><span class="pill" :class="auditInfo(o.auditStatus).tone"><i></i>{{ auditInfo(o.auditStatus).text }}</span></td>
-                                    <td class="c-actions">
-                                        <button class="btn-text" title="详情" @click="openOtDetail(o)"><h-ic n="search"></h-ic></button>
-                                        <button class="btn-text" title="编辑" v-if="auditInfo(o.auditStatus).key==='pending'" @click="openOtForm(o)"><h-ic n="edit"></h-ic></button>
-                                        <button class="btn-text" title="撤销" v-if="auditInfo(o.auditStatus).key==='pending'" @click="cancelOt(o)"><h-ic n="trash"></h-ic></button>
-                                    </td>
-                                </tr>
-                                </tbody>
-                            </table>
-                            <div class="empty-sm" v-if="!otRows.length">暂无加班申请记录，点击右上角「新建加班申请」开始。</div>
-                        </div>
-                    </div>
-
-                    <!-- 出差 -->
-                    <div v-else>
-                        <div class="list-toolbar">
-                            <select class="sel sel-sm" style="width:112px" v-model="tripStatus">
-                                <option value="">全部状态</option>
-                                <option value="pending">待审批</option>
-                                <option value="approved">已通过</option>
-                                <option value="rejected">已驳回</option>
-                            </select>
-                            <span class="spacer"></span>
-                            <span style="font-size:11px;color:#969BA3">共 {{ tripsTotal }} 条</span>
-                        </div>
-
-                        <div class="table-wrap">
-                            <table class="tbl">
-                                <thead>
-                                <tr>
-                                    <th>申请标题</th>
-                                    <th>申请人</th>
-                                    <th>目的地</th>
-                                    <th>交通</th>
-                                    <th>起止时间</th>
-                                    <th>天数</th>
-                                    <th>预估费用</th>
-                                    <th>状态</th>
-                                    <th class="c-actions">操作</th>
-                                </tr>
-                                </thead>
-                                <tbody>
-                                <tr v-for="t in tripRows" :key="t.id">
-                                    <td>
-                                        <div style="font-weight:600">{{ t.title || '出差记录' }}</div>
-                                        <div style="font-size:10px;color:#969BA3">#{{ t.id }} · {{ dtText(t.createTime) }}</div>
-                                    </td>
-                                    <td class="muted">{{ nameOf(t.userId) }}</td>
-                                    <td>{{ t.destination || '—' }}</td>
-                                    <td class="muted">{{ t.transportType || '—' }}</td>
-                                    <td class="muted" style="font-variant-numeric:tabular-nums">
-                                        {{ dtText(t.startTime) }}<br>{{ dtText(t.endTime) }}
-                                    </td>
-                                    <td>{{ t.totalDay !== null && t.totalDay !== undefined ? t.totalDay + ' 天' : '—' }}</td>
-                                    <td>{{ fmtMoney(t.totalFee) }}</td>
-                                    <td><span class="pill" :class="auditInfo(t.auditStatus).tone"><i></i>{{ auditInfo(t.auditStatus).text }}</span></td>
-                                    <td class="c-actions">
-                                        <button class="btn-text" title="详情" @click="openTrip(t)"><h-ic n="search"></h-ic></button>
-                                        <button class="btn-text" title="编辑" v-if="auditInfo(t.auditStatus).key==='pending'" @click="openTripForm(t)"><h-ic n="edit"></h-ic></button>
-                                        <button class="btn-text" title="撤销" v-if="auditInfo(t.auditStatus).key==='pending'" @click="cancelTrip(t)"><h-ic n="trash"></h-ic></button>
-                                    </td>
-                                </tr>
-                                </tbody>
-                            </table>
-                            <div class="empty-sm" v-if="tripsLoading">正在加载出差记录…</div>
-                            <div class="empty-sm" v-else-if="!tripRows.length">暂无我的出差记录</div>
-                        </div>
-
-                        <div style="padding:0 16px 14px">
-                            <div class="pager">
-                                <span>第 {{ tripsPage }} / {{ tripsPages }} 页</span>
-                                <div class="pages">
-                                    <button :disabled="tripsPage <= 1" @click="loadTrips(tripsPage - 1)">‹</button>
-                                    <button v-for="p in decidePager(tripsPage, tripsPages)" :key="p"
-                                            :class="{ on: p === tripsPage }" @click="loadTrips(p)">{{ p }}</button>
-                                    <button :disabled="tripsPage >= tripsPages" @click="loadTrips(tripsPage + 1)">›</button>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
+                <div class="empty" v-else>
+                    <b>还没有{{ applyTabName }}记录</b>
+                    点击右上角「新建」发起一条
                 </div>
             </section>
 
-            <!-- ======================= 考勤：月度记录 ======================= -->
-            <section v-else-if="isActive('attendance') && sub==='records'">
-                <div class="page-head">
-                    <div>
-                        <h2>考勤记录</h2>
-                        <div class="desc">按月查看考勤明细与统计汇总</div>
-                    </div>
-                </div>
-
-                <div class="card" style="margin-bottom:16px">
-                    <div class="card-h" style="align-items:center">
+            <!-- ==================== 我的考勤 ==================== -->
+            <section v-else-if="page === 'attendance'" class="grid">
+                <div class="panel" style="grid-column: span 12">
+                    <div class="panel-head">
                         <div>
-                            <div class="card-title">月度总览 · {{ attendanceMonth }}</div>
+                            <div class="panel-title">今日打卡</div>
+                            <div class="card-sub">{{ todayText }} · 上班 09:00 前，下班 18:00 后</div>
                         </div>
-                        <div style="display:flex;gap:8px;align-items:center">
-                            <button class="btn btn-sm" @click="shiftMonth(-1)">‹ 上月</button>
-                            <button class="btn btn-sm" @click="attendanceMonth = new Date().toISOString().slice(0,7); loadAttendanceMonth()">本月</button>
-                            <button class="btn btn-sm" @click="shiftMonth(1)">下月 ›</button>
-                        </div>
+                        <span class="spacer"></span>
+                        <span class="pill" :class="todayStatusTone">{{ todayStatusText }}</span>
                     </div>
 
-                    <div class="grid-4" v-if="attendanceSummary">
-                        <div class="stat-box">
-                            <div class="stat-label">考勤天数</div>
-                            <div class="stat-value">{{ attendanceSummary.totalDays ?? 0 }} 天</div>
-                        </div>
-                        <div class="stat-box">
-                            <div class="stat-label">正常</div>
-                            <div class="stat-value" style="color:#12AC5F">{{ attendanceSummary.normalDays ?? 0 }} 天</div>
-                        </div>
-                        <div class="stat-box">
-                            <div class="stat-label">迟到/早退</div>
-                            <div class="stat-value" style="color:#EF8C25">{{ (attendanceSummary.lateDays ?? 0) + (attendanceSummary.earlyDays ?? 0) }} 天</div>
-                        </div>
-                        <div class="stat-box">
-                            <div class="stat-label">缺卡/请假</div>
-                            <div class="stat-value" style="color:#D9506B">{{ (attendanceSummary.missingDays ?? 0) + (attendanceSummary.leaveDays ?? 0) }} 天</div>
+                    <div class="clock-wrap">
+                        <button class="clock-btn" :class="clockBtnClass" @click="doClock">
+                            <span class="tick" v-if="clockBtnState === 'done'">✓</span>
+                            <b>{{ clockBtnText }}</b>
+                            <small>{{ currentClock }}</small>
+                        </button>
+
+                        <div class="clock-info">
+                            <div class="big">{{ currentClock }}</div>
+                            <div class="sub">
+                                {{ hasClockedIn ? '今天已签到，记得下班打卡' : '今天还没签到' }}
+                                · 本月已出勤 {{ attendDays }} 天
+                            </div>
+
+                            <div class="clock-logs">
+                                <span class="pill" v-for="(l, i) in todayLogs" :key="'cl' + i"
+                                      :class="l.clockType === 'OUT' ? 'amber' : 'blue'">
+                                    {{ l.clockType === 'OUT' ? '下班' : (l.clockType === 'TEMP' ? '外出' : '上班') }}
+                                    {{ l.time }}
+                                </span>
+                                <span class="pill gray" v-if="!todayLogs.length">今日暂无打卡</span>
+                            </div>
                         </div>
                     </div>
                 </div>
 
-                <div class="card">
-                    <div class="card-h">
+                <div class="panel" style="grid-column: span 12">
+                    <div class="panel-head">
                         <div>
-                            <div class="card-title">每日明细</div>
-                            <div class="card-sub">共 {{ attendanceList.length }} 条 · {{ attendanceLoading ? '加载中' : '' }}</div>
+                            <div class="panel-title">本月考勤</div>
+                            <div class="card-sub">{{ monthLabel }} · 仅本人数据</div>
                         </div>
+                        <span class="spacer"></span>
+                        <span class="pill green">出勤 {{ attendDays }} 天</span>
+                        <span class="pill red" v-if="lateCount">迟到 {{ lateCount }} 次</span>
                     </div>
 
-                    <div class="table-wrap">
-                        <table class="tbl">
+                    <div class="table-wrap" v-if="monthDays.length">
+                        <table class="table">
                             <thead>
                             <tr>
                                 <th>日期</th>
-                                <th>状态</th>
                                 <th>工时</th>
                                 <th>迟到</th>
                                 <th>早退</th>
+                                <th>状态</th>
                                 <th>备注</th>
                             </tr>
                             </thead>
                             <tbody>
-                            <tr v-for="r in attendanceList" :key="r.id">
-                                <td style="font-variant-numeric:tabular-nums;font-weight:600">{{ r.clockDate }}</td>
-                                <td><span class="pill" :class="attendanceStatusInfo(r.status).tone"><i></i>{{ attendanceStatusInfo(r.status).text }}</span></td>
-                                <td>{{ r.workHours ?? '-' }} h</td>
-                                <td v-if="r.lateMinutes">+{{ r.lateMinutes }} min</td>
-                                <td v-else class="muted">—</td>
-                                <td v-if="r.earlyMinutes">-{{ r.earlyMinutes }} min</td>
-                                <td v-else class="muted">—</td>
-                                <td class="muted" style="max-width:200px">{{ r.remark || '—' }}</td>
+                            <tr v-for="(d, i) in monthDays" :key="'md' + i">
+                                <td class="num">{{ d.date }}</td>
+                                <td class="num">{{ d.hours }}</td>
+                                <td class="num muted">{{ d.late || '—' }}</td>
+                                <td class="num muted">{{ d.early || '—' }}</td>
+                                <td><span class="pill" :class="d.tone">{{ d.status }}</span></td>
+                                <td class="muted">{{ d.remark || '—' }}</td>
                             </tr>
                             </tbody>
                         </table>
-                        <div class="empty-sm" v-if="!attendanceLoading && !attendanceList.length">该月暂无考勤记录</div>
+                    </div>
+
+                    <div class="empty" v-else>
+                        <b>本月还没有考勤记录</b>
+                        打卡后会自动生成当日汇总
                     </div>
                 </div>
             </section>
 
-            <!-- ======================= 请假 ======================= -->
-            <section v-else-if="isActive('attendance') && sub==='leave'">
-                <div class="page-head">
-                    <div>
-                        <h2>请假申请</h2>
-                        <div class="desc">提交请假后自动触发考勤重算，审批通过后当日状态将变为「请假」</div>
+            <!-- ==================== 组织架构 ==================== -->
+            <section v-else-if="page === 'org'" class="org-layout">
+                <div class="org-tree">
+                    <div class="panel-head" style="margin-bottom:10px">
+                        <div class="card-title" style="font-size:14px">部门结构</div>
+                        <span class="spacer"></span>
+                        <span class="pill gray">{{ depts.length }}</span>
                     </div>
+
+                    <div v-if="visibleDepts.length">
+                        <button class="org-node" v-for="n in visibleDepts" :key="'d' + n.id"
+                                :class="{ on: activeDept === n.id }"
+                                :style="{ paddingLeft: (10 + n.level * 15) + 'px' }"
+                                @click="pickDept(n)">
+                            <span class="caret" :class="{ open: expanded[n.id] }" v-if="n.hasChild"
+                                  @click.stop="toggleDept(n.id)">▶</span>
+                            <span v-else style="width:10px;flex:0 0 10px"></span>
+                            <span style="flex:1;text-align:left">{{ n.deptName }}</span>
+                        </button>
+                    </div>
+                    <div class="empty" v-else>暂无部门数据</div>
                 </div>
 
-                <div class="apply-wrap">
-                    <div class="card">
-                        <div class="card-h">
-                            <div>
-                                <div class="card-title">提交请假申请</div>
-                                <div class="card-sub">选择类型与起止时间，工作日自动计算</div>
-                            </div>
-                        </div>
-
-                        <div class="apply-form">
-                            <div class="form-grid">
-                                <div class="field">
-                                    <label>请假类型</label>
-                                    <select class="sel" v-model="leaveForm.leaveType">
-                                        <option v-for="t in LEAVE_TYPES" :key="t" :value="t">{{ t }}</option>
-                                    </select>
-                                </div>
-                                <div class="field">
-                                    <label>申请人</label>
-                                    <input class="inp" :value="me.realName || me.username || '本人'" disabled>
-                                </div>
-                                <div class="field">
-                                    <label>开始时间<span class="req">*</span></label>
-                                    <input class="inp" type="datetime-local" v-model="leaveForm.startTime" :min="leaveMinDate">
-                                </div>
-                                <div class="field">
-                                    <label>结束时间<span class="req">*</span></label>
-                                    <input class="inp" type="datetime-local" v-model="leaveForm.endTime" :min="leaveMinDate">
-                                </div>
-                                <div class="field full">
-                                    <label>请假事由<span class="req">*</span></label>
-                                    <textarea class="inp inp-area" rows="3" v-model="leaveForm.reason"
-                                              placeholder="简要说明请假原因，便于审批"></textarea>
-                                </div>
-                            </div>
-
-                            <div class="form-error" v-if="leaveFormError">{{ leaveFormError }}</div>
-
-                            <div class="apply-foot">
-                                <span class="apply-sum">合计 <b>{{ leaveDays }}</b> 工作日 · 本月剩余 <b>{{ LEAVE_MONTH_LIMIT - monthLeaveCount }}</b>/{{ LEAVE_MONTH_LIMIT }} 次</span>
-                                <button class="btn btn-dark btn-sm" :disabled="leaveSaving" @click="submitLeave">
-                                    {{ leaveSaving ? '提交中...' : '提交申请' }}
-                                </button>
-                            </div>
+                <div class="panel">
+                    <div class="panel-head">
+                        <div>
+                            <div class="panel-title">{{ activeDeptName || '部门信息' }}</div>
+                            <div class="card-sub">组织架构仅展示部门与岗位，不含人员名册</div>
                         </div>
                     </div>
 
-                    <div class="card">
-                        <div class="card-h">
-                            <div>
-                                <div class="card-title">我的请假</div>
-                                <div class="card-sub">共 {{ leaveStat.count }} 条 · 累计 {{ leaveStat.days }} 天</div>
-                            </div>
-                            <div class="tabs" style="border:none;padding:0">
-                                <select class="sel" v-model="leaveStatus" @change="loadLeaveList">
-                                    <option value="">全部</option>
-                                    <option value="PENDING">审批中</option>
-                                    <option value="APPROVED">已通过</option>
-                                    <option value="REJECTED">已驳回</option>
-                                    <option value="-1">已撤销</option>
-                                </select>
-                            </div>
-                        </div>
+                    <div class="kv-grid" v-if="activeDeptName">
+                        <dl class="kv"><dt>部门名称</dt><dd>{{ activeDeptName }}</dd></dl>
+                        <dl class="kv"><dt>上级部门</dt><dd>{{ activeDeptParent }}</dd></dl>
+                        <dl class="kv"><dt>下级部门</dt><dd>{{ childrenOf(activeDept).length }} 个</dd></dl>
+                    </div>
 
-                        <div class="table-wrap">
-                            <table class="tbl">
-                                <thead>
-                                <tr>
-                                    <th>类型</th>
-                                    <th>起止时间</th>
-                                    <th>工时</th>
-                                    <th>状态</th>
-                                    <th class="c-actions">操作</th>
-                                </tr>
-                                </thead>
-                                <tbody>
-                                <tr v-for="r in leaveList" :key="r.id">
-                                    <td>
-                                        <div style="font-weight:600">{{ r.leaveType }}</div>
-                                        <div style="font-size:10px;color:#969BA3">{{ r.title || '' }}</div>
-                                    </td>
-                                    <td class="muted" style="font-variant-numeric:tabular-nums">
-                                        {{ dateText(r.startTime) }}<br>{{ dateText(r.endTime) }}
-                                    </td>
-                                    <td>{{ r.totalDay }} 天</td>
-                                    <td><span class="pill" :class="auditInfo(r.auditStatus).tone"><i></i>{{ auditInfo(r.auditStatus).text }}</span></td>
-                                    <td class="c-actions">
-                                        <button class="btn-text" title="撤销" v-if="r.auditStatus==='PENDING' || r.auditStatus==='pending'" @click="removeLeave(r)"><h-ic n="trash"></h-ic></button>
-                                    </td>
-                                </tr>
-                                </tbody>
-                            </table>
-                            <div class="empty-sm" v-if="!leaveLoading && !leaveList.length">还没有请假记录</div>
+                    <div style="margin-top:22px">
+                        <div class="card-title" style="font-size:14px;margin-bottom:10px">岗位序列</div>
+                        <div style="display:flex;flex-wrap:wrap;gap:8px" v-if="posts.length">
+                            <span class="pill ghost" v-for="p in posts" :key="'p' + p.id">{{ p.postName }}</span>
                         </div>
+                        <div class="empty" v-else style="padding:20px 0">暂无岗位数据</div>
                     </div>
                 </div>
             </section>
 
-            <!-- ======================= 补卡 ======================= -->
-            <section v-else-if="isActive('attendance') && sub==='repair'">
-                <div class="page-head">
-                    <div>
-                        <h2>补卡申请</h2>
-                        <div class="desc">漏打卡时可提交补卡申请，审批通过后自动写入当日打卡明细并重算考勤</div>
-                    </div>
-                </div>
-
-                <div class="apply-wrap">
-                    <div class="card">
-                        <div class="card-h">
-                            <div>
-                                <div class="card-title">提交补卡申请</div>
-                                <div class="card-sub">补录漏打卡的时间点，需说明原因</div>
-                            </div>
-                        </div>
-
-                        <div class="apply-form">
-                            <div class="form-grid">
-                                <div class="field">
-                                    <label>补卡日期<span class="req">*</span></label>
-                                    <input class="inp" type="date" v-model="repairForm.targetDate">
-                                </div>
-                                <div class="field">
-                                    <label>补卡类型</label>
-                                    <select class="sel" v-model="repairForm.clockType">
-                                        <option value="IN">上班卡</option>
-                                        <option value="OUT">下班卡</option>
-                                    </select>
-                                </div>
-                                <div class="field">
-                                    <label>补卡时间<span class="req">*</span></label>
-                                    <input class="inp" type="time" v-model="repairForm.targetTime">
-                                </div>
-                                <div class="field">
-                                    <label>申请人</label>
-                                    <input class="inp" :value="me.realName || me.username || '本人'" disabled>
-                                </div>
-                                <div class="field full">
-                                    <label>补卡原因<span class="req">*</span></label>
-                                    <textarea class="inp inp-area" rows="3" v-model="repairForm.reason"
-                                              placeholder="例如：忘带工卡、设备故障、外出办事未打卡"></textarea>
-                                </div>
-                            </div>
-
-                            <div class="form-error" v-if="repairFormError">{{ repairFormError }}</div>
-
-                            <div class="apply-foot">
-                                <span class="apply-sum">累计已提交 <b>{{ repairStat.count }}</b> 次</span>
-                                <button class="btn btn-dark btn-sm" :disabled="repairSaving" @click="submitRepair">
-                                    {{ repairSaving ? '提交中...' : '提交申请' }}
-                                </button>
-                            </div>
-                        </div>
-                    </div>
-
-                    <div class="card">
-                        <div class="card-h">
-                            <div>
-                                <div class="card-title">我的补卡</div>
-                                <div class="card-sub">共 {{ repairStat.count }} 条记录</div>
-                            </div>
-                        </div>
-
-                        <div class="table-wrap">
-                            <table class="tbl">
-                                <thead>
-                                <tr>
-                                    <th>补卡时间</th>
-                                    <th>类型</th>
-                                    <th>原因</th>
-                                    <th>状态</th>
-                                    <th class="c-actions">操作</th>
-                                </tr>
-                                </thead>
-                                <tbody>
-                                <tr v-for="r in repairList" :key="r.id">
-                                    <td style="font-weight:600;font-variant-numeric:tabular-nums">
-                                        {{ dateText(r.targetClockTime) }}
-                                    </td>
-                                    <td><span class="pill pill-gray"><i></i>{{ r.clockType === 'OUT' ? '下班卡' : '上班卡' }}</span></td>
-                                    <td class="muted" style="max-width:200px">{{ r.reason }}</td>
-                                    <td><span class="pill" :class="auditInfo(r.auditStatus).tone"><i></i>{{ auditInfo(r.auditStatus).text }}</span></td>
-                                    <td class="c-actions">
-                                        <button class="btn-text" title="撤销" v-if="r.auditStatus==='PENDING' || r.auditStatus==='pending'" @click="removeRepair(r)"><h-ic n="trash"></h-ic></button>
-                                    </td>
-                                </tr>
-                                </tbody>
-                            </table>
-                            <div class="empty-sm" v-if="!repairLoading && !repairList.length">还没有补卡记录</div>
-                        </div>
-                    </div>
-                </div>
-            </section>
-
-
-            <!-- ======================= 设置 ======================= -->
-            <section v-else-if="isActive('settings')">
-                <div class="page-head">
-                    <div>
-                        <h2>我的资料</h2>
-                        <div class="desc">个人资料经 /system/user/{id} 读取，保存走 PUT /system/user；头像只能改当前登录账号</div>
-                    </div>
-                </div>
-
-                <div class="card">
-                    <div class="tabs">
-                        <button :class="{ on: sub === 'profile' || !sub }" @click="go('settings', 'profile')">个人资料</button>
-                        <button :class="{ on: sub === 'account' }" @click="go('settings', 'account')">账号</button>
-                    </div>
-
-                    <div v-if="sub !== 'account'" style="padding:16px">
-                        <div class="profile-top">
-                            <span class="ava" style="width:52px;height:52px;font-size:18px" :style="avaStyle(me)">
-                                <img v-if="me.avatar" :src="me.avatar" alt="">
-                                <span v-else>{{ (me.realName || me.username || 'U').charAt(0).toUpperCase() }}</span>
-                            </span>
-                            <div style="flex:1">
-                                <h4>{{ me.realName || me.username }}</h4>
-                                <p>{{ profileForm.deptName || '未分配部门' }} · {{ profileForm.postName || '未分配岗位' }}</p>
-                            </div>
-                            <input ref="fileInput" type="file" accept="image/*" style="display:none" @change="onAvatarChange">
-                            <button class="btn btn-sm" @click="pickAvatar" :disabled="avatarUploading">
-                                <h-ic n="upload"></h-ic> {{ avatarUploading ? '上传中…' : '更换头像' }}
-                            </button>
-                        </div>
-
-                        <div class="form-grid" style="max-width:720px">
-                            <div class="field">
-                                <label>登录账号</label>
-                                <input class="inp" v-model="profileForm.username" disabled>
-                            </div>
-                            <div class="field">
-                                <label>真实姓名</label>
-                                <input class="inp" v-model="profileForm.realName" placeholder="请输入真实姓名">
-                            </div>
-                            <div class="field">
-                                <label>员工编号</label>
-                                <input class="inp" v-model="profileForm.empNo" placeholder="工号" disabled>
-                            </div>
-                            <div class="field">
-                                <label>性别</label>
-                                <select class="sel" v-model="profileForm.sex">
-                                    <option :value="1">男</option>
-                                    <option :value="0">女</option>
-                                    <option :value="2">保密</option>
-                                </select>
-                            </div>
-                            <div class="field">
-                                <label>手机号</label>
-                                <input class="inp" v-model="profileForm.phone" placeholder="11 位手机号">
-                            </div>
-                            <div class="field">
-                                <label>邮箱</label>
-                                <input class="inp" v-model="profileForm.email" placeholder="name@example.com">
-                            </div>
-                            <div class="field">
-                                <label>紧急联系人</label>
-                                <input class="inp" v-model="profileForm.emergencyContact" placeholder="联系人姓名">
-                            </div>
-                            <div class="field">
-                                <label>紧急联系电话</label>
-                                <input class="inp" v-model="profileForm.emergencyPhone" placeholder="联系电话">
-                            </div>
-                            <div class="field">
-                                <label>入职日期</label>
-                                <input class="inp" v-model="profileForm.hireDate" disabled>
-                            </div>
-                            <div class="field">
-                                <label>转正日期</label>
-                                <input class="inp" v-model="profileForm.formalDate" disabled>
-                            </div>
-                        </div>
-
-                        <div style="margin-top:18px;display:flex;gap:8px">
-                            <button class="btn btn-dark btn-sm" :disabled="profileSaving" @click="saveProfile">
-                                {{ profileSaving ? '保存中…' : '保存修改' }}
-                            </button>
-                            <button class="btn btn-sm" @click="loadCore">重置</button>
-                        </div>
-                    </div>
-
-                    <div v-else style="padding:16px">
-                        <div class="kv" style="max-width:620px">
-                            <div class="k">登录账号</div>
-                            <div class="v">{{ accountInfo.username }}</div>
-                            <div class="k">角色</div>
-                            <div class="v">{{ accountInfo.role }}</div>
-                            <div class="k">Token 有效期</div>
-                            <div class="v">{{ accountInfo.expire }}</div>
-                            <div class="k">鉴权方式</div>
-                            <div class="v">请求头 token（JWT），失效后自动跳转登录页</div>
-                        </div>
-                        <div style="margin-top:18px">
-                            <button class="btn btn-danger btn-sm" @click="logout">
-                                <h-ic n="logout"></h-ic> 退出登录
-                            </button>
-                        </div>
-                    </div>
-                </div>
-            </section>
-
-            <!-- ======================= 帮助 ======================= -->
-            <section v-else-if="isActive('help')">
-                <div class="page-head">
-                    <div>
-                        <h2>帮助中心</h2>
-                        <div class="desc">关于这套门户的使用说明</div>
-                    </div>
-                </div>
-                <div class="card">
-                    <div class="table-wrap" style="padding-top:14px">
-                        <div v-for="(h, i) in helpItems" :key="i" style="padding:14px 0;border-bottom:1px solid #ECEDF1">
-                            <div style="font-size:12.5px;font-weight:600">{{ h.title }}</div>
-                            <div style="font-size:11.5px;color:var(--ink-2);margin-top:5px;line-height:1.7">{{ h.desc }}</div>
-                        </div>
-                    </div>
-                </div>
-            </section>
-        </div>
-    </div>
-
-    <!-- ============================ 员工抽屉 ============================ -->
-    <div class="drawer-mask" v-if="drawer" @click.self="closeDrawer"></div>
-    <aside class="drawer" v-if="drawer">
-        <div class="drawer-h">
-            <h3>{{ drawer.title }}</h3>
-            <button class="icon-btn" style="width:28px;height:28px;border:none" @click="closeDrawer">
-                <h-ic n="close"></h-ic>
-            </button>
-        </div>
-
-        <div class="drawer-b">
-            <!-- 员工 -->
-            <template v-if="drawer.type === 'member'">
+            <!-- ==================== 我的资料 ==================== -->
+            <section v-else-if="page === 'profile'" class="panel">
                 <div class="profile-top">
-                    <span class="ava" :style="avaStyle(drawer.data)">
-                        <img v-if="drawer.data.avatar" :src="drawer.data.avatar" alt="">
-                        <span v-else>{{ initial(drawer.data) }}</span>
-                    </span>
+                    <div class="profile-ava" @click="$refs.avaInput.click()">
+                        <img v-if="me.avatar" :src="me.avatar" alt="">
+                        <span v-else>{{ initials }}</span>
+                        <span class="mask">更换头像</span>
+                    </div>
+                    <input ref="avaInput" type="file" accept="image/*" style="display:none" @change="onAvatar">
+
                     <div>
-                        <h4>{{ drawer.data.realName || drawer.data.username }}</h4>
-                        <p>{{ deptNameOf(drawer.data) }} · {{ postNameOf(drawer.data) }}</p>
+                        <div class="profile-name">{{ me.realName || '—' }}</div>
+                        <div class="profile-sub">
+                            {{ me.deptName || '未分配部门' }} · {{ me.postName || '未分配岗位' }}
+                        </div>
+                        <div class="profile-tags">
+                            <span class="pill green" v-if="me.status === 1">在职</span>
+                            <span class="pill gray" v-else>—</span>
+                            <span class="pill ghost" v-if="me.empNo">工号 {{ me.empNo }}</span>
+                        </div>
                     </div>
-                </div>
-                <div class="kv">
-                    <div class="k">登录账号</div><div class="v">{{ drawer.data.username || '—' }}</div>
-                    <div class="k">部门</div><div class="v">{{ deptNameOf(drawer.data) }}</div>
-                    <div class="k">岗位</div><div class="v">{{ postNameOf(drawer.data) }}</div>
-                </div>
-                <div class="hint" style="margin-top:10px">手机号、邮箱、工号、入离职日期等属于人事信息，请在管理端查看。</div>
-                <div class="hint" v-if="drawerLoading" style="margin-top:10px">正在同步详情…</div>
-            </template>
 
-            <!-- 加班 -->
-            <template v-else-if="drawer.type === 'ot'">
-                <div class="profile-top" style="margin-bottom:12px">
-                    <span class="stat-ic" style="width:40px;height:40px;border-radius:11px"><h-ic n="time"></h-ic></span>
-                    <div>
-                        <h4>{{ drawer.data.title || '加班申请' }}</h4>
-                        <p>{{ nameOf(drawer.data.userId) }} · 记录 #{{ drawer.data.id }}</p>
+                    <span class="spacer" style="flex:1"></span>
+                    <button class="pill solid" @click="logout">退出登录</button>
+                </div>
+
+                <div class="kv-grid">
+                    <dl class="kv"><dt>姓名</dt><dd>{{ me.realName || '—' }}</dd></dl>
+                    <dl class="kv"><dt>登录账号</dt><dd>{{ me.username || '—' }}</dd></dl>
+                    <dl class="kv"><dt>员工编号</dt><dd>{{ me.empNo || '—' }}</dd></dl>
+                    <dl class="kv"><dt>所属部门</dt><dd>{{ me.deptName || '—' }}</dd></dl>
+                    <dl class="kv"><dt>岗位</dt><dd>{{ me.postName || '—' }}</dd></dl>
+                    <dl class="kv"><dt>入职日期</dt><dd>{{ me.hireDate || '—' }}</dd></dl>
+                    <dl class="kv"><dt>转正日期</dt><dd>{{ me.formalDate || '—' }}</dd></dl>
+                    <dl class="kv"><dt>手机号码</dt><dd>{{ me.phone || '—' }}</dd></dl>
+                    <dl class="kv"><dt>电子邮箱</dt><dd>{{ me.email || '—' }}</dd></dl>
+                </div>
+
+                <div class="sched-foot" style="margin-top:22px">
+                    <div class="sched-next">
+                        <b>资料有误？</b>
+                        <small>姓名、部门、岗位等信息由 HR 维护，如需变更请联系人事</small>
                     </div>
-                    <span style="margin-left:auto" class="pill" :class="auditInfo(drawer.data.auditStatus).tone">
-                        <i></i>{{ auditInfo(drawer.data.auditStatus).text }}
-                    </span>
+                    <span class="spacer"></span>
+                    <button class="pill ghost" @click="go('org')">查看组织架构 →</button>
                 </div>
-                <div class="kv">
-                    <div class="k">开始时间</div><div class="v">{{ dtText(drawer.data.startTime) }}</div>
-                    <div class="k">结束时间</div><div class="v">{{ dtText(drawer.data.endTime) }}</div>
-                    <div class="k">加班时长</div><div class="v">{{ otHours(drawer.data) !== null ? otHours(drawer.data) + ' 小时' : '—' }}</div>
-                    <div class="k">加班地点</div><div class="v">{{ drawer.data.overtimeLocation || '—' }}</div>
-                    <div class="k">加班原因</div><div class="v">{{ drawer.data.reason || '—' }}</div>
-                    <div class="k">提交时间</div><div class="v">{{ dtText(drawer.data.createTime) }}</div>
-                    <div class="k">当前节点</div><div class="v">{{ drawer.data.currentNodeId || '—' }} · 第 {{ drawer.data.auditLevel || 0 }} 级</div>
-                </div>
-            </template>
+            </section>
+        </main>
+    </div>
 
-            <!-- 出差 -->
-            <template v-else>
-                <div class="profile-top" style="margin-bottom:12px">
-                    <span class="stat-ic" style="width:40px;height:40px;border-radius:11px"><h-ic n="projects"></h-ic></span>
-                    <div>
-                        <h4>{{ drawer.data.title || '出差申请' }}</h4>
-                        <p>{{ nameOf(drawer.data.userId) }} · 记录 #{{ drawer.data.id }}</p>
-                    </div>
-                    <span style="margin-left:auto" class="pill" :class="auditInfo(drawer.data.auditStatus).tone">
-                        <i></i>{{ auditInfo(drawer.data.auditStatus).text }}
-                    </span>
-                </div>
-                <div class="kv">
-                    <div class="k">目的地</div><div class="v">{{ drawer.data.destination || '—' }}</div>
-                    <div class="k">交通方式</div><div class="v">{{ drawer.data.transportType || '—' }}</div>
-                    <div class="k">开始时间</div><div class="v">{{ dtText(drawer.data.startTime) }}</div>
-                    <div class="k">结束时间</div><div class="v">{{ dtText(drawer.data.endTime) }}</div>
-                    <div class="k">出差天数</div><div class="v">{{ drawer.data.totalDay || '—' }}</div>
-                    <div class="k">住宿费</div><div class="v">{{ fmtMoney(drawer.data.hotelFee) }}</div>
-                    <div class="k">交通费</div><div class="v">{{ fmtMoney(drawer.data.transportFee) }}</div>
-                    <div class="k">预估总额</div><div class="v">{{ fmtMoney(drawer.data.totalFee) }}</div>
-                    <div class="k">出差事由</div><div class="v">{{ drawer.data.reason || '—' }}</div>
-                    <div class="k">提交时间</div><div class="v">{{ dtText(drawer.data.createTime) }}</div>
-                </div>
-            </template>
-        </div>
-
-        <div class="drawer-f">
-            <button class="btn btn-sm" @click="closeDrawer">关闭</button>
-            <template v-if="drawer.type === 'member'">
-                <span style="font-size:11px;color:#969BA3">通讯录为只读信息</span>
-            </template>
-            <template v-else-if="drawer.type === 'ot'">
-                <button class="btn btn-sm" v-if="auditInfo(drawer.data.auditStatus).key==='pending'" @click="openOtForm(drawer.data)">编辑</button>
-                <button class="btn btn-danger btn-sm" v-if="auditInfo(drawer.data.auditStatus).key==='pending'" @click="cancelOt(drawer.data)">撤销</button>
-            </template>
-            <template v-else-if="drawer.type === 'trip'">
-                <button class="btn btn-sm" v-if="auditInfo(drawer.data.auditStatus).key==='pending'" @click="openTripForm(drawer.data)">编辑</button>
-                <button class="btn btn-danger btn-sm" v-if="auditInfo(drawer.data.auditStatus).key==='pending'" @click="cancelTrip(drawer.data)">撤销</button>
-            </template>
-        </div>
-    </aside>
-
-    <!-- ============================ 加班表单 ============================ -->
-    <div class="modal-mask" v-if="otFormOpen" @click.self="otFormOpen = false">
-        <div class="modal" style="width:520px">
-            <div class="modal-h">
+    <!-- ==================== 详情抽屉 ==================== -->
+    <div v-if="drawer">
+        <div class="drawer-mask" @click="drawer = null"></div>
+        <aside class="drawer">
+            <div class="drawer-head">
                 <div>
-                    <h3>{{ otForm.id ? '编辑加班申请' : '新建加班申请' }}</h3>
-                    <p>{{ otForm.id ? 'PUT /overtime/reedit' : 'POST /overtime/apply' }}</p>
+                    <div class="drawer-title">{{ drawer.title }}</div>
+                    <div class="drawer-sub">{{ drawer.sub }}</div>
                 </div>
-                <button class="icon-btn" style="width:28px;height:28px;border:none" @click="otFormOpen = false">
-                    <h-ic n="close"></h-ic>
-                </button>
+                <button class="drawer-close" @click="drawer = null">×</button>
             </div>
-            <div class="modal-b">
-                <div class="field" style="margin-bottom:12px">
-                    <label>申请标题<span class="req">*</span></label>
-                    <input class="inp" v-model="otForm.title" placeholder="例如：版本上线支持">
-                </div>
-                <div class="form-grid">
-                    <div class="field">
-                        <label>开始时间<span class="req">*</span></label>
-                        <input class="inp" type="datetime-local" v-model="otForm.start">
+
+            <div class="drawer-body">
+                <!-- 详情模式 -->
+                <template v-if="drawer.type === 'detail'">
+                    <div class="kv-grid" style="grid-template-columns:1fr 1fr">
+                        <dl class="kv" v-for="(f, i) in drawer.fields" :key="'df' + i">
+                            <dt>{{ f.k }}</dt>
+                            <dd>{{ f.v || '—' }}</dd>
+                        </dl>
                     </div>
-                    <div class="field">
-                        <label>结束时间<span class="req">*</span></label>
-                        <input class="inp" type="datetime-local" v-model="otForm.end">
+                    <div class="flow-box" v-if="drawer.timeline && drawer.timeline.length">
+                        <div class="flow-head">审批进度</div>
+                        <ul class="flow-tl">
+                            <li v-for="(t, i) in drawer.timeline" :key="'ft' + i" :class="t.state">
+                                <span class="flow-dot"></span>
+                                <div class="flow-body">
+                                    <div class="flow-line">
+                                        <b>{{ t.name }}</b>
+                                        <em v-if="t.who">{{ t.who }}</em>
+                                        <small v-if="t.time">{{ t.time }}</small>
+                                    </div>
+                                    <p v-if="t.note">{{ t.note }}</p>
+                                </div>
+                            </li>
+                        </ul>
+                        <div class="flow-loading" v-if="drawer.tlLoading">正在读取审批记录…</div>
                     </div>
-                </div>
-                <div class="hint" style="margin:6px 0 12px">{{ otFormHours || '填写起止时间后自动计算时长' }}</div>
-                <div class="field" style="margin-bottom:12px">
-                    <label>加班地点</label>
-                    <input class="inp" v-model="otForm.location" placeholder="例如：公司 3F 会议室">
-                </div>
-                <div class="field">
-                    <label>加班原因<span class="req">*</span></label>
-                    <textarea class="ta" rows="3" v-model="otForm.reason" placeholder="简要说明加班事由"></textarea>
-                </div>
-                <div class="form-error" v-if="otFormError">{{ otFormError }}</div>
+                    <div class="sched-foot" style="margin-top:18px">
+                        <div class="sched-next">
+                            <b>{{ drawer.statusText }}</b>
+                            <small>{{ drawer.statusSub }}</small>
+                        </div>
+                    </div>
+                </template>
+
+                <!-- 新建模式 -->
+                <template v-else>
+                    <div class="form-grid">
+                        <div class="field full">
+                            <label>申请标题</label>
+                            <input v-model="form.title" :placeholder="formPlaceholder">
+                        </div>
+
+                        <!-- 加班 -->
+                        <template v-if="drawer.type === 'overtime' || drawer.type === 'reedit_overtime'">
+                            <div class="field">
+                                <label>开始时间</label>
+                                <input type="datetime-local" v-model="form.startTime">
+                            </div>
+                            <div class="field">
+                                <label>结束时间</label>
+                                <input type="datetime-local" v-model="form.endTime">
+                            </div>
+                            <div class="field">
+                                <label>加班地点</label>
+                                <input v-model="form.overtimeLocation" placeholder="如：研发中心 3F">
+                            </div>
+                            <div class="field">
+                                <label>加班时长（小时）</label>
+                                <input type="text" readonly :value="form.overtimeHours ? form.overtimeHours + ' （系统自动计算）' : '—'">
+                            </div>
+                        </template>
+
+                        <!-- 出差 -->
+                        <template v-else-if="drawer.type === 'trip' || drawer.type === 'reedit_trip'">
+                            <div class="field">
+                                <label>出差目的地</label>
+                                <input v-model="form.destination" placeholder="如：深圳">
+                            </div>
+                            <div class="field">
+                                <label>交通方式</label>
+                                <select v-model="form.transportType">
+                                    <option value="高铁">高铁</option>
+                                    <option value="飞机">飞机</option>
+                                    <option value="汽车">汽车</option>
+                                </select>
+                            </div>
+                            <div class="field">
+                                <label>开始时间</label>
+                                <input type="datetime-local" v-model="form.startTime">
+                            </div>
+                            <div class="field">
+                                <label>结束时间</label>
+                                <input type="datetime-local" v-model="form.endTime">
+                            </div>
+                            <div class="field">
+                                <label>预估住宿费（元）</label>
+                                <input type="number" v-model="form.hotelFee">
+                            </div>
+                            <div class="field">
+                                <label>预估交通费（元）</label>
+                                <input type="number" v-model="form.transportFee">
+                            </div>
+                        </template>
+
+                        <!-- 请假 -->
+                        <template v-else-if="drawer.type === 'leave' || drawer.type === 'reedit_leave'">
+                            <div class="field">
+                                <label>请假类型</label>
+                                <select v-model="form.leaveType">
+                                    <option value="事假">事假</option>
+                                    <option value="病假">病假</option>
+                                    <option value="年假">年假</option>
+                                    <option value="调休">调休</option>
+                                    <option value="婚假">婚假</option>
+                                </select>
+                            </div>
+                            <div class="field">
+                                <label>请假天数</label>
+                                <input type="number" step="0.5" v-model="form.workDay">
+                            </div>
+                            <div class="field">
+                                <label>开始时间</label>
+                                <input type="datetime-local" v-model="form.startTime">
+                            </div>
+                            <div class="field">
+                                <label>结束时间</label>
+                                <input type="datetime-local" v-model="form.endTime">
+                            </div>
+                        </template>
+
+                        <!-- 补卡 -->
+                        <template v-else-if="drawer.type === 'repair' || drawer.type === 'reedit_repair'">
+                            <div class="field">
+                                <label>补卡类型</label>
+                                <select v-model="form.clockType">
+                                    <option value="IN">上班补卡</option>
+                                    <option value="OUT">下班补卡</option>
+                                </select>
+                            </div>
+                            <div class="field">
+                                <label>需要补打的时间</label>
+                                <input type="datetime-local" v-model="form.targetClockTime">
+                            </div>
+                        </template>
+
+                        <div class="field full">
+                            <label>{{ (drawer.type === 'leave' || drawer.type === 'reedit_leave') ? '请假原因' : ((drawer.type === 'repair' || drawer.type === 'reedit_repair') ? '补卡原因' : ((drawer.type === 'trip' || drawer.type === 'reedit_trip') ? '出差事由' : '加班原因')) }}</label>
+                            <textarea v-model="form.reason" placeholder="简要说明事由，便于审批人判断"></textarea>
+                        </div>
+                    </div>
+                </template>
             </div>
-            <div class="modal-f">
-                <button class="btn btn-sm" @click="otFormOpen = false">取消</button>
-                <button class="btn btn-dark btn-sm" :disabled="otSaving" @click="saveOt">
-                    {{ otSaving ? '提交中…' : (otForm.id ? '保存修改' : '提交申请') }}
+
+            <div class="drawer-foot" v-if="drawer.type !== 'detail'">
+                <button class="btn btn-dark" style="flex:1;height:38px;border-radius:999px;font-size:12px"
+                        @click="drawer.type.startsWith('reedit') ? submitReedit() : submitApply()" :disabled="submitting">
+                    {{ submitting ? '处理中…' : (drawer.type.startsWith('reedit') ? '保存修改' : '提交申请') }}
                 </button>
+                <button class="btn btn-soft" style="flex:0 0 96px;height:38px;border-radius:999px;font-size:12px"
+                        @click="drawer = null">取消</button>
             </div>
-        </div>
+        </aside>
     </div>
 
-    <!-- ============================ 出差表单 ============================ -->
-    <div class="modal-mask" v-if="tripFormOpen" @click.self="tripFormOpen = false">
-        <div class="modal" style="width:560px">
-            <div class="modal-h">
+    <!-- ==================== 消息抽屉 ==================== -->
+    <transition name="fade">
+        <div v-if="msgDrawer" class="drawer-mask" @click="msgDrawer = false"></div>
+    </transition>
+    <transition name="slide-r">
+        <aside v-if="msgDrawer" class="drawer msg-drawer">
+            <div class="drawer-head">
                 <div>
-                    <h3>{{ tripForm.id ? '编辑出差申请' : '新建出差申请' }}</h3>
-                    <p>{{ tripForm.id ? 'PUT /trip/reedit' : 'POST /trip/apply' }}</p>
+                    <div class="drawer-title">消息中心</div>
+                    <div class="drawer-sub">
+                        共 {{ messages.length }} 条 · 未读 <b>{{ msgUnread }}</b> 条
+                    </div>
                 </div>
-                <button class="icon-btn" style="width:28px;height:28px;border:none" @click="tripFormOpen = false">
-                    <h-ic n="close"></h-ic>
-                </button>
+                <button class="drawer-close" @click="msgDrawer = false">×</button>
             </div>
-            <div class="modal-b">
-                <div class="field" style="margin-bottom:12px">
-                    <label>申请标题<span class="req">*</span></label>
-                    <input class="inp" v-model="tripForm.title" placeholder="例如：客户拜访 / 市场调研">
+            <div class="drawer-body msg-body">
+                <div v-if="messages.length === 0" class="msg-empty">
+                    <svg viewBox="0 0 24 24"><rect x="4" y="6" width="16" height="12" rx="2"></rect><path d="M4 9l8 5 8-5"></path></svg>
+                    <div>暂无消息</div>
+                    <div class="msg-empty-sub">审批结果、系统通知都会出现在这里</div>
                 </div>
-                <div class="form-grid">
-                    <div class="field">
-                        <label>出差目的地<span class="req">*</span></label>
-                        <input class="inp" v-model="tripForm.destination" placeholder="例如：上海 · 浦东新区">
+
+                <div v-for="m in messages" :key="m.id"
+                     class="msg-item" :class="{ unread: !m.isRead }"
+                     @click="clickMessage(m)">
+                    <div class="msg-dot" v-if="!m.isRead"></div>
+                    <div class="msg-ico" :class="'ico-' + (m.msgType || 'SYSTEM').toLowerCase()">
+                        <svg v-if="m.msgType === 'APPROVE'" viewBox="0 0 24 24">
+                            <path d="M5 12l5 5L20 7"></path>
+                        </svg>
+                        <svg v-else-if="m.msgType === 'REJECT'" viewBox="0 0 24 24">
+                            <path d="M6 6l12 12M18 6L6 18"></path>
+                        </svg>
+                        <svg v-else viewBox="0 0 24 24">
+                            <circle cx="12" cy="12" r="9"></circle>
+                            <path d="M12 8v4M12 16h0"></path>
+                        </svg>
                     </div>
-                    <div class="field">
-                        <label>交通方式</label>
-                        <select class="inp" v-model="tripForm.transportType">
-                            <option value="">请选择</option>
-                            <option value="飞机">飞机</option>
-                            <option value="高铁">高铁</option>
-                            <option value="火车">火车</option>
-                            <option value="汽车">汽车</option>
-                            <option value="自驾">自驾</option>
-                        </select>
-                    </div>
-                </div>
-                <div class="form-grid">
-                    <div class="field">
-                        <label>开始时间<span class="req">*</span></label>
-                        <input class="inp" type="datetime-local" v-model="tripForm.start">
-                    </div>
-                    <div class="field">
-                        <label>结束时间<span class="req">*</span></label>
-                        <input class="inp" type="datetime-local" v-model="tripForm.end">
+                    <div class="msg-main">
+                        <div class="msg-title" :class="{ bold: !m.isRead }">{{ m.title }}</div>
+                        <div class="msg-content">{{ m.content }}</div>
+                        <div class="msg-time">{{ m.createTime ? fmtDT(m.createTime) : '' }}</div>
                     </div>
                 </div>
-                <div class="hint" style="margin:6px 0 12px">{{ tripFormDays || '填写起止时间后自动计算天数' }}</div>
-                <div class="form-grid">
-                    <div class="field">
-                        <label>预估住宿费（元）</label>
-                        <input class="inp" type="number" step="0.01" v-model.number="tripForm.hotelFee" placeholder="选填">
-                    </div>
-                    <div class="field">
-                        <label>预估交通费（元）</label>
-                        <input class="inp" type="number" step="0.01" v-model.number="tripForm.transportFee" placeholder="选填">
-                    </div>
-                </div>
-                <div class="hint" style="margin:2px 0 12px">{{ tripFormTotalFee || '' }}</div>
-                <div class="field">
-                    <label>出差事由<span class="req">*</span></label>
-                    <textarea class="ta" rows="3" v-model="tripForm.reason" placeholder="简要说明出差目的与主要工作内容"></textarea>
-                </div>
-                <div class="form-error" v-if="tripFormError">{{ tripFormError }}</div>
             </div>
-            <div class="modal-f">
-                <button class="btn btn-sm" @click="tripFormOpen = false">取消</button>
-                <button class="btn btn-dark btn-sm" :disabled="tripSaving" @click="saveTrip">
-                    {{ tripSaving ? '提交中…' : (tripForm.id ? '保存修改' : '提交申请') }}
-                </button>
-            </div>
+        </aside>
+    </transition>
+
+    <!-- ==================== 登录入场 ==================== -->
+    <div class="intro" v-if="introShow" :class="{ ready: introReady }">
+        <div class="intro-veil"></div>
+        <div class="intro-ring"></div>
+        <div class="intro-ring r2"></div>
+        <div class="intro-ava"
+             :style="{ '--dx': introDx + 'px', '--dy': introDy + 'px', '--sc': introSc }">
+            <img v-if="introAva" :src="introAva" alt=""
+                 style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block">
+            <span v-else class="ava-ph"></span>
         </div>
     </div>
 
-    <!-- ============================ 确认框 ============================ -->
-    <div class="modal-mask" v-if="confirmBox" @click.self="confirmBox = null">
-        <div class="modal" style="width:400px">
-            <div class="modal-h">
-                <div>
-                    <h3>{{ confirmBox.title }}</h3>
-                </div>
-            </div>
-            <div class="modal-b">
-                <div style="font-size:12px;color:var(--ink-2);line-height:1.7">{{ confirmBox.text }}</div>
-            </div>
-            <div class="modal-f">
-                <button class="btn btn-sm" @click="confirmBox = null">取消</button>
-                <button class="btn btn-sm" :class="confirmBox.danger ? 'btn-danger' : 'btn-dark'" @click="runConfirm">确认</button>
-            </div>
-        </div>
-    </div>
-
-    <!-- ============================ AI 数据速览 ============================ -->
-    <div class="modal-mask" v-if="aiOpen" @click.self="aiOpen = false">
-        <div class="modal ai-panel">
-            <div class="ai-head">
-                <span class="ai-ic"><h-ic n="spark"></h-ic></span>
-                <div style="flex:1">
-                    <h3>HRM AI · 我的数据速览</h3>
-                    <p>基于你自己的加班、请假与补卡记录即时生成</p>
-                </div>
-                <button class="icon-btn" style="width:28px;height:28px;border:none" @click="aiOpen = false">
-                    <h-ic n="close"></h-ic>
-                </button>
-            </div>
-            <div class="ai-body">
-                <div class="ai-grid">
-                    <div class="ai-cell"><b>{{ aiSummary.mine }}</b><span>我的加班</span></div>
-                    <div class="ai-cell"><b>{{ aiSummary.pending }}</b><span>待审批</span></div>
-                    <div class="ai-cell"><b>{{ aiSummary.approved }}</b><span>已通过</span></div>
-                    <div class="ai-cell"><b>{{ aiSummary.monthHours }}</b><span>本月时长</span></div>
-                    <div class="ai-cell"><b>{{ aiSummary.leave }}</b><span>请假记录</span></div>
-                    <div class="ai-cell"><b>{{ aiSummary.repair }}</b><span>补卡记录</span></div>
-                </div>
-                <div class="ai-lines">
-                    <div class="ai-line" v-for="(l, i) in aiSummary.lines" :key="i">
-                        <span class="dot"></span><span>{{ l }}</span>
-                    </div>
-                </div>
-                <div class="ai-note">
-                    该面板只做本地统计，不调用大模型接口；所有数字均实时来自当前接口返回，后端未提供 AI 服务时不产生任何模拟回答。
-                </div>
-            </div>
-        </div>
-    </div>
-
-    <!-- ============================ 账号菜单 ============================ -->
-    <div class="popover" v-if="orgMenuOpen" style="position:fixed;left:12px;bottom:78px;top:auto;right:auto;width:208px;z-index:80">
-        <div style="padding:10px 12px;font-size:11.5px;font-weight:600;border-bottom:1px solid #ECEDF1">
-            {{ me.realName || me.username }} · {{ roleText }}
-        </div>
-        <div class="pop-list">
-            <div class="pop-row" @click="orgMenuOpen = false; go('settings', 'profile')">
-                <span class="ic"><h-ic n="settings"></h-ic></span>
-                <span style="font-size:11.5px">个人资料</span>
-            </div>
-            <div class="pop-row" @click="orgMenuOpen = false; go('settings', 'account')">
-                <span class="ic"><h-ic n="help"></h-ic></span>
-                <span style="font-size:11.5px">账号信息</span>
-            </div>
-            <div class="pop-row" @click="orgMenuOpen = false; logout()">
-                <span class="ic" style="color:var(--red)"><h-ic n="logout"></h-ic></span>
-                <span style="font-size:11.5px;color:var(--red)">退出登录</span>
-            </div>
-        </div>
-    </div>
-
-    <!-- ============================ Toast ============================ -->
-    <div class="toasts">
-        <div class="toast" v-for="t in toasts" :key="t.id" :class="t.type">
-            <span class="dot"></span><span>{{ t.msg }}</span>
-        </div>
+    <!-- ==================== 轻提示 ==================== -->
+    <div class="toast-wrap">
+        <div v-for="(t, i) in toasts" :key="'t' + i" class="toast" :class="t.kind">{{ t.msg }}</div>
     </div>
 </div>
 
-<script src="/js/app.js?v=20261201b"></script>
+<script src="/js/app.js?v=20261207c"></script>
 </body>
 </html>

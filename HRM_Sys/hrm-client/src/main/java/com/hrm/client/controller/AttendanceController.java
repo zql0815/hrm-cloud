@@ -35,6 +35,12 @@ public class AttendanceController {
         return ResponseResult.success(null);
     }
 
+    @GetMapping("/one")
+    public ResponseResult<Attendance> getOne(@RequestParam("userId") Long userId,
+                                              @RequestParam("date") @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {
+        return ResponseResult.success(attendanceService.getByUserAndDate(userId, date));
+    }
+
     @GetMapping("/today")
     public ResponseResult<Attendance> getToday(@RequestParam("userId") Long userId) {
         return ResponseResult.success(attendanceService.getByUserAndDate(userId, LocalDate.now()));
