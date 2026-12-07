@@ -8,8 +8,13 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.client.RestTemplate;
 
+import org.springframework.http.HttpEntity;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -73,6 +78,11 @@ public class AdminApprovalController {
         String remark = (String) params.getOrDefault("remark", "");
         try {
             doApprove(applyType, applyId, auditorId, remark);
+            String finalStatus = resolveStatus(applyType, applyId);
+            if ("approved".equals(finalStatus)) {
+                Long receiverId = resolveApplicant(applyType, applyId);
+                if (receiverId != null) notifyClient(receiverId, auditorId, applyType, applyId, "APPROVE", remark);
+            }
             return ResponseResult.success(null);
         } catch (RuntimeException e) {
             return ResponseResult.failure("500", e.getMessage());
@@ -88,10 +98,67 @@ public class AdminApprovalController {
         String remark = (String) params.getOrDefault("remark", "");
         try {
             doReject(applyType, applyId, auditorId, remark);
+            Long receiverId = resolveApplicant(applyType, applyId);
+            if (receiverId != null) notifyClient(receiverId, auditorId, applyType, applyId, "REJECT", remark);
             return ResponseResult.success(null);
         } catch (RuntimeException e) {
             return ResponseResult.failure("500", e.getMessage());
         }
+    }
+
+    private String resolveStatus(String applyType, Long applyId) {
+        ApplyHolder h = load(applyType, applyId);
+        return h != null ? h.auditStatus : null;
+    }
+
+    private Long resolveApplicant(String applyType, Long applyId) {
+        ApplyHolder h = load(applyType, applyId);
+        return h != null ? h.userId : null;
+    }
+
+    private void notifyClient(Long receiverId, Long auditorId, String applyType,
+                               Long applyId, String action, String remark) {
+        try {
+            Map<String, Object> body = new HashMap<>();
+            body.put("receiverId", receiverId);
+            body.put("senderId", auditorId);
+            String typeLabel = typeLabel(applyType);
+            String actionLabel = "APPROVE".equals(action) ? "已通过" : "已驳回";
+            String title = typeLabel + "申请" + actionLabel;
+            body.put("title", title);
+            body.put("content", "审批人：" + userName(auditorId) + "。"
+                    + (remark != null && !remark.trim().isEmpty() ? "审批意见：" + remark : ""));
+            body.put("msgType", "APPROVE".equals(action) ? "APPROVE" : "REJECT");
+            body.put("bizType", applyType);
+            body.put("bizId", applyId);
+
+            HttpHeaders headers = new HttpHeaders();
+            headers.setContentType(MediaType.APPLICATION_JSON);
+            String url = CLIENT_BASE + "/message/internal/notify";
+            System.out.println("[NOTIFY] 发送通知 -> userId=" + receiverId + " url=" + url + " body=" + body);
+            restTemplate.postForEntity(url, new HttpEntity<>(body, headers), String.class);
+            System.out.println("[NOTIFY] 通知发送成功 userId=" + receiverId);
+        } catch (Exception e) {
+            System.err.println("[NOTIFY] 通知发送失败 userId=" + receiverId + " error=" + e.getMessage());
+            e.printStackTrace();
+        }
+    }
+
+    private String typeLabel(String applyType) {
+        if (applyType == null) return "申请";
+        switch (applyType.toUpperCase()) {
+            case "OVERTIME": return "加班";
+            case "TRIP": return "出差";
+            case "LEAVE": return "请假";
+            case "CLOCK_REPAIR": return "补卡";
+            default: return "申请";
+        }
+    }
+
+    private String userName(Long userId) {
+        if (userId == null) return "管理员";
+        SysUser u = userMapper.selectById(userId.intValue());
+        return u != null && u.getRealName() != null ? u.getRealName() : "管理员";
     }
 
     private void doApprove(String applyType, Long applyId, Long auditorId, String remark) {

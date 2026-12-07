@@ -1,5 +1,6 @@
 package com.hrm.admin.controller;
 
+import com.hrm.admin.util.AdminDataScope;
 import com.hrm.common.dto.ResponseResult;
 import com.hrm.common.entity.LeaveApply;
 import com.hrm.common.mapper.LeaveApplyMapper;
@@ -12,14 +13,17 @@ import java.util.List;
 public class AdminLeaveApplyController {
 
     private final LeaveApplyMapper mapper;
+    private final AdminDataScope scope;
 
-    public AdminLeaveApplyController(LeaveApplyMapper mapper) {
+    public AdminLeaveApplyController(LeaveApplyMapper mapper, AdminDataScope scope) {
         this.mapper = mapper;
+        this.scope = scope;
     }
 
     @GetMapping("/list")
-    public ResponseResult<List<LeaveApply>> list() {
-        return ResponseResult.success(mapper.selectAll());
+    public ResponseResult<List<LeaveApply>> list(@RequestHeader(value = "token", required = false) String token) {
+        List<LeaveApply> all = mapper.selectAll();
+        return ResponseResult.success(scope.filter(token, all, l -> l.getUserId() != null ? l.getUserId().longValue() : null));
     }
 
     @GetMapping("/{id}")

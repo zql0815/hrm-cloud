@@ -2,1950 +2,1407 @@
    HRM 员工门户 · 应用脚本
    技术栈：Vue 3（全局构建）+ axios + 原生 CSS
    数据来源：hrm-client 现有接口（见 js/api.js）
+   边界：只读「我」的数据 —— 不含全员名册、公司编制、他人申请
    ===================================================================== */
 (function () {
     'use strict';
 
     var API = window.API;
-    var Vue = window.Vue;
-    var createApp = Vue.createApp;
-    var ref = Vue.ref;
-    var reactive = Vue.reactive;
-    var computed = Vue.computed;
-    var onMounted = Vue.onMounted;
 
-    /* =================================================================
-       1. 线性图标（24×24 viewBox，描边风格）
-       ================================================================= */
-    var ICONS = {
-        dashboard: '<rect x="3.6" y="3.6" width="6.9" height="6.9" rx="1.6"/><rect x="13.5" y="3.6" width="6.9" height="6.9" rx="1.6"/><rect x="3.6" y="13.5" width="6.9" height="6.9" rx="1.6"/><rect x="13.5" y="13.5" width="6.9" height="6.9" rx="1.6"/>',
-        projects: '<rect x="3" y="7.6" width="18" height="12" rx="2.4"/><path d="M9 7.6V6.1A1.6 1.6 0 0 1 10.6 4.5h2.8A1.6 1.6 0 0 1 15 6.1v1.5"/><path d="M3 12.4h18"/>',
-        leave: '<rect x="3.6" y="5.2" width="16.8" height="14.6" rx="2.4"/><path d="M8 3.2v4M16 3.2v4M3.6 9.9h16.8"/><path d="M9.7 15.1l1.8 1.8 3.3-3.5"/>',
-        members: '<circle cx="9.1" cy="8.1" r="3.1"/><path d="M3.7 19.2c0-3 2.4-5 5.4-5s5.4 2 5.4 5"/><circle cx="17.2" cy="9.3" r="2.2"/><path d="M15.7 19.2c.1-2.2 1.2-3.6 2.8-4 1.4.3 2.1 1.4 2.1 2.5"/>',
-        time: '<circle cx="12" cy="12" r="8.4"/><path d="M12 7.6V12l3.2 2"/>',
-        workflows: '<circle cx="6.2" cy="6" r="2.2"/><circle cx="6.2" cy="18" r="2.2"/><circle cx="17.8" cy="12" r="2.2"/><path d="M8.4 6h4.5a2.4 2.4 0 0 1 2.4 2.4v1.5M8.4 18h4.5a2.4 2.4 0 0 0 2.4-2.4v-1.5"/>',
-        payroll: '<circle cx="12" cy="12" r="8.4"/><path d="M9.1 8.6l2.9 3.9 2.9-3.9"/><path d="M12 12.6v3.3M9.9 13.7h4.2M9.9 15.8h4.2"/>',
-        invoices: '<rect x="5" y="3.6" width="14" height="16.8" rx="2"/><path d="M9 8.4h6M9 12h6M9 15.6h3.6"/>',
-        billing: '<rect x="3" y="6.2" width="18" height="11.6" rx="2.4"/><path d="M3 10.2h18"/><path d="M6.4 14.8h2.6"/>',
-        company: '<rect x="4.2" y="4" width="15.6" height="16.6" rx="2"/><rect x="7.6" y="7.7" width="2.2" height="2.2" rx=".7"/><rect x="14.2" y="7.7" width="2.2" height="2.2" rx=".7"/><rect x="7.6" y="12.1" width="2.2" height="2.2" rx=".7"/><rect x="14.2" y="12.1" width="2.2" height="2.2" rx=".7"/><path d="M10.4 20.6v-3.3h3.2v3.3"/>',
-        help: '<circle cx="12" cy="12" r="8.4"/><path d="M9.7 9.8a2.4 2.4 0 1 1 3.1 2.3c-.5.2-.8.6-.8 1.2"/><circle cx="12" cy="16.4" r=".75"/>',
-        settings: '<circle cx="12" cy="12" r="3"/><path d="M12 3.6v1.9M12 18.5v1.9M3.6 12h1.9M18.5 12h1.9M6 6l1.3 1.3M16.7 16.7L18 18M18 6l-1.3 1.3M7.3 16.7L6 18"/>',
-        search: '<circle cx="10.4" cy="10.4" r="6"/><path d="M14.9 14.9l4 4"/>',
-        plus: '<path d="M12 5.4v13.2M5.4 12h13.2"/>',
-        bell: '<path d="M18 15.4V11a6 6 0 1 0-12 0v4.4L4.4 18h15.2z"/><path d="M10 20.4a2 2 0 0 0 4 0"/>',
-        gift: '<rect x="3.6" y="9.4" width="16.8" height="11.2" rx="2"/><path d="M3.6 13.4h16.8M12 9.4v11.2"/><path d="M12 9.4c-.9-2.5-2.5-3.7-3.9-3.1-1.3.6-1 2.3 1.3 3.1zM12 9.4c.9-2.5 2.5-3.7 3.9-3.1 1.3.6 1 2.3-1.3 3.1z"/>',
-        spark: '<path d="M12 4.2l1.5 4.2 4.2 1.5-4.2 1.5L12 15.6l-1.5-4.2L6.3 9.9 10.5 8.4z"/><path d="M18 15l.6 1.7 1.7.6-1.7.6-.6 1.7-.6-1.7-1.7-.6 1.7-.6z"/>',
-        filter: '<path d="M3.9 5.4h16.2l-6.3 7.3v4.7l-3.6 1.8v-6.5z"/>',
-        left: '<path d="M14.4 6.6L9 12l5.4 5.4"/>',
-        right: '<path d="M9.6 6.6L15 12l-5.4 5.4"/>',
-        down: '<path d="M6.6 9.6L12 15l5.4-5.4"/>',
-        updown: '<path d="M8.2 9.6L12 5.8l3.8 3.8M15.8 14.4L12 18.2l-3.8-3.8"/>',
-        close: '<path d="M6.4 6.4l11.2 11.2M17.6 6.4L6.4 17.6"/>',
-        check: '<path d="M5.2 12.4l4.4 4.4L18.8 7.4"/>',
-        edit: '<path d="M4.6 19.4h4L19 9a2.4 2.4 0 0 0-3.4-3.4L5 16z"/><path d="M14.4 6.8l2.8 2.8"/>',
-        trash: '<path d="M4.8 7h14.4M9.4 7V5.4A1.4 1.4 0 0 1 10.8 4h2.4A1.4 1.4 0 0 1 14.6 5.4V7M6.4 7l.9 12.1A1.6 1.6 0 0 0 2.5 1.5h5.4a1.6 1.6 0 0 0 1.6-1.5L17.6 7"/>',
-        logout: '<path d="M14.6 4.8H6.4A1.8 1.8 0 0 0 4.6 6.6v10.8A1.8 1.8 0 0 0 6.4 19.2h8.2"/><path d="M17 8.6l3.4 3.4-3.4 3.4M10.4 12h10"/>',
-        upload: '<path d="M12 16.4V6.4M7.8 10.6L12 6.4l4.2 4.2"/><path d="M4.8 16v2.6A1.8 1.8 0 0 0 6.6 20.4h10.8a1.8 1.8 0 0 0 1.8-1.8V16"/>',
-        calendar: '<rect x="3.6" y="5.4" width="16.8" height="14.6" rx="2.2"/><path d="M8 3.4v3.4M16 3.4v3.4M3.6 10h16.8"/>',
-        users: '<circle cx="9.1" cy="8.1" r="3.1"/><path d="M3.7 19.2c0-3 2.4-5 5.4-5s5.4 2 5.4 5"/><circle cx="17.2" cy="9.3" r="2.2"/><path d="M15.7 19.2c.1-2.2 1.2-3.6 2.8-4 1.4.3 2.1 1.4 2.1 2.5"/>',
-        wallet: '<rect x="3.4" y="6.4" width="17.2" height="11.6" rx="2.4"/><path d="M3.4 10h17.2M15.6 14.4h2"/>',
-        hold: '<rect x="3.6" y="5" width="16.8" height="14" rx="2.4" stroke-dasharray="3 3"/><path d="M12 9.2v4.4M12 16.4v.1"/>',
-        dots: '<circle cx="5.6" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="18.4" cy="12" r="1.2"/>',
-        clock: '<circle cx="12" cy="12" r="8.4"/><path d="M12 7.2V12l3.4 2.1"/>',
-        checkin: '<path d="M3.6 12l3.6 3.6 7.2-7.2"/><rect x="3.6" y="3.6" width="16.8" height="16.8" rx="2.4"/><path d="M3.6 8.4h16.8"/>',
-        chart: '<path d="M4 18V10M10 18V6M16 18v-8M22 18H3.6"/>'
-
-    };
-
-    var HIcon = {
-        props: { n: { type: String, default: 'dashboard' } },
-        computed: {
-            markup: function () { return ICONS[this.n] || ICONS.hold; }
-        },
-        template: '<svg class="icsvg" viewBox="0 0 24 24" v-html="markup"></svg>'
-    };
-
-    /* =================================================================
-       2. 通用工具
-       ================================================================= */
-    var WEEK_CN = ['日', '一', '二', '三', '四', '五', '六'];
-
+    /* ---------------- 小工具 ---------------- */
     function pad(n) { return n < 10 ? '0' + n : '' + n; }
+    function ymd(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
+    function ymdHm(d) { return ymd(d) + 'T' + pad(d.getHours()) + ':' + pad(d.getMinutes()); }
+    function ymdHms(d) { return ymdHm(d) + ':' + pad(d.getSeconds()); }
+    function hm(d) { return pad(d.getHours()) + ':' + pad(d.getMinutes()); }
+    function md(d) { return pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
 
-    function ymd(d) {
-        return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
-    }
-
-    function parseDate(v) {
+    function toDate(v) {
         if (!v) return null;
-        if (v instanceof Date) return v;
-        var s = String(v).replace('T', ' ');
-        var m = s.match(/(\d{4})[-/](\d{1,2})[-/](\d{1,2})/);
-        if (!m) return null;
-        return new Date(+m[1], +m[2] - 1, +m[3]);
+        if (v instanceof Date) return isNaN(v.getTime()) ? null : v;
+        if (typeof v === 'number') return new Date(v);
+        var s = String(v).trim().replace(' ', 'T');
+        var d = new Date(s);
+        return isNaN(d.getTime()) ? null : d;
+    }
+    function fmtDT(v) {
+        var d = toDate(v);
+        return d ? (md(d) + ' ' + hm(d)) : '—';
+    }
+    function fmtDay(v) {
+        var d = toDate(v);
+        return d ? (d.getFullYear() + '-' + md(d)) : '—';
+    }
+    function num(v) {
+        var n = parseFloat(v);
+        return isNaN(n) ? 0 : n;
     }
 
-    function dtText(v) {
-        if (!v) return '—';
-        return String(v).replace('T', ' ').slice(0, 16);
-    }
-
-    function dateText(v) {
-        if (!v) return '—';
-        return String(v).replace('T', ' ').slice(0, 10);
-    }
-
-    function timeText(v) {
-        var s = String(v || '').replace('T', ' ');
-        var m = s.match(/(\d{1,2}):(\d{2})/);
-        return m ? m[0] : '';
-    }
-
-    function fmtInt(v) {
-        try { return Number(v || 0).toLocaleString('zh-CN'); } catch (e) { return String(v || 0); }
-    }
-
-    function fmtMoney(v) {
-        if (v === null || v === undefined || v === '') return '—';
-        var n = Number(v);
-        if (isNaN(n)) return String(v);
-        return '¥' + n.toLocaleString('zh-CN', { maximumFractionDigits: 0 });
-    }
-
-    function ratio(a, b) {
-        if (!b) return 0;
-        return Math.round((a / b) * 100);
-    }
-
-    function monthKey(v) {
-        var s = String(v || '').replace('T', ' ');
-        return s.slice(0, 7);
-    }
-
-    function toSql(v) {
-        if (!v) return '';
-        var s = String(v).replace('T', ' ');
-        if (s.length === 16) s += ':00';
-        return s;
-    }
-
-    function toLocalInput(v) {
-        if (!v) return '';
-        return String(v).replace('T', ' ').slice(0, 16).replace(' ', 'T');
-    }
-
-    function decidePager(current, total) {
-        var out = [];
-        if (!total) return out;
-        var start = Math.max(1, current - 2);
-        var end = Math.min(total, start + 4);
-        if (end - start < 4) start = Math.max(1, end - 4);
-        for (var i = start; i <= end; i++) out.push(i);
-        return out;
-    }
-
-    var AVA_BG = ['#ECF1F8', '#F2EDFB', '#EAF5EE', '#FBF0E7', '#F1F0E9', '#E9F4F4', '#F6EDF2'];
-
-    function avaStyleOf(u) {
-        var s = String((u && (u.realName || u.username)) || '?');
-        var h = 0;
-        for (var i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) % 997;
-        return { background: AVA_BG[h % AVA_BG.length] };
-    }
-
-    function initialOf(u) {
-        var s = String((u && (u.realName || u.username)) || '?');
-        return s.charAt(0).toUpperCase();
-    }
-
-    function sortByCreateTimeDesc(a, b) {
-        var ta = a.createTime || a.create_time || a.id || 0;
-        var tb = b.createTime || b.create_time || b.id || 0;
-        if (typeof ta === 'string') ta = new Date(ta).getTime() || 0;
-        if (typeof tb === 'string') tb = new Date(tb).getTime() || 0;
-        return tb - ta;
-    }
-
-    /* ---------------- 审批状态 ---------------- */
-    function auditInfo(status) {
-        var v = (status === null || status === undefined || status === '') ? 'pending' : String(status).trim().toLowerCase();
-        if (['1', 'pass', 'passed', 'approve', 'approved', 'agree', 'ok', '通过', '已通过', '审批通过'].indexOf(v) > -1) {
-            return { text: '已通过', tone: 'pill-green', key: 'approved' };
+    /* ---------------- 状态映射 ----------------
+       后端只明确使用 approved，其余值做容错                */
+    function statusOf(raw) {
+        if (raw === null || raw === undefined || raw === '') {
+            return { text: '待审批', tone: 'amber', code: 'pending' };
         }
-        if (['2', '3', 'reject', 'rejected', 'refuse', 'refused', 'deny', '驳回', '拒绝', '已驳回'].indexOf(v) > -1) {
-            return { text: '已驳回', tone: 'pill-red', key: 'rejected' };
+        var s = String(raw).trim().toLowerCase();
+        if (s === 'approved' || s === 'pass' || s === 'passed' || s === '通过' || s === '已通过') {
+            return { text: '已通过', tone: 'green', code: 'pass' };
         }
-        if (['-1', 'cancel', 'cancelled', 'revoke', '撤销', '已撤销'].indexOf(v) > -1) {
-            return { text: '已撤销', tone: 'pill-gray', key: 'cancel' };
+        if (s === 'rejected' || s === 'reject' || s === '驳回' || s === '已驳回') {
+            return { text: '已驳回', tone: 'red', code: 'reject' };
         }
-        return { text: '待审批', tone: 'pill-amber', key: 'pending' };
+        if (s === 'cancelled' || s === 'canceled' || s === '撤回' || s === '已撤回') {
+            return { text: '已撤回', tone: 'gray', code: 'cancel' };
+        }
+        if (s === 'pending' || s === 'auditing' || s === '审批中' || s === '待审批') {
+            return { text: '待审批', tone: 'amber', code: 'pending' };
+        }
+        return { text: String(raw), tone: 'gray', code: 'other' };
     }
 
-    function empInfo(u) {
-        if (!u) return { text: '—', tone: 'pill-gray' };
-        if (u.resignDate) return { text: '离职', tone: 'pill-red' };
-        if (u.status === 0) return { text: '停用', tone: 'pill-gray' };
-        if (!u.formalDate) return { text: '试用', tone: 'pill-violet' };
-        return { text: '在职', tone: 'pill-green' };
-    }
-
-    var app = createApp({
-        setup: function () {
-            /* ============ 基础状态 ============ */
-            var railCollapsed = ref(false);
-            var route = ref('dashboard');
-            var sub = ref('');
-            var loading = ref(true);
-            var offline = ref(false);
-            var toasts = ref([]);
-
-            // 员工门户：只保留自助业务（申请、通讯录、我的资料）
-            // 管理类业务（员工增删改、组织维护、审批）在 hrm-admin 管理端
-            var nav = [
-                { key: 'dashboard', label: '工作台', icon: 'dashboard' },
-                {
-                    key: 'members', label: '通讯录', icon: 'members',
-                    children: [{ key: 'roster', label: '员工名册' }, { key: 'org', label: '组织架构' }]
-                },
-                {
-                    key: 'attendance', label: '考勤', icon: 'clock',
-                    children: [
-                        { key: 'records', label: '考勤记录' },
-                        { key: 'leave', label: '请假申请' },
-                        { key: 'repair', label: '补卡申请' }
-                    ]
-                },
-                {
-                    key: 'time', label: '我的申请', icon: 'time',
-                    children: [
-                        { key: 'overtime', label: '加班申请' },
-                        { key: 'trips', label: '出差记录' },
-                        { key: 'resignation', label: '离职申请' }
-                    ]
-                }
-            ];
-            var openKeys = reactive({ members: false, attendance: false, time: false, company: false });
-
-            var me = reactive({ id: null, username: '', realName: '', avatar: '', roleKey: '' });
-            var profile = ref(null);
-
-            var directory = ref([]);
-            var userTotal = ref(0);
-            var depts = ref([]);
-            var posts = ref([]);
-            var overtimeAllList = ref([]);
-            var overtimeMineList = ref([]);
-            var tripsAll = ref([]);
-            var tripsAllTotal = ref(0);
-            var resignationAllList = ref([]);
-            var resignationMineList = ref([]);
-            var resignationStatus = ref('');
-            var resignationFormOpen = ref(false);
-            var resignationFormError = ref('');
-            var resignationSaving = ref(false);
-            var resignationForm = reactive({
-                id: null, title: '', resignType: '主动', expectLeaveDate: '',
-                handoverPersonId: null, reason: ''
-            });
-
-            /* ============ 请假 / 补卡 ============ */
-            var LEAVE_TYPES = ['年假', '事假', '病假', '调休', '婚假', '丧假', '产假', '陪产假'];
-
-            var leaveFormError = ref('');
-
-            var repairFormError = ref('');
-
-            /* ============ 考勤相关 ============ */
-            var todayAttendance = ref(null);
-            var todayClockLogs = ref([]);
-            var clockLoading = ref(false);
-            var clockNowLoading = ref(false);
-            var attendanceList = ref([]);
-            var attendanceSummary = ref({});
-            var attendanceMonth = ref(new Date().toISOString().slice(0, 7));
-            var attendanceLoading = ref(false);
-            var leaveList = ref([]);
-            var leaveStatus = ref('');
-            var leaveLoading = ref(false);
-            var leaveForm = reactive({ leaveType: '事假', startTime: '', endTime: '', reason: '' });
-            var leaveSaving = ref(false);
-            var repairList = ref([]);
-            var repairLoading = ref(false);
-            var repairForm = reactive({ targetDate: '', clockType: 'IN', targetTime: '', reason: '' });
-            var repairSaving = ref(false);
-
-            /* ============ 顶栏 ============ */
-            var q = ref('');
-            var searchFocused = ref(false);
-            var notifOpen = ref(false);
-            var orgMenuOpen = ref(false);
-            var aiOpen = ref(false);
-
-            /* ============ 工作台 ============ */
-            var weekAnchor = ref(new Date());
-            var selDay = ref(ymd(new Date()));
-            var chartRange = ref('6');
-            var chartScope = ref('mine');
-            var empSearch = ref('');
-            var empStatus = ref('');
-
-            /* ============ 成员 ============ */
-            var memberQuery = ref('');
-            var memberStatus = ref('');
-            var memberPage = ref(1);
-            var memberSize = ref(10);
-            var memberTotal = ref(0);
-            var memberPages = ref(1);
-            var memberRows = ref([]);
-            var memberLoading = ref(false);
-
-            var memberFormOpen = ref(false);
-            var memberFormMode = ref('add');
-            var memberFormError = ref('');
-            var memberSaving = ref(false);
-            var memberForm = reactive({
-                id: null, username: '', password: '', realName: '', empNo: '',
-                sex: 2, phone: '', email: '', deptId: '', postId: '',
-                hireDate: '', formalDate: '', resignDate: '', status: 1
-            });
-
-            /* ============ 抽屉 / 确认框 ============ */
-            var drawer = ref(null);
-            var drawerLoading = ref(false);
-            var confirmBox = ref(null);
-
-            /* ============ 考勤工时 ============ */
-            var otScope = ref('mine');
-            var otStatus = ref('');
-            var otFormOpen = ref(false);
-            var otFormError = ref('');
-            var otSaving = ref(false);
-            var otForm = reactive({ id: null, title: '', start: '', end: '', location: '', reason: '' });
-
-            var tripsPaged = ref([]);
-            var tripsPage = ref(1);
-            var tripsPages = ref(1);
-            var tripsTotal = ref(0);
-            var tripsLoading = ref(false);
-            var tripStatus = ref('');
-
-            var tripFormOpen = ref(false);
-            var tripFormError = ref('');
-            var tripSaving = ref(false);
-            var tripForm = reactive({
-                id: null, title: '', destination: '', transportType: '',
-                start: '', end: '', reason: '',
-                hotelFee: null, transportFee: null
-            });
-
-            /* ============ 审批流 ============ */
-            var flowType = ref('');
-            var flowStatus = ref('');
-
-            /* ============ 设置 ============ */
-            var profileForm = reactive({
-                id: null, username: '', realName: '', empNo: '', sex: 2, phone: '', email: '',
-                emergencyContact: '', emergencyPhone: '', deptName: '', postName: '', hireDate: '', formalDate: ''
-            });
-            var profileSaving = ref(false);
-            var avatarUploading = ref(false);
-            var fileInput = ref(null);
-
-            /* ============ 打卡 ============ */
-            var clockNow = ref(new Date());
-            var clockLogs = ref([]);
-            var attendanceToday = ref(null);
-            var clockTickTimer = null;
-
-
-            /* ============ 提示 ============ */
-            function toast(msg, type) {
-                var id = Date.now() + Math.random();
-                toasts.value.push({ id: id, msg: msg, type: type || 'ok' });
-                setTimeout(function () {
-                    toasts.value = toasts.value.filter(function (t) { return t.id !== id; });
-                }, 2400);
-            }
-            window.hrmToast = toast;
-
-            /* ============ 路由 ============ */
-            function applyRoute(key, child) {
-                route.value = key;
-                var item = null;
-                nav.forEach(function (n) { if (n.key === key) item = n; });
-                if (item && item.children && item.children.length) {
-                    var kids = item.children;
-                    var chosen = child || (kids[0] && kids[0].key);
-                    sub.value = chosen || '';
-                    var has = kids.some(function (k) { return k.key === sub.value; });
-                    if (!has) sub.value = kids[0].key;
-                    openKeys[key] = true;
-                } else {
-                    sub.value = child || '';
-                }
-                var hash = '#/' + key + (sub.value ? '/' + sub.value : '');
-                try { history.replaceState(null, '', hash); } catch (e) { /* ignore */ }
-            }
-
-            function go(key, child) {
-                applyRoute(key, child);
-                onRouteChanged();
-            }
-
-            function clickNav(item) {
-                if (item.children && item.children.length) {
-                    if (route.value === item.key) {
-                        openKeys[item.key] = !openKeys[item.key];
-                    } else {
-                        openKeys[item.key] = true;
-                        go(item.key, item.children[0].key);
-                    }
-                } else {
-                    go(item.key);
-                }
-            }
-
-            function isActive(key) { return route.value === key; }
-            function subActive(key, child) { return route.value === key && sub.value === child; }
-
-            /* ============ 顶栏问候 ============ */
-            var greeting = computed(function () {
-                var h = new Date().getHours();
-                var word = h < 6 ? '夜深了' : h < 11 ? '早上好' : h < 13 ? '中午好' : h < 18 ? '下午好' : '晚上好';
-                return word;
-            });
-            var todayLabel = computed(function () {
-                var d = new Date();
-                return d.getFullYear() + ' 年 ' + (d.getMonth() + 1) + ' 月 ' + d.getDate() + ' 日 · 星期' + WEEK_CN[d.getDay()];
-            });
-            var roleText = computed(function () {
-                var k = String(me.roleKey || '');
-                if (k.indexOf('admin') > -1) return '系统管理员';
-                if (k.indexOf('hr') > -1) return '人事专员';
-                if (k.indexOf('leader') > -1) return '部门主管';
-                if (k.indexOf('emp') > -1) return '员工';
-                return '员工';
-            });
-
-            /* ============ 员工索引 ============ */
-            function deptNameOf(u) {
-                if (!u) return '未分配';
-                if (u.deptName) return u.deptName;
-                var find = depts.value.filter(function (d) { return Number(d.id) === Number(u.deptId); })[0];
-                return find ? find.deptName : '未分配';
-            }
-            function postNameOf(u) {
-                if (!u) return '—';
-                if (u.postName) return u.postName;
-                var find = posts.value.filter(function (p) { return Number(p.id) === Number(u.postId); })[0];
-                return find ? find.postName : '—';
-            }
-            function nameOf(userId) {
-                var u = directory.value.filter(function (x) { return Number(x.id) === Number(userId); })[0];
-                return u ? (u.realName || u.username) : ('员工 #' + userId);
-            }
-            function userOf(userId) {
-                return directory.value.filter(function (x) { return Number(x.id) === Number(userId); })[0] || null;
-            }
-
-            /* ============ 工作台：日历 ============ */
-            var weekDays = computed(function () {
-                var anchor = weekAnchor.value;
-                var start = new Date(anchor.getFullYear(), anchor.getMonth(), anchor.getDate());
-                start.setDate(start.getDate() - start.getDay());
-                var todayK = ymd(new Date());
-                var out = [];
-                for (var i = 0; i < 7; i++) {
-                    var d = new Date(start.getFullYear(), start.getMonth(), start.getDate() + i);
-                    var key = ymd(d);
-                    out.push({
-                        key: key,
-                        w: WEEK_CN[d.getDay()],
-                        n: pad(d.getDate()),
-                        today: key === todayK,
-                        has: schedItems.value.some(function (it) { return it.date === key; })
-                    });
-                }
-                return out;
-            });
-
-            var weekTitle = computed(function () {
-                var a = weekAnchor.value;
-                return a.getFullYear() + ' 年 ' + (a.getMonth() + 1) + ' 月';
-            });
-
-            function shiftWeek(days) {
-                var a = weekAnchor.value;
-                var next = new Date(a.getFullYear(), a.getMonth(), a.getDate() + days);
-                weekAnchor.value = next;
-                selDay.value = ymd(next);
-            }
-
-            var selDayLabel = computed(function () {
-                var d = parseDate(selDay.value);
-                if (!d) return '';
-                return d.getFullYear() + '年' + (d.getMonth() + 1) + '月' + d.getDate() + '日 · 星期' + WEEK_CN[d.getDay()];
-            });
-
-            var schedItems = computed(function () {
-                var out = [];
-                overtimeAllList.value.forEach(function (o) {
-                    var info = auditInfo(o.auditStatus);
-                    out.push({
-                        type: 'ot',
-                        id: o.id,
-                        raw: o,
-                        date: dateText(o.startTime),
-                        title: o.title || '加班申请',
-                        desc: o.reason || o.overtimeLocation || '未填写加班说明',
-                        time: (timeText(o.startTime) || '—') + ' – ' + (timeText(o.endTime) || '—'),
-                        status: info.text,
-                        tone: info.tone
-                    });
-                });
-                tripsAll.value.forEach(function (t) {
-                    var info = auditInfo(t.auditStatus);
-                    out.push({
-                        type: 'trip',
-                        id: t.id,
-                        raw: t,
-                        date: dateText(t.startTime),
-                        title: t.title || '出差申请',
-                        desc: (t.destination || '未填写目的地') + ' · ' + (t.transportType || '未填写交通方式'),
-                        time: (timeText(t.startTime) || '—') + ' – ' + (timeText(t.endTime) || '—'),
-                        status: info.text,
-                        tone: info.tone
-                    });
-                });
-                return out;
-            });
-
-            var dayItems = computed(function () {
-                return schedItems.value.filter(function (it) { return it.date === selDay.value; });
-            });
-
-            /* ============ 工作台：趋势 ============ */
-            var chartData = computed(function () {
-                var months = [];
-                var count = Number(chartRange.value) || 6;
-                var now = new Date();
-                for (var i = count - 1; i >= 0; i--) {
-                    var d = new Date(now.getFullYear(), now.getMonth() - i, 1);
-                    months.push({
-                        key: d.getFullYear() + '-' + pad(d.getMonth() + 1),
-                        label: (d.getMonth() + 1) + '月',
-                        ot: 0,
-                        trip: 0
-                    });
-                }
-                var scopeMine = chartScope.value === 'mine';
-                overtimeAllList.value.forEach(function (o) {
-                    if (scopeMine && Number(o.userId) !== Number(me.id)) return;
-                    var k = monthKey(o.startTime);
-                    months.forEach(function (m) { if (m.key === k) m.ot++; });
-                });
-                tripsAll.value.forEach(function (t) {
-                    if (scopeMine && Number(t.userId) !== Number(me.id)) return;
-                    var k = monthKey(t.startTime);
-                    months.forEach(function (m) { if (m.key === k) m.trip++; });
-                });
-                var max = 1;
-                months.forEach(function (m) { max = Math.max(max, m.ot, m.trip); });
-                months.forEach(function (m) {
-                    m.h1 = m.ot ? Math.max(6, Math.round((m.ot / max) * 100)) : 0;
-                    m.h2 = m.trip ? Math.max(6, Math.round((m.trip / max) * 100)) : 0;
-                });
-                return months;
-            });
-
-            var chartEmpty = computed(function () {
-                return chartData.value.every(function (m) { return !m.ot && !m.trip; });
-            });
-
-            /* ============ 工作台：指标 ============ */
-            function monthOf(v) {
-                var s = String(v || '').slice(0, 7);
-                var now = new Date();
-                return s === (now.getFullYear() + '-' + pad(now.getMonth() + 1));
-            }
-
-            var stats = computed(function () {
-                var mine = overtimeMineList.value;
-                var otMonth = mine.filter(function (o) { return monthOf(o.startTime); });
-                var hours = 0;
-                otMonth.forEach(function (o) { hours += Number(otHours(o)) || 0; });
-                var pending = mine.filter(function (o) { return auditInfo(o.auditStatus).key === 'pending'; }).length;
-                var approved = mine.filter(function (o) { return auditInfo(o.auditStatus).key === 'approved'; }).length;
-                return [
-                    { label: '本月加班', value: (Math.round(hours * 10) / 10) + '', delta: otMonth.length, icon: 'time', unit: '小时 · 本月提交' },
-                    { label: '待审批', value: fmtInt(pending), delta: 0, icon: 'workflows', unit: '条 · 等待处理' },
-                    { label: '已通过', value: fmtInt(approved), delta: 0, icon: 'check', unit: '条 · 历史累计' }
-                ];
-            });
-
-            var employment = computed(function () {
-                var ot = overtimeMineList.value.length;
-                var trip = tripsAll.value.filter(function (t) { return me.id !== null && Number(t.userId) === Number(me.id); }).length;
-                var other = leaveList.value.length + repairList.value.length;
-                var total = ot + trip + other || 1;
-                return [
-                    { name: '加班申请', count: ot, pct: ratio(ot, total), color: 'green' },
-                    { name: '出差记录', count: trip, pct: ratio(trip, total), color: 'amber' },
-                    { name: '请假 / 补卡', count: other, pct: ratio(other, total), color: 'sand' }
-                ].map(function (s) {
-                    s.dots = Math.max(0, Math.min(30, Math.round((s.count / total) * 30)));
-                    return s;
-                });
-            });
-
-            var dashUsers = computed(function () {
-                var kw = empSearch.value.trim().toLowerCase();
-                var st = empStatus.value;
-                var list = directory.value.filter(function (u) {
-                    if (kw) {
-                        var hay = [u.realName, u.username, u.empNo, u.phone, u.email].join(' ').toLowerCase();
-                        if (hay.indexOf(kw) === -1) return false;
-                    }
-                    if (st === '1' && !(u.status === 1 && !u.resignDate)) return false;
-                    if (st === '0' && u.status !== 0) return false;
-                    if (st === 'probation' && !(!u.formalDate && !u.resignDate && u.status === 1)) return false;
-                    if (st === 'resign' && !u.resignDate) return false;
-                    return true;
-                });
-                return list.slice(0, 6);
-            });
-
-            /* ============ 成员：概览数字 ============ */
-            var memberKpis = computed(function () {
-                var list = directory.value;
-                var total = userTotal.value || list.length;
-                var active = list.filter(function (u) { return u.status === 1 && !u.resignDate; }).length;
-                var probation = list.filter(function (u) { return !u.formalDate && !u.resignDate && u.status === 1; }).length;
-                var left = list.filter(function (u) { return !!u.resignDate || u.status === 0; }).length;
-                return { total: total, active: active, probation: probation, left: left };
-            });
-
-            /* ============ 顶栏搜索 ============ */
-            var searchResults = computed(function () {
-                var kw = q.value.trim().toLowerCase();
-                if (!kw) return [];
-                // 只按姓名匹配：员工端不拿工号、手机号、邮箱做检索
-                return directory.value.filter(function (u) {
-                    return String(u.realName || u.username || '').toLowerCase().indexOf(kw) > -1;
-                }).slice(0, 6);
-            });
-
-            function focusSearch() {
-                var el = document.getElementById('globalSearch');
-                if (el) el.focus();
-            }
-
-            function pickSearchUser(u) {
-                q.value = '';
-                searchFocused.value = false;
-                go('members', 'roster');
-                openMember(u);
-            }
-
-            /* ============ 待审批（只看我自己的申请） ============ */
-            var pendingList = computed(function () {
-                var out = [];
-                overtimeMineList.value.forEach(function (o) {
-                    if (auditInfo(o.auditStatus).key === 'pending') {
-                        out.push({ kind: '加班', title: o.title || '加班申请', who: '我', time: dtText(o.createTime) });
-                    }
-                });
-                return out;
-            });
-            var pendingCount = computed(function () { return pendingList.value.length; });
-
-            /* ============ AI 数据速览（只统计我自己的数据） ============ */
-            var aiSummary = computed(function () {
-                var mine = overtimeMineList.value;
-                var mon = mine.filter(function (o) { return monthOf(o.startTime); });
-                var hours = 0;
-                mon.forEach(function (o) { hours += Number(otHours(o)) || 0; });
-                var pending = mine.filter(function (o) { return auditInfo(o.auditStatus).key === 'pending'; }).length;
-                var approved = mine.filter(function (o) { return auditInfo(o.auditStatus).key === 'approved'; }).length;
-                var lines = [];
-                lines.push('你本月提交加班 ' + mon.length + ' 条，合计 ' + (Math.round(hours * 10) / 10) + ' 小时。');
-                lines.push('当前待审批 ' + pending + ' 条，历史已通过 ' + approved + ' 条。');
-                lines.push('请假记录 ' + leaveList.value.length + ' 条，补卡记录 ' + repairList.value.length + ' 条。');
-                return {
-                    mine: mine.length, pending: pending, approved: approved,
-                    monthHours: Math.round(hours * 10) / 10, monthCount: mon.length,
-                    leave: leaveList.value.length, repair: repairList.value.length,
-                    lines: lines
-                };
-            });
-
-            /* =================================================================
-               数据加载
-               ================================================================= */
-            function fillMeFromToken() {
-                var token = localStorage.getItem(API.TOKEN_KEY);
-                if (!token) return false;
-                var payload = API.decodeToken(token);
-                me.id = payload.userId || Number(localStorage.getItem('userId')) || null;
-                me.username = payload.username || localStorage.getItem('username') || '';
-                me.realName = localStorage.getItem('realName') || me.username;
-                me.roleKey = payload.roleKey || '';
-                me.avatar = localStorage.getItem('avatar') || '';
-                return true;
-            }
-
-            function loadTripsAll() {
-                return API.tripPage(1, 200).then(function (d) {
-                    tripsAll.value = (d && d.list) || [];
-                    tripsAllTotal.value = (d && d.total) || tripsAll.value.length;
-                });
-            }
-
-            function loadCore() {
-                loading.value = true;
-                // 离线 / 详情接口失败时，先用登录身份兜底，避免资料页空白
-                if (!profileForm.username) profileForm.username = me.username || '';
-                if (!profileForm.realName) profileForm.realName = me.realName || '';
-                var tasks = [];
-                tasks.push(API.userList({ pageNum: 1, pageSize: 500 }).then(function (d) {
-                    directory.value = (d && d.list) || [];
-                    userTotal.value = (d && d.total) || directory.value.length;
-                }).catch(function () { offline.value = true; }));
-                tasks.push(API.deptList().then(function (d) { depts.value = d || []; }).catch(function () {}));
-                tasks.push(API.postList().then(function (d) { posts.value = d || []; }).catch(function () {}));
-                tasks.push(API.overtimeAll().then(function (d) { overtimeAllList.value = (d || []).sort(sortByCreateTimeDesc); }).catch(function () {}));
-                tasks.push(loadTripsAll().catch(function () {}));
-                tasks.push(API.resignationAll().then(function (d) { resignationAllList.value = (d || []).sort(sortByCreateTimeDesc); }).catch(function () {}));
-                if (me.id) {
-                    tasks.push(API.overtimeMine(me.id).then(function (d) { overtimeMineList.value = (d || []).sort(sortByCreateTimeDesc); }).catch(function () {}));
-                    tasks.push(API.resignationMine(me.id).then(function (d) { resignationMineList.value = (d || []).sort(sortByCreateTimeDesc); }).catch(function () {}));
-                    tasks.push(API.userDetail(me.id).then(function (u) {
-                        profile.value = u;
-                        if (u) {
-                            if (u.avatar) { me.avatar = u.avatar; localStorage.setItem('avatar', u.avatar); }
-                            if (u.realName) { me.realName = u.realName; localStorage.setItem('realName', u.realName); }
-                            fillProfileForm(u);
-                        }
-                    }).catch(function () {}));
-                    tasks.push(loadTodayClock().catch(function () {}));
-                    tasks.push(loadTodayAttendance().catch(function () {}));
-                    tasks.push(loadLeaveList().catch(function () {}));
-                    tasks.push(loadRepairList().catch(function () {}));
-                }
-                Promise.allSettled ? Promise.allSettled(tasks).then(function () { loading.value = false; })
-                    : Promise.all(tasks).then(function () { loading.value = false; }).catch(function () { loading.value = false; });
-            }
-
-            function reloadOvertime() {
-                API.overtimeAll().then(function (d) { overtimeAllList.value = (d || []).sort(sortByCreateTimeDesc); }).catch(function () {});
-                if (me.id) API.overtimeMine(me.id).then(function (d) { overtimeMineList.value = (d || []).sort(sortByCreateTimeDesc); }).catch(function () {});
-            }
-
-            function reloadResignation() {
-                API.resignationAll().then(function (d) { resignationAllList.value = (d || []).sort(sortByCreateTimeDesc); }).catch(function () {});
-                if (me.id) API.resignationMine(me.id).then(function (d) { resignationMineList.value = (d || []).sort(sortByCreateTimeDesc); }).catch(function () {});
-            }
-
-            /* =================================================================
-               打卡
-               ================================================================= */
-
-            function loadTodayClock() {
-                if (!me.id) return Promise.resolve();
-                var today = ymd(new Date());
-                return Promise.all([
-                    API.attendanceOne(me.id, today).then(function (d) { attendanceToday.value = d || null; }).catch(function () { attendanceToday.value = null; }),
-                    API.attendanceClockList(me.id, today).then(function (d) { clockLogs.value = d || []; }).catch(function () { clockLogs.value = []; })
-                ]);
-            }
-
-            var clockDisplay = computed(function () {
-                var d = clockNow.value;
-                return pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds());
-            });
-
-            var clockDateLabel = computed(function () {
-                var d = clockNow.value;
-                return (d.getMonth() + 1) + '月' + d.getDate() + '日 · 周' + WEEK_CN[d.getDay()];
-            });
-
-            var clockDoneCount = computed(function () {
-                return clockLogs.value ? clockLogs.value.length : 0;
-            });
-
-            var nextClockType = computed(function () {
-                var logs = clockLogs.value || [];
-                if (logs.length >= 4) return null;
-                var hasIn = logs.filter(function (l) { return String(l.clockType) === 'IN'; }).length;
-                var hasOut = logs.filter(function (l) { return String(l.clockType) === 'OUT'; }).length;
-                if (hasIn === hasOut) return 'IN';
-                return 'OUT';
-            });
-
-            var clockSlots = computed(function () {
-                var logs = clockLogs.value || [];
-                var count = logs.length;
-                var slots = [];
-                var order = ['IN', 'OUT', 'IN', 'OUT'];
-                var labels = ['上班', '午休下班', '午休上班', '下班'];
-                for (var i = 0; i < 4; i++) {
-                    var log = logs[i] || null;
-                    var remark = '';
-                    if (log) {
-                        if (log.status === 'LATE') remark = '迟到';
-                        else if (log.status === 'EARLY') remark = '早退';
-                        else if (log.status === 'NORMAL') remark = '正常';
-                        else remark = log.remark || '';
-                    }
-                    slots.push({
-                        seq: i,
-                        type: order[i],
-                        label: labels[i],
-                        done: !!log,
-                        time: log ? timeText(log.clockTime) : '',
-                        remark: remark,
-                        isNext: i === count
-                    });
-                }
-                return slots;
-            });
-
-            var clockNextTip = computed(function () {
-                if (clockDoneCount.value >= 4) return '今日已完成全部打卡';
-                var t = nextClockType.value;
-                if (t === 'IN') return '下一次：上班打卡';
-                if (t === 'OUT') return '下一次：下班打卡';
-                return '';
-            });
-
-            var canClock = computed(function () {
-                return clockDoneCount.value < 4 && !clockLoading.value;
-            });
-
-            function doClock(evt) {
-                if (!canClock.value || !me.id) return;
-                var type = nextClockType.value;
-                if (!type) return;
-                clockLoading.value = true;
-                var payload = {
-                    userId: me.id,
-                    clockType: type,
-                    location: '员工门户'
-                };
-                API.attendanceClock(payload).then(function (res) {
-                    clockLoading.value = false;
-                    loadTodayClock().then(function () {
-                        if (evt && evt.target) {
-                            var btn = evt.target.closest('.clock-btn');
-                            if (btn) {
-                                var r = document.createElement('span');
-                                r.className = 'ripple';
-                                var rect = btn.getBoundingClientRect();
-                                var size = Math.max(rect.width, rect.height);
-                                r.style.width = r.style.height = size + 'px';
-                                r.style.left = (evt.clientX - rect.left - size / 2) + 'px';
-                                r.style.top = (evt.clientY - rect.top - size / 2) + 'px';
-                                btn.appendChild(r);
-                                setTimeout(function () { if (r.parentNode) r.parentNode.removeChild(r); }, 560);
-                            }
-                        }
-                    });
-                    if (res && res.message) toast(res.message, 'ok');
-                    else toast('打卡成功', 'ok');
-                }).catch(function (err) {
-                    clockLoading.value = false;
-                    toast(err.message || '打卡失败', 'err');
-                });
-            }
-
-            /* =================================================================
-
-
-               成员
-               ================================================================= */
-            function loadMembers(page) {
-                var p = page || 1;
-                memberLoading.value = true;
-                var params = { pageNum: p, pageSize: memberSize.value };
-                if (memberStatus.value !== '') params.status = Number(memberStatus.value);
-                var kw = memberQuery.value.trim();
-                if (kw) {
-                    if (/^\d{4,}$/.test(kw)) params.phone = kw;
-                    else params.realName = kw;
-                }
-                return API.userList(params).then(function (d) {
-                    memberRows.value = (d && d.list) || [];
-                    memberTotal.value = (d && d.total) || 0;
-                    memberPages.value = (d && d.pages) || 1;
-                    memberPage.value = (d && d.pageNum) || p;
-                    memberLoading.value = false;
-                }).catch(function (err) {
-                    memberLoading.value = false;
-                    toast(err.message || '加载员工列表失败', 'err');
-                });
-            }
-
-            function openMember(u) {
-                if (!u) return;
-                drawerLoading.value = true;
-                drawer.value = { type: 'member', title: '员工详情', data: u };
-                if (u.id) {
-                    API.userDetail(u.id).then(function (detail) {
-                        if (drawer.value && drawer.value.type === 'member') {
-                            drawer.value.data = detail || u;
-                        }
-                        drawerLoading.value = false;
-                    }).catch(function () { drawerLoading.value = false; });
-                } else {
-                    drawerLoading.value = false;
-                }
-            }
-
-            function closeDrawer() { drawer.value = null; }
-
-            function resetMemberForm() {
-                memberForm.id = null;
-                memberForm.username = '';
-                memberForm.password = '';
-                memberForm.realName = '';
-                memberForm.empNo = '';
-                memberForm.sex = 2;
-                memberForm.phone = '';
-                memberForm.email = '';
-                memberForm.deptId = '';
-                memberForm.postId = '';
-                memberForm.hireDate = '';
-                memberForm.formalDate = '';
-                memberForm.resignDate = '';
-                memberForm.status = 1;
-                memberFormError.value = '';
-            }
-
-            function openMemberForm(mode, u) {
-                resetMemberForm();
-                memberFormMode.value = mode || 'add';
-                if (mode === 'edit' && u) {
-                    var apply = function (src) {
-                        memberForm.id = src.id;
-                        memberForm.username = src.username || '';
-                        memberForm.realName = src.realName || '';
-                        memberForm.empNo = src.empNo || '';
-                        memberForm.sex = (src.sex === 0 || src.sex === 1) ? src.sex : 2;
-                        memberForm.phone = src.phone || '';
-                        memberForm.email = src.email || '';
-                        memberForm.deptId = src.deptId || '';
-                        memberForm.postId = src.postId || '';
-                        memberForm.hireDate = dateText(src.hireDate) === '—' ? '' : String(src.hireDate || '').slice(0, 10);
-                        memberForm.formalDate = src.formalDate ? String(src.formalDate).slice(0, 10) : '';
-                        memberForm.resignDate = src.resignDate ? String(src.resignDate).slice(0, 10) : '';
-                        memberForm.status = src.status === 0 ? 0 : 1;
-                    };
-                    apply(u);
-                    API.userDetail(u.id).then(function (detail) {
-                        if (detail) apply(detail);
-                    }).catch(function () {});
-                    if (drawer.value) drawer.value = null;
-                }
-                memberFormOpen.value = true;
-            }
-
-            function saveMember() {
-                var f = memberForm;
-                memberFormError.value = '';
-                if (!f.username) return (memberFormError.value = '请填写登录账号');
-                if (memberFormMode.value === 'add' && !f.password) return (memberFormError.value = '请填写初始密码（至少 6 位）');
-                if (f.password && f.password.length < 6) return (memberFormError.value = '密码至少 6 位');
-                if (!f.realName) return (memberFormError.value = '请填写真实姓名');
-                if (f.phone && !/^1[3-9]\d{9}$/.test(f.phone)) return (memberFormError.value = '手机号格式不正确');
-                if (f.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.email)) return (memberFormError.value = '邮箱格式不正确');
-
-                var payload = {
-                    username: f.username.trim(),
-                    realName: f.realName.trim(),
-                    sex: Number(f.sex),
-                    status: Number(f.status),
-                    empNo: f.empNo || null,
-                    phone: f.phone || null,
-                    email: f.email || null,
-                    deptId: f.deptId === '' ? null : Number(f.deptId),
-                    postId: f.postId === '' ? null : Number(f.postId),
-                    hireDate: f.hireDate || null,
-                    formalDate: f.formalDate || null,
-                    resignDate: f.resignDate || null
-                };
-                if (f.password) payload.password = f.password;
-                if (memberFormMode.value === 'edit') payload.id = f.id;
-
-                memberSaving.value = true;
-                var req = memberFormMode.value === 'edit' ? API.userUpdate(payload) : API.userAdd(payload);
-                req.then(function () {
-                    memberSaving.value = false;
-                    memberFormOpen.value = false;
-                    toast(memberFormMode.value === 'edit' ? '员工信息已更新' : '员工已新增');
-                    loadMembers(memberFormMode.value === 'edit' ? memberPage.value : 1);
-                    loadCore();
-                }).catch(function (err) {
-                    memberSaving.value = false;
-                    memberFormError.value = err.message || '保存失败';
-                });
-            }
-
-            function deleteMember(u) {
-                if (!u) return;
-                confirmBox.value = {
-                    title: '删除员工',
-                    text: '将把「' + (u.realName || u.username) + '」从员工名册中移除（后端为逻辑删除，可恢复）。',
-                    danger: true,
-                    onOk: function () {
-                        API.userDelete(u.id).then(function () {
-                            toast('已删除该员工');
-                            if (drawer.value) drawer.value = null;
-                            loadMembers(memberPage.value);
-                            loadCore();
-                        }).catch(function (err) { toast(err.message || '删除失败', 'err'); });
-                    }
-                };
-            }
-
-            function runConfirm() {
-                var c = confirmBox.value;
-                confirmBox.value = null;
-                if (c && typeof c.onOk === 'function') c.onOk();
-            }
-
-            /* =================================================================
-               请假 / 补卡（后端 Controller 为空，先做静态页：数据只落本机）
-               ================================================================= */
-            function nowStamp() {
-                var d = new Date();
-                return ymd(d) + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes());
-            }
-
-            var leaveDays = computed(function () {
-                var s = parseDate(leaveForm.startTime);
-                var e = parseDate(leaveForm.endTime || leaveForm.startTime);
-                if (!s || !e) return 0;
-                var n = Math.round((e - s) / 86400000) + 1;
-                return n > 0 ? n : 0;
-            });
-
-            var leaveStat = computed(function () {
-                var days = 0;
-                leaveList.value.forEach(function (r) { days += Number(r.totalDay) || 0; });
-                return { count: leaveList.value.length, days: days };
-            });
-
-            var leaveMinDate = computed(function () {
-                var d = new Date();
-                return ymd(d) + 'T00:00';
-            });
-
-            var monthLeaveCount = computed(function () {
-                var now = new Date();
-                var y = now.getFullYear();
-                var m = now.getMonth();
-                return leaveList.value.filter(function (r) {
-                    if (!r.createTime) return false;
-                    var d = new Date(r.createTime.indexOf('T') > -1 ? r.createTime.replace('T', ' ') : r.createTime);
-                    return d.getFullYear() === y && d.getMonth() === m;
-                }).length;
-            });
-
-            var LEAVE_MONTH_LIMIT = 3;
-
-            var repairStat = computed(function () {
-                return { count: repairList.value.length };
-            });
-
-            function loadTodayAttendance() {
-                if (!me.id) return Promise.resolve();
-                clockLoading.value = true;
-                var today = ymd(new Date());
-                return Promise.all([
-                    API.attendanceToday(me.id).then(function (d) {
-                        todayAttendance.value = d;
-                    }).catch(function () { todayAttendance.value = null; }),
-                    API.clockList(me.id, today).then(function (list) {
-                        todayClockLogs.value = list || [];
-                    }).catch(function () { todayClockLogs.value = []; })
-                ]).finally(function () { clockLoading.value = false; });
-            }
-
-            function loadAttendanceMonth() {
-                if (!me.id || !attendanceMonth.value) return Promise.resolve();
-                attendanceLoading.value = true;
-                var ym = attendanceMonth.value;
-                var parts = ym.split('-');
-                var y = Number(parts[0]), m = Number(parts[1]);
-                var start = ym + '-01';
-                var end = ym + '-' + pad(new Date(y, m, 0).getDate());
-                return Promise.all([
-                    API.attendanceRange(me.id, start, end).then(function (list) {
-                        attendanceList.value = list || [];
-                    }).catch(function () { attendanceList.value = []; }),
-                    API.attendanceSummary(me.id, start, end).then(function (s) {
-                        attendanceSummary.value = s || {};
-                    }).catch(function () { attendanceSummary.value = {}; })
-                ]).finally(function () { attendanceLoading.value = false; });
-            }
-
-            function shiftMonth(delta) {
-                var parts = attendanceMonth.value.split('-');
-                var y = Number(parts[0]), m = Number(parts[1]);
-                m += delta;
-                if (m < 1) { m = 12; y--; }
-                if (m > 12) { m = 1; y++; }
-                attendanceMonth.value = y + '-' + pad(m);
-                loadAttendanceMonth();
-            }
-
-            var attendanceStatusMap = {
-                '正常': { text: '正常', tone: 'pill-green' },
-                '迟到': { text: '迟到', tone: 'pill-amber' },
-                '早退': { text: '早退', tone: 'pill-amber' },
-                '缺卡': { text: '缺卡', tone: 'pill-red' },
-                '请假': { text: '请假', tone: 'pill-violet' },
-                '出差': { text: '出差', tone: 'pill-green' },
-                '补卡': { text: '补卡', tone: 'pill-blue' },
-                '加班': { text: '加班', tone: 'pill-amber' },
-                '休息': { text: '休息', tone: 'pill-gray' }
+    /* ===================================================================== */
+    var app = Vue.createApp({
+        data: function () {
+            return {
+                page: 'home',
+                userId: null,
+                me: {},
+
+                depts: [], posts: [],
+                overtime: [], trip: [], leave: [], repair: [],
+
+                todayAtt: null,
+                todayLogs: [],
+                monthDays: [],
+                monthSummary: {},
+
+                nowTick: Date.now(),
+
+                askText: '', askOpen: false,
+
+                drawer: null,
+                form: {},
+                submitting: false,
+
+                toasts: [],
+                toastSeq: 0,
+
+                applyTab: 'overtime',
+
+                expanded: {},
+                activeDept: null,
+
+                introShow: false,
+                introReady: false,
+                introIng: true,
+                introAva: '',
+                introDx: 0,
+                introDy: 0,
+                introSc: 0.44,
+
+                messages: [],
+                msgDrawer: false,
+                msgUnread: 0,
+                msgEventSource: null
             };
+        },
 
-            function attendanceStatusInfo(status) {
-                return attendanceStatusMap[String(status || '').trim()]
-                    || { text: status || '—', tone: 'pill-gray' };
-            }
+        computed: {
+            initials: function () {
+                var n = (this.me.realName || this.me.username || '').trim();
+                if (!n) return '我';
+                if (/[\u4e00-\u9fa5]/.test(n)) return n.charAt(0);
+                return n.charAt(0).toUpperCase();
+            },
+            greeting: function () {
+                var h = new Date(this.nowTick).getHours();
+                if (h < 6) return '夜深了';
+                if (h < 9) return '早上好';
+                if (h < 12) return '上午好';
+                if (h < 14) return '中午好';
+                if (h < 18) return '下午好';
+                return '晚上好';
+            },
+            todayText: function () {
+                var d = new Date(this.nowTick);
+                var week = ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六'];
+                return d.getFullYear() + '年' + (d.getMonth() + 1) + '月' + d.getDate() + '日 · ' + week[d.getDay()];
+            },
+            nowTime: function () { return hm(new Date(this.nowTick)); },
+            currentClock: function () {
+                var d = new Date(this.nowTick);
+                return hm(d) + ':' + pad(d.getSeconds());
+            },
 
-            function loadLeaveList() {
-                if (!me.id) return Promise.resolve();
-                leaveLoading.value = true;
-                return API.leaveMine(me.id).then(function (list) {
-                    leaveList.value = (list || []).filter(function (r) {
-                        if (!leaveStatus.value) return true;
-                        return (r.auditStatus || '').toLowerCase() === leaveStatus.value.toLowerCase();
-                    }).sort(sortByCreateTimeDesc);
-                }).catch(function () { leaveList.value = []; }).finally(function () { leaveLoading.value = false; });
-            }
+            /* ---------- 今日打卡 ---------- */
+            hasClockedIn: function () {
+                return this.todayLogs.some(function (l) { return l.clockType === 'IN'; });
+            },
+            hasClockedOut: function () {
+                return this.todayLogs.some(function (l) { return l.clockType === 'OUT'; });
+            },
+            lastClockTime: function () {
+                if (!this.todayLogs.length) return '';
+                return this.todayLogs[this.todayLogs.length - 1].time;
+            },
+            todayWorkHours: function () {
+                if (this.todayAtt && this.todayAtt.workHours !== null && this.todayAtt.workHours !== undefined) {
+                    return num(this.todayAtt.workHours).toFixed(1);
+                }
+                var ins = this.todayLogs.filter(function (l) { return l.clockType === 'IN'; });
+                var outs = this.todayLogs.filter(function (l) { return l.clockType === 'OUT'; });
+                if (!ins.length) return '0.0';
+                var start = ins[0].raw;
+                var end = outs.length ? outs[outs.length - 1].raw : new Date(this.nowTick);
+                var h = (end - start) / 3600000;
+                return (h > 0 ? h : 0).toFixed(1);
+            },
 
-            function submitLeave() {
-                leaveFormError.value = '';
-                if (!leaveForm.startTime) { leaveFormError.value = '请选择开始时间'; return; }
-                if (!leaveForm.endTime) { leaveFormError.value = '请选择结束时间'; return; }
-                if (leaveDays.value <= 0) { leaveFormError.value = '结束时间不能早于开始时间'; return; }
-                if (!leaveForm.reason || !leaveForm.reason.trim()) { leaveFormError.value = '请填写请假事由'; return; }
+            workSpan: function () {
+                if (!this.todayLogs.length) return null;
+                var ins = this.todayLogs.filter(function (l) { return l.clockType === 'IN'; });
+                var outs = this.todayLogs.filter(function (l) { return l.clockType === 'OUT'; });
+                if (!ins.length) return null;
+                var start = ins[0].raw;
+                var end = outs.length ? outs[outs.length - 1].raw : new Date(this.nowTick);
+                return this.spanOf(start, end);
+            },
 
-                var now = new Date();
-                var startD = new Date(leaveForm.startTime);
-                var endD = new Date(leaveForm.endTime);
+            otSpan: function () {
+                var today = ymd(new Date());
+                var ot = this.overtime.filter(function (o) {
+                    var sd = toDate(o.startTime);
+                    return sd && ymd(sd) === today;
+                })[0];
+                if (!ot) return null;
+                return this.spanOf(toDate(ot.startTime), toDate(ot.endTime));
+            },
+
+            nowPercent: function () {
+                var d = new Date(this.nowTick);
+                var h = d.getHours() + d.getMinutes() / 60;
+                return this.clampPercent((h - 8) / 14 * 100);
+            },
+
+            scheduleTitle: function () {
+                if (!this.hasClockedIn) return '今天还没上班打卡';
+                if (!this.hasClockedOut) return '已签到，别忘了下班打卡';
+                return '今日打卡已完成';
+            },
+            scheduleSub: function () {
+                if (!this.todayLogs.length) return '点右侧「考勤详情」去打卡';
+                var first = this.todayLogs[0];
+                var last = this.todayLogs[this.todayLogs.length - 1];
+                return '首次 ' + first.time + ' · 最近 ' + last.time + ' · 共 ' + this.todayLogs.length + ' 次';
+            },
+
+            /* ---------- 月份统计 ---------- */
+            monthLabel: function () {
+                var d = new Date(this.nowTick);
+                return d.getFullYear() + ' 年 ' + (d.getMonth() + 1) + ' 月';
+            },
+            attendDays: function () {
+                return this.monthDays.filter(function (d) { return d.workHours > 0; }).length;
+            },
+            shouldDays: function () {
+                var now = new Date(this.nowTick);
+                var y = now.getFullYear(), m = now.getMonth();
+                var lastDay = now.getDate();
+                var count = 0;
+                for (var day = 1; day <= lastDay; day++) {
+                    var w = new Date(y, m, day).getDay();
+                    if (w !== 0 && w !== 6) count++;
+                }
+                return count;
+            },
+            attendPill: function () {
+                if (this.attendDays === 0) return '暂无记录';
+                var ratio = this.shouldDays ? this.attendDays / this.shouldDays : 0;
+                if (ratio >= 0.95) return '全勤';
+                if (ratio >= 0.8) return '正常';
+                return '有缺勤';
+            },
+            lateCount: function () {
+                return this.monthDays.filter(function (d) { return d.late > 0; }).length;
+            },
+            overtimeHours: function () {
+                var total = 0;
+                var now = new Date(this.nowTick);
+                var prefix = now.getFullYear() + '-' + pad(now.getMonth() + 1);
+                this.overtime.forEach(function (o) {
+                    var d = toDate(o.startTime);
+                    if (!d) return;
+                    if (ymd(d).indexOf(prefix) !== 0) return;
+                    total += num(o.overtimeHours);
+                });
+                return total;
+            },
+            overtimeHoursText: function () {
+                var v = this.overtimeHours;
+                var s = v >= 100 ? Math.round(v).toString() : v.toFixed(1);
+                return s.replace(/\.0$/, '');
+            },
+            otPill: function () {
+                if (this.overtimeHours === 0) return '本月无加班';
+                if (this.overtimeHours >= 30) return '偏多';
+                if (this.overtimeHours >= 12) return '适中';
+                return '较少';
+            },
+
+            /* ---------- 迷你图表 ---------- */
+            attendRing: function () {
+                var total = Math.max(this.shouldDays, 1);
+                var pct = Math.max(0, Math.min(1, this.attendDays / total));
+                var R = 20, C = 2 * Math.PI * R;
+                var end = (C - C * pct).toFixed(1);
+                return '<svg viewBox="0 0 52 52">' +
+                    '<circle cx="26" cy="26" r="' + R + '" fill="none" ' +
+                    'stroke="rgba(255,255,255,.26)" stroke-width="5"/>' +
+                    '<circle cx="26" cy="26" r="' + R + '" fill="none" stroke="#fff" ' +
+                    'stroke-width="5" stroke-linecap="round" transform="rotate(-90 26 26)" ' +
+                    'stroke-dasharray="' + C.toFixed(1) + '" stroke-dashoffset="' + C.toFixed(1) + '">' +
+                    '<animate attributeName="stroke-dashoffset" from="' + C.toFixed(1) + '" to="' + end + '" ' +
+                    'dur="0.95s" begin="0.35s" fill="freeze" calcMode="spline" ' +
+                    'keyTimes="0;1" keySplines="0.35 0 0.2 1"/>' +
+                    '</circle>' +
+                    '</svg>';
+            },
+            otSpark: function () {
+                var now = new Date(this.nowTick);
                 var today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-                if (startD < today) { leaveFormError.value = '开始时间不能早于今天'; return; }
-                if (endD < today) { leaveFormError.value = '结束时间不能早于今天'; return; }
-                if (monthLeaveCount.value >= LEAVE_MONTH_LIMIT) {
-                    leaveFormError.value = '每月最多申请 ' + LEAVE_MONTH_LIMIT + ' 次请假，本月已用完'; return;
+                var weeks = [0, 0, 0, 0, 0];
+                this.overtime.forEach(function (o) {
+                    var d = toDate(o.startTime);
+                    if (!d) return;
+                    var day = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+                    var diff = Math.floor((today - day) / 86400000);
+                    if (diff < 0 || diff > 34) return;
+                    var idx = 4 - Math.floor(diff / 7);
+                    if (idx < 0) idx = 0;
+                    weeks[idx] += num(o.overtimeHours);
+                });
+                return this.sparkBars(weeks);
+            },
+
+            /* ---------- 简报 ---------- */
+            pendingList: function () {
+                var list = [];
+                if (!this.hasClockedIn) {
+                    list.push({
+                        mark: '卡', bg: '#E9F0FE', fg: '#2459BF',
+                        title: '今天还没上班打卡',
+                        desc: '上班时间 09:00，现在还没记录',
+                        go: 'attendance'
+                    });
                 }
+                var rejects = this.allApplies().filter(function (a) { return a.st.code === 'reject'; });
+                rejects.slice(0, 2).forEach(function (a) {
+                    list.push({
+                        mark: '驳', bg: '#FBEBEE', fg: '#AE3549',
+                        title: a.title || '有一条申请被驳回',
+                        desc: '可以修改后重新提交',
+                        go: 'apply'
+                    });
+                });
+                var pending = this.allApplies().filter(function (a) { return a.st.code === 'pending'; });
+                if (!rejects.length && pending.length) {
+                    list.push({
+                        mark: '审', bg: '#FDF3E2', fg: '#9C6414',
+                        title: pending[0].title || '申请正在审批中',
+                        desc: '共 ' + pending.length + ' 条等待审批人处理',
+                        go: 'apply'
+                    });
+                }
+                return list;
+            },
+            pendingCount: function () { return this.pendingList.length; },
+            firstPending: function () { return this.pendingList[0] || null; },
+            pendingRestText: function () {
+                return this.pendingList.slice(1).map(function (p) { return p.title; }).join('、');
+            },
 
-                leaveSaving.value = true;
-                var apply = {
-                    userId: me.id,
-                    leaveType: leaveForm.leaveType,
-                    title: leaveForm.leaveType + '申请',
-                    startTime: toSql(leaveForm.startTime),
-                    endTime: toSql(leaveForm.endTime),
-                    totalDay: leaveDays.value,
-                    reason: leaveForm.reason.trim()
-                };
-                API.leaveApply(apply).then(function () {
-                    toast('请假申请已提交');
-                    leaveForm.startTime = '';
-                    leaveForm.endTime = '';
-                    leaveForm.reason = '';
-                    loadLeaveList();
-                }).catch(function (err) {
-                    toast('提交失败：' + (err.message || '未知错误'), 'err');
-                }).finally(function () { leaveSaving.value = false; });
-            }
-
-            function removeLeave(row) {
-                confirmBox.value = {
-                    title: '撤销请假申请',
-                    text: '将撤销 ' + dateText(row.startTime) + ' 至 ' + dateText(row.endTime) + ' 的「' + row.leaveType + '」申请。',
-                    danger: true,
-                    onOk: function () {
-                        if (row.id) {
-                            API.leaveAudit(row.id, '-1', me.id).then(function () {
-                                toast('已撤销该申请');
-                                loadLeaveList();
-                            }).catch(function (err) { toast(err.message || '撤销失败', 'err'); });
-                        } else {
-                            toast('记录无效');
-                        }
-                    }
-                };
-            }
-
-            function loadRepairList() {
-                if (!me.id) return Promise.resolve();
-                repairLoading.value = true;
-                return API.repairMine(me.id).then(function (list) {
-                    repairList.value = (list || []).sort(sortByCreateTimeDesc);
-                }).catch(function () { repairList.value = []; }).finally(function () { repairLoading.value = false; });
-            }
-
-            function submitRepair() {
-                repairFormError.value = '';
-                if (!repairForm.targetDate) { repairFormError.value = '请选择补卡日期'; return; }
-                if (!repairForm.targetTime) { repairFormError.value = '请选择补卡时间'; return; }
-                if (!repairForm.reason || !repairForm.reason.trim()) { repairFormError.value = '请填写补卡原因'; return; }
-
-                repairSaving.value = true;
-                var apply = {
-                    userId: me.id,
-                    title: repairForm.clockType === 'OUT' ? '补下班卡' : '补上班卡',
-                    targetClockTime: repairForm.targetDate + 'T' + repairForm.targetTime + ':00',
-                    clockType: repairForm.clockType,
-                    reason: repairForm.reason.trim()
-                };
-                API.repairApply(apply).then(function () {
-                    toast('补卡申请已提交');
-                    repairForm.targetDate = '';
-                    repairForm.targetTime = '';
-                    repairForm.reason = '';
-                    loadRepairList();
-                }).catch(function (err) {
-                    toast('提交失败：' + (err.message || '未知错误'), 'err');
-                }).finally(function () { repairSaving.value = false; });
-            }
-
-            function removeRepair(row) {
-                confirmBox.value = {
-                    title: '撤销补卡申请',
-                    text: '将撤销 ' + dateText(row.targetClockTime) + ' 的「' + (row.clockType === 'OUT' ? '下班' : '上班') + '」补卡申请。',
-                    danger: true,
-                    onOk: function () {
-                        if (row.id) {
-                            API.repairAudit(row.id, '-1', me.id).then(function () {
-                                toast('已撤销该申请');
-                                loadRepairList();
-                            }).catch(function (err) { toast(err.message || '撤销失败', 'err'); });
-                        } else {
-                            toast('记录无效');
-                        }
-                    }
-                };
-            }
-
-            /* =================================================================
-               加班 / 出差
-               ================================================================= */
-            var otRows = computed(function () {
-                var src = otScope.value === 'mine' ? overtimeMineList.value : overtimeAllList.value;
-                var st = otStatus.value;
-                return src.filter(function (o) {
-                    if (st && auditInfo(o.auditStatus).key !== st) return false;
-                    return true;
-                }).sort(sortByCreateTimeDesc);
-            });
-
-            function otHours(o) {
-                if (o.overtimeHours !== null && o.overtimeHours !== undefined && o.overtimeHours !== '') return Number(o.overtimeHours);
-                var s = new Date(String(o.startTime).replace('T', ' '));
-                var e = new Date(String(o.endTime).replace('T', ' '));
-                if (isNaN(s.getTime()) || isNaN(e.getTime())) return null;
-                return Math.round(((e - s) / 3600000) * 10) / 10;
-            }
-
-            function resetOtForm() {
-                otForm.id = null;
-                otForm.title = '';
-                otForm.start = '';
-                otForm.end = '';
-                otForm.location = '';
-                otForm.reason = '';
-                otFormError.value = '';
-            }
-
-            function openOtForm(row) {
-                resetOtForm();
-                if (row && row.id) {
-                    otForm.id = row.id;
-                    otForm.title = row.title || '';
-                    otForm.start = toLocalInput(row.startTime);
-                    otForm.end = toLocalInput(row.endTime);
-                    otForm.location = row.overtimeLocation || '';
-                    otForm.reason = row.reason || '';
-                    if (drawer.value) drawer.value = null;
+            briefHead: function () {
+                if (this.pendingCount > 0) return this.pendingCount + ' 件事需要你处理';
+                if (!this.hasClockedIn) return '1 件事需要你处理';
+                return '没有待办事项';
+            },
+            briefTail: function () {
+                var parts = [];
+                if (this.hasClockedIn) {
+                    parts.push('你 ' + this.todayLogs[0].time + ' 已完成上班打卡');
                 } else {
-                    var now = new Date();
-                    var d = ymd(now);
-                    otForm.start = d + 'T18:00';
-                    otForm.end = d + 'T21:00';
+                    parts.push('今天还没打卡');
                 }
-                otFormOpen.value = true;
-            }
+                parts.push('本月出勤 ' + this.attendDays + ' 天');
+                if (this.overtimeHours > 0) parts.push('累计加班 ' + this.overtimeHoursText + ' 小时');
+                var pending = this.allApplies().filter(function (a) { return a.st.code === 'pending'; }).length;
+                if (pending) parts.push(pending + ' 条申请在审批中');
+                return parts.join('，') + '。';
+            },
 
-            var otFormHours = computed(function () {
-                if (!otForm.start || !otForm.end) return '';
-                var s = new Date(otForm.start.replace('T', ' '));
-                var e = new Date(otForm.end.replace('T', ' '));
-                if (isNaN(s.getTime()) || isNaN(e.getTime())) return '';
-                var h = (e - s) / 3600000;
-                if (h <= 0) return '时间区间不正确';
-                return '合计 ' + (Math.round(h * 10) / 10) + ' 小时';
-            });
-
-            function saveOt() {
-                otFormError.value = '';
-                if (!otForm.title) return (otFormError.value = '请填写申请标题');
-                if (!otForm.start || !otForm.end) return (otFormError.value = '请选择开始与结束时间');
-                var s = new Date(otForm.start.replace('T', ' '));
-                var e = new Date(otForm.end.replace('T', ' '));
-                if (e <= s) return (otFormError.value = '结束时间必须晚于开始时间');
-                if (!otForm.reason) return (otFormError.value = '请填写加班原因');
-
-                var hours = Math.round(((e - s) / 3600000) * 10) / 10;
-                var payload = {
-                    userId: me.id,
-                    title: otForm.title.trim(),
-                    startTime: toSql(otForm.start),
-                    endTime: toSql(otForm.end),
-                    overtimeHours: hours,
-                    overtimeLocation: otForm.location || null,
-                    reason: otForm.reason.trim()
-                };
-                if (otForm.id) payload.id = otForm.id;
-
-                otSaving.value = true;
-                var req = otForm.id ? API.overtimeReedit(payload) : API.overtimeApply(payload);
-                req.then(function () {
-                    otSaving.value = false;
-                    otFormOpen.value = false;
-                    toast(otForm.id ? '加班申请已更新' : '加班申请已提交');
-                    reloadOvertime();
-                }).catch(function (err) {
-                    otSaving.value = false;
-                    otFormError.value = err.message || '提交失败';
+            /* ---------- 申请列表 ---------- */
+            applyTabs: function () {
+                return [
+                    { key: 'overtime', name: '加班', count: this.overtime.length },
+                    { key: 'trip', name: '出差', count: this.trip.length },
+                    { key: 'leave', name: '请假', count: this.leave.length },
+                    { key: 'repair', name: '补卡', count: this.repair.length }
+                ];
+            },
+            applyTabName: function () {
+                var t = this.applyTabs.filter(function (x) { return x.key === this.applyTab; }, this);
+                return t.length ? t[0].name : '申请';
+            },
+            currentList: function () {
+                var self = this;
+                return this.rowsOf(this.applyTab).map(function (r) { return self.decorateRow(r); });
+            },
+            allApplyCount: function () {
+                return this.overtime.length + this.trip.length + this.leave.length + this.repair.length;
+            },
+            passedCount: function () {
+                return this.allApplies().filter(function (a) { return a.st.code === 'pass'; }).length;
+            },
+            recentApplies: function () {
+                var all = this.allApplies().slice(0, 4);
+                return all.map(function (a) {
+                    return {
+                        title: a.title,
+                        sub: a.timeText,
+                        status: a.st.text,
+                        tone: a.st.tone,
+                        done: a.st.code === 'pass'
+                    };
                 });
-            }
+            },
 
-            function cancelOt(row) {
-                if (!row) return;
-                confirmBox.value = {
-                    title: '撤销申请',
-                    text: '确认撤销「' + (row.title || '加班申请') + '」？撤销后该记录将从列表中移除。',
-                    danger: true,
-                    onOk: function () {
-                        API.overtimeCancel(row.id).then(function () {
-                            toast('已撤销该申请');
-                            if (drawer.value) drawer.value = null;
-                            reloadOvertime();
-                        }).catch(function (err) { toast(err.message || '撤销失败', 'err'); });
-                    }
-                };
-            }
+            /* ---------- 快速办理 ---------- */
+            quickEntries: function () {
+                return [
+                    { key: 'overtime', name: '加班申请', desc: '记录工时', mark: '＋', bg: '#E6F7EC', fg: '#1B8A46' },
+                    { key: 'leave', name: '请假申请', desc: '事假 / 年假', mark: '休', bg: '#F0EAFC', fg: '#6A42BC' },
+                    { key: 'repair', name: '补卡申请', desc: '漏打补登', mark: '补', bg: '#FDF3E2', fg: '#9C6414' }
+                ];
+            },
 
-            function openOtDetail(row) {
-                if (!row) return;
-                drawer.value = { type: 'ot', title: '加班申请详情', data: row };
-                API.overtimeDetail(row.id).then(function (d) {
-                    if (d && drawer.value && drawer.value.type === 'ot') drawer.value.data = d;
-                }).catch(function () {});
-            }
+            /* ---------- 打卡按钮 ---------- */
+            clockBtnState: function () {
+                if (this.hasClockedIn && this.hasClockedOut) return 'done';
+                if (this.hasClockedIn) return 'out';
+                return 'in';
+            },
+            clockBtnClass: function () {
+                return { out: this.clockBtnState === 'out', done: this.clockBtnState === 'done' };
+            },
+            clockBtnText: function () {
+                if (this.clockBtnState === 'done') return '已完成';
+                if (this.clockBtnState === 'out') return '下班打卡';
+                return '上班打卡';
+            },
+            todayStatusText: function () {
+                if (this.clockBtnState === 'done') return '今日已完工';
+                if (this.clockBtnState === 'out') return '在岗中';
+                return '未签到';
+            },
+            todayStatusTone: function () {
+                if (this.clockBtnState === 'done') return 'green';
+                if (this.clockBtnState === 'out') return 'blue';
+                return 'amber';
+            },
 
-            function openTrip(row) {
-                if (!row) return;
-                drawer.value = { type: 'trip', title: '出差申请详情', data: row };
-                API.tripDetail(row.id).then(function (d) {
-                    if (d && drawer.value && drawer.value.type === 'trip') drawer.value.data = d;
-                }).catch(function () {});
-            }
-
-            function resetTripForm() {
-                tripForm.id = null;
-                tripForm.title = '';
-                tripForm.destination = '';
-                tripForm.transportType = '';
-                tripForm.start = '';
-                tripForm.end = '';
-                tripForm.reason = '';
-                tripForm.hotelFee = null;
-                tripForm.transportFee = null;
-                tripFormError.value = '';
-            }
-
-            function openTripForm(row) {
-                resetTripForm();
-                if (row && row.id) {
-                    tripForm.id = row.id;
-                    tripForm.title = row.title || '';
-                    tripForm.destination = row.destination || '';
-                    tripForm.transportType = row.transportType || '';
-                    tripForm.start = toLocalInput(row.startTime);
-                    tripForm.end = toLocalInput(row.endTime);
-                    tripForm.reason = row.reason || '';
-                    tripForm.hotelFee = row.hotelFee != null ? Number(row.hotelFee) : null;
-                    tripForm.transportFee = row.transportFee != null ? Number(row.transportFee) : null;
-                    if (drawer.value) drawer.value = null;
-                } else {
-                    var now = new Date();
-                    var d = ymd(now);
-                    tripForm.start = d + 'T09:00';
-                    tripForm.end = d + 'T18:00';
-                }
-                tripFormOpen.value = true;
-            }
-
-            var tripFormDays = computed(function () {
-                if (!tripForm.start || !tripForm.end) return '';
-                var s = new Date(tripForm.start.replace('T', ' '));
-                var e = new Date(tripForm.end.replace('T', ' '));
-                if (isNaN(s.getTime()) || isNaN(e.getTime()) || e <= s) return '';
-                var days = Math.round((((e - s) / 86400000) * 10 + 10) / 10 * 10) / 10;
-                var totalDays = Math.ceil((e - s) / 86400000) + 1;
-                return '共 ' + totalDays + ' 天';
-            });
-
-            var tripFormTotalFee = computed(function () {
-                var h = tripForm.hotelFee != null ? Number(tripForm.hotelFee) : 0;
-                var t = tripForm.transportFee != null ? Number(tripForm.transportFee) : 0;
-                if (!h && !t) return '';
-                return '¥ ' + (h + t).toFixed(2);
-            });
-
-            function saveTrip() {
-                tripFormError.value = '';
-                if (!tripForm.title) return (tripFormError.value = '请填写申请标题');
-                if (!tripForm.destination) return (tripFormError.value = '请填写出差目的地');
-                if (!tripForm.start || !tripForm.end) return (tripFormError.value = '请选择开始与结束时间');
-                var s = new Date(tripForm.start.replace('T', ' '));
-                var e = new Date(tripForm.end.replace('T', ' '));
-                if (e <= s) return (tripFormError.value = '结束时间必须晚于开始时间');
-                if (!tripForm.reason) return (tripFormError.value = '请填写出差事由');
-
-                var totalDays = Math.ceil((e - s) / 86400000) + 1;
-                var payload = {
-                    userId: me.id,
-                    title: tripForm.title.trim(),
-                    destination: tripForm.destination.trim(),
-                    transportType: tripForm.transportType || null,
-                    startTime: toSql(tripForm.start),
-                    endTime: toSql(tripForm.end),
-                    totalDay: totalDays,
-                    reason: tripForm.reason.trim(),
-                    hotelFee: tripForm.hotelFee != null ? Number(tripForm.hotelFee) : null,
-                    transportFee: tripForm.transportFee != null ? Number(tripForm.transportFee) : null
-                };
-                if (tripForm.id) payload.id = tripForm.id;
-
-                tripSaving.value = true;
-                var req = tripForm.id ? API.tripReedit(payload) : API.tripApply(payload);
-                req.then(function () {
-                    tripSaving.value = false;
-                    tripFormOpen.value = false;
-                    toast(tripForm.id ? '出差申请已更新' : '出差申请已提交');
-                    reloadTrip();
-                }).catch(function (err) {
-                    tripSaving.value = false;
-                    tripFormError.value = err.message || '提交失败';
-                });
-            }
-
-            function cancelTrip(row) {
-                if (!row) return;
-                confirmBox.value = {
-                    title: '撤销申请',
-                    text: '确认撤销「' + (row.title || '出差申请') + '」？撤销后该记录将从列表中移除。',
-                    danger: true,
-                    onOk: function () {
-                        API.tripCancel(row.id).then(function () {
-                            toast('已撤销该申请');
-                            if (drawer.value) drawer.value = null;
-                            reloadTrip();
-                        }).catch(function (err) { toast(err.message || '撤销失败', 'err'); });
-                    }
-                };
-            }
-
-            function reloadTrip() {
-                if (me.id) API.tripMine(me.id).then(function (d) {
-                    tripsPaged.value = d || [];
-                    tripsTotal.value = tripsPaged.value.length;
-                }).catch(function () {});
-            }
-
-            function loadTrips(page) {
-                var p = page || 1;
-                tripsLoading.value = true;
-                API.tripMine(me.id).then(function (d) {
-                    var all = d || [];
-                    tripsTotal.value = all.length;
-                    tripsPages.value = Math.max(1, Math.ceil(all.length / 8));
-                    tripsPage.value = Math.min(Math.max(1, p), tripsPages.value);
-                    var from = (tripsPage.value - 1) * 8;
-                    tripsPaged.value = all.slice(from, from + 8);
-                    tripsLoading.value = false;
-                }).catch(function (err) {
-                    tripsLoading.value = false;
-                    toast(err.message || '出差列表加载失败', 'err');
-                });
-            }
-
-            var tripRows = computed(function () {
-                var st = tripStatus.value;
-                return tripsPaged.value.filter(function (t) {
-                    if (st && auditInfo(t.auditStatus).key !== st) return false;
-                    return true;
-                }).sort(sortByCreateTimeDesc);
-            });
-
-            var resignationRows = computed(function () {
-                var st = resignationStatus.value;
-                return resignationMineList.value.filter(function (r) {
-                    if (st && auditInfo(r.auditStatus).key !== st) return false;
-                    return true;
-                }).sort(sortByCreateTimeDesc);
-            });
-
-            var activeDirectory = computed(function () {
-                return directory.value.filter(function (u) {
-                    return u.status === 1 && !u.resignDate;
-                });
-            });
-
-            function resetResignationForm() {
-                resignationForm.id = null;
-                resignationForm.title = '';
-                resignationForm.resignType = '主动';
-                resignationForm.expectLeaveDate = '';
-                resignationForm.handoverPersonId = null;
-                resignationForm.reason = '';
-                resignationFormError.value = '';
-            }
-
-            function openResignationForm(row) {
-                resetResignationForm();
-                if (row && row.id) {
-                    resignationForm.id = row.id;
-                    resignationForm.title = row.title || '';
-                    resignationForm.resignType = row.resignType || '主动';
-                    resignationForm.expectLeaveDate = row.expectLeaveDate || '';
-                    resignationForm.handoverPersonId = row.handoverPersonId || null;
-                    resignationForm.reason = row.reason || '';
-                    if (drawer.value) drawer.value = null;
-                }
-                resignationFormOpen.value = true;
-            }
-
-            function saveResignation() {
-                resignationFormError.value = '';
-                if (!resignationForm.title) return (resignationFormError.value = '请填写申请标题');
-                if (!resignationForm.expectLeaveDate) return (resignationFormError.value = '请选择期望离职日期');
-                var expectDate = new Date(resignationForm.expectLeaveDate + 'T00:00:00');
-                var today = new Date(); today.setHours(0, 0, 0, 0);
-                if (isNaN(expectDate.getTime()) || expectDate < today) {
-                    return (resignationFormError.value = '期望离职日期不能早于今天');
-                }
-                if (!resignationForm.reason) return (resignationFormError.value = '请填写离职原因');
-
-                var payload = {
-                    userId: me.id,
-                    title: resignationForm.title.trim(),
-                    resignType: resignationForm.resignType,
-                    expectLeaveDate: resignationForm.expectLeaveDate,
-                    applyDate: resignationForm.expectLeaveDate,
-                    handoverPersonId: resignationForm.handoverPersonId || null,
-                    reason: resignationForm.reason.trim()
-                };
-                if (resignationForm.id) payload.id = resignationForm.id;
-
-                resignationSaving.value = true;
-                var req = resignationForm.id ? API.resignationReedit(payload) : API.resignationApply(payload);
-                req.then(function () {
-                    resignationSaving.value = false;
-                    resignationFormOpen.value = false;
-                    toast(resignationForm.id ? '离职申请已更新' : '离职申请已提交');
-                    reloadResignation();
-                }).catch(function (err) {
-                    resignationSaving.value = false;
-                    resignationFormError.value = err.message || '提交失败';
-                });
-            }
-
-            function cancelResignation(row) {
-                if (!row) return;
-                confirmBox.value = {
-                    title: '撤销离职申请',
-                    text: '确认撤销「' + (row.title || '离职申请') + '」？撤销后该记录将从列表中移除。',
-                    danger: true,
-                    onOk: function () {
-                        API.resignationCancel(row.id).then(function () {
-                            toast('已撤销该申请');
-                            if (drawer.value) drawer.value = null;
-                            reloadResignation();
-                        }).catch(function (err) { toast(err.message || '撤销失败', 'err'); });
-                    }
-                };
-            }
-
-            function openResignationDetail(row) {
-                if (!row) return;
-                drawer.value = { type: 'resignation', title: '离职申请详情', data: row };
-                API.resignationDetail(row.id).then(function (d) {
-                    if (d && drawer.value && drawer.value.type === 'resignation') drawer.value.data = d;
-                }).catch(function () {});
-            }
-
-            /* =================================================================
-               审批流
-               ================================================================= */
-            var flowRows = computed(function () {
+            /* ---------- 组织架构 ---------- */
+            visibleDepts: function () {
+                var self = this;
                 var out = [];
-                overtimeAllList.value.forEach(function (o) {
-                    out.push({
-                        type: 'ot', typeLabel: '加班', icon: 'time',
-                        title: o.title || '加班申请',
-                        who: nameOf(o.userId),
-                        time: dtText(o.createTime),
-                        info: auditInfo(o.auditStatus),
-                        raw: o
-                    });
-                });
-                tripsAll.value.forEach(function (t) {
-                    out.push({
-                        type: 'trip', typeLabel: '出差', icon: 'projects',
-                        title: t.title || '出差申请',
-                        who: nameOf(t.userId),
-                        time: dtText(t.createTime),
-                        info: auditInfo(t.auditStatus),
-                        raw: t
-                    });
-                });
-                var filtered = out.filter(function (r) {
-                    if (flowType.value && r.type !== flowType.value) return false;
-                    if (flowStatus.value && r.info.key !== flowStatus.value) return false;
-                    return true;
-                });
-                return filtered.sort(function (a, b) {
-                    return String(b.time).localeCompare(String(a.time));
-                });
-            });
-
-            var flowCounts = computed(function () {
-                var c = { pending: 0, approved: 0, rejected: 0, total: 0 };
-                overtimeAllList.value.forEach(function (o) {
-                    var k = auditInfo(o.auditStatus).key;
-                    c.total++;
-                    if (c[k] !== undefined) c[k]++;
-                });
-                tripsAll.value.forEach(function (t) {
-                    var k = auditInfo(t.auditStatus).key;
-                    c.total++;
-                    if (c[k] !== undefined) c[k]++;
-                });
-                return c;
-            });
-
-            /* =================================================================
-               组织 / 岗位
-               ================================================================= */
-            var deptCards = computed(function () {
-                return depts.value.map(function (d) {
-                    var members = directory.value.filter(function (u) { return Number(u.deptId) === Number(d.id); });
-                    return {
-                        id: d.id,
-                        name: d.deptName,
-                        leader: d.leaderId ? nameOf(d.leaderId) : '未设置',
-                        phone: d.phone || '—',
-                        count: members.length,
-                        members: members.slice(0, 3)
-                    };
-                });
-            });
-
-            var postRows = computed(function () {
-                return posts.value.map(function (p) {
-                    var count = directory.value.filter(function (u) { return Number(u.postId) === Number(p.id); }).length;
-                    return {
-                        id: p.id,
-                        name: p.postName,
-                        desc: p.description || '—',
-                        count: count
-                    };
-                });
-            });
-
-            /* =================================================================
-               设置 / 个人资料
-               ================================================================= */
-            function fillProfileForm(u) {
-                if (!u) return;
-                profileForm.id = u.id;
-                profileForm.username = u.username || '';
-                profileForm.realName = u.realName || '';
-                profileForm.empNo = u.empNo || '';
-                profileForm.sex = (u.sex === 0 || u.sex === 1) ? u.sex : 2;
-                profileForm.phone = u.phone || '';
-                profileForm.email = u.email || '';
-                profileForm.emergencyContact = u.emergencyContact || '';
-                profileForm.emergencyPhone = u.emergencyPhone || '';
-                profileForm.deptName = u.deptName || '';
-                profileForm.postName = u.postName || '';
-                profileForm.hireDate = u.hireDate ? String(u.hireDate).slice(0, 10) : '';
-                profileForm.formalDate = u.formalDate ? String(u.formalDate).slice(0, 10) : '';
-            }
-
-            function saveProfile() {
-                if (!profileForm.id) return toast('未获取到当前用户信息', 'err');
-                if (profileForm.phone && !/^1[3-9]\d{9}$/.test(profileForm.phone)) return toast('手机号格式不正确', 'err');
-                if (profileForm.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(profileForm.email)) return toast('邮箱格式不正确', 'err');
-                profileSaving.value = true;
-                var payload = {
-                    id: profileForm.id,
-                    realName: profileForm.realName,
-                    sex: Number(profileForm.sex),
-                    phone: profileForm.phone || null,
-                    email: profileForm.email || null,
-                    emergencyContact: profileForm.emergencyContact || null,
-                    emergencyPhone: profileForm.emergencyPhone || null
+                var kidsOf = function (id) {
+                    return self.depts.filter(function (c) { return String(c.parentId || 0) === String(id); });
                 };
-                API.userUpdate(payload).then(function () {
-                    profileSaving.value = false;
-                    localStorage.setItem('realName', profileForm.realName);
-                    me.realName = profileForm.realName;
-                    toast('个人资料已保存');
-                    loadCore();
-                }).catch(function (err) {
-                    profileSaving.value = false;
-                    toast(err.message || '保存失败', 'err');
-                });
-            }
-
-            function pickAvatar() {
-                if (fileInput.value) fileInput.value.click();
-            }
-
-            function onAvatarChange(e) {
-                var file = e.target.files && e.target.files[0];
-                if (!file) return;
-                if (!/^image\//.test(file.type)) { toast('请选择图片文件', 'err'); return; }
-                avatarUploading.value = true;
-                API.uploadAvatar(file).then(function (dataUrl) {
-                    avatarUploading.value = false;
-                    if (typeof dataUrl === 'string') {
-                        me.avatar = dataUrl;
-                        localStorage.setItem('avatar', dataUrl);
-                    }
-                    toast('头像已更新');
-                }).catch(function (err) {
-                    avatarUploading.value = false;
-                    toast(err.message || '头像上传失败', 'err');
-                });
-                e.target.value = '';
-            }
-
-            var accountInfo = computed(function () {
-                var token = localStorage.getItem(API.TOKEN_KEY) || '';
-                var payload = API.decodeToken(token);
-                var exp = payload.exp ? new Date(payload.exp * 1000) : null;
-                return {
-                    username: me.username || '—',
-                    role: roleText.value,
-                    expire: exp ? (exp.getFullYear() + '-' + pad(exp.getMonth() + 1) + '-' + pad(exp.getDate()) + ' ' + pad(exp.getHours()) + ':' + pad(exp.getMinutes())) : '—',
-                    tokenLen: token ? token.length : 0
+                var walk = function (parentId, level) {
+                    kidsOf(parentId).forEach(function (d) {
+                        var kids = kidsOf(d.id);
+                        out.push({
+                            id: d.id,
+                            deptName: d.deptName,
+                            level: level,
+                            hasChild: kids.length > 0
+                        });
+                        if (kids.length && self.expanded[d.id]) walk(d.id, level + 1);
+                    });
                 };
-            });
+                walk(0, 0);
+                if (!out.length) {
+                    self.depts.forEach(function (d) {
+                        out.push({ id: d.id, deptName: d.deptName, level: 0, hasChild: false });
+                    });
+                }
+                return out;
+            },
+            activeDeptName: function () {
+                var d = this.deptById(this.activeDept);
+                return d ? d.deptName : '';
+            },
+            activeDeptParent: function () {
+                var d = this.deptById(this.activeDept);
+                if (!d || !d.parentId) return '—';
+                var p = this.deptById(d.parentId);
+                return p ? p.deptName : '—';
+            },
 
-            function logout() {
-                API.logout().catch(function () {});
-                localStorage.removeItem(API.TOKEN_KEY);
-                localStorage.removeItem('username');
-                localStorage.removeItem('realName');
-                localStorage.removeItem('avatar');
-                location.href = '/pages/login.html';
+            /* ---------- 抽屉 ---------- */
+            formPlaceholder: function () {
+                var map = {
+                    overtime: '例如：版本发布前加班',
+                    reedit_overtime: '例如：版本发布前加班',
+                    trip: '例如：深圳客户现场支持',
+                    reedit_trip: '例如：深圳客户现场支持',
+                    leave: '例如：家中有事请假一天',
+                    reedit_leave: '例如：家中有事请假一天',
+                    repair: '例如：早上忘打卡',
+                    reedit_repair: '例如：早上忘打卡'
+                };
+                return (this.drawer && map[this.drawer.type]) || '给申请起个标题';
+            },
+
+            /* ---------- 问一问 ---------- */
+            askSamples: function () {
+                return [
+                    { q: '我今天打卡了吗', go: 'attendance' },
+                    { q: '这个月加了多少班', go: 'apply' },
+                    { q: '我还有哪些申请在审批', go: 'apply' },
+                    { q: '我的部门和岗位', go: 'profile' }
+                ];
             }
+        },
 
-            /* =================================================================
-               页面切换的副作用
-               ================================================================= */
-            function onRouteChanged() {
-                if (route.value === 'members') {
-                    loadMembers(memberPage.value || 1);
-                }
-                if (route.value === 'time' && sub.value === 'trips') {
-                    loadTrips(tripsPage.value || 1);
-                }
-                if (route.value === 'time' && sub.value === 'resignation') {
-                    reloadResignation();
-                }
-                if (route.value === 'attendance') {
-                    if (!sub.value || sub.value === 'records') {
-                        loadAttendanceMonth();
-                    } else if (sub.value === 'leave') {
-                        loadLeaveList();
-                    } else if (sub.value === 'repair') {
-                        loadRepairList();
+        watch: {
+            'form.startTime': function () { this._recalcOvertimeHours(); },
+            'form.endTime': function () { this._recalcOvertimeHours(); }
+        },
+
+        methods: {
+            fmtDT: fmtDT,
+            fmtDay: fmtDay,
+
+            _recalcOvertimeHours: function () {
+                var f = this.form;
+                if (this.drawer && this.drawer.type === 'overtime' && f.startTime && f.endTime) {
+                    var ms = new Date(f.endTime) - new Date(f.startTime);
+                    if (ms > 0) {
+                        f.overtimeHours = Number((ms / 3600000).toFixed(1));
+                    } else {
+                        f.overtimeHours = '';
                     }
                 }
-            }
+            },
+            /* ---------- 通用 ---------- */
+            sparkArea: function (vals) {
+                var W = 160, H = 44, pad = 4;
+                var max = Math.max.apply(null, vals.concat([1]));
+                var n = vals.length;
+                var step = n > 1 ? (W - pad * 2) / (n - 1) : 0;
+                var pts = vals.map(function (v, i) {
+                    var x = pad + i * step;
+                    var y = H - 4 - (v / max) * (H - 12);
+                    return [Math.round(x * 10) / 10, Math.round(y * 10) / 10];
+                });
+                var line = pts.map(function (p, i) {
+                    return (i ? 'L' : 'M') + p[0] + ' ' + p[1];
+                }).join(' ');
+                var area = line + ' L' + pts[pts.length - 1][0] + ' ' + H + ' L' + pts[0][0] + ' ' + H + ' Z';
+                var last = pts[pts.length - 1];
+                return '<svg viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none">' +
+                    '<path d="' + area + '" fill="rgba(255,255,255,.22)"/>' +
+                    '<path d="' + line + '" fill="none" stroke="#fff" stroke-width="1.8" ' +
+                    'stroke-linecap="round" stroke-linejoin="round" class="spark-line"/>' +
+                    '<circle cx="' + last[0] + '" cy="' + last[1] + '" r="2.8" fill="#fff" class="spark-dot"/>' +
+                    '</svg>';
+            },
+            sparkBars: function (vals) {
+                var W = 160, H = 44, n = vals.length || 1;
+                var max = Math.max.apply(null, vals.concat([1]));
+                var gap = 8;
+                var bw = Math.max(6, (W - gap * (n - 1)) / n);
+                var top = vals.indexOf(max);
+                var base = 10;
+                var out = [];
+                vals.forEach(function (v, i) {
+                    var h = base + (v / max) * (H - base - 4);
+                    var x = i * (bw + gap);
+                    var y = H - h;
+                    var op = v <= 0 ? .22 : (i === top ? 1 : .52);
+                    out.push('<rect x="' + (Math.round(x * 10) / 10) + '" y="' + (Math.round(y * 10) / 10) +
+                        '" width="' + (Math.round(bw * 10) / 10) + '" height="' + (Math.round(h * 10) / 10) +
+                        '" rx="' + Math.min(4, bw / 2) + '" fill="#fff" fill-opacity="' + op + '" class="spark-bar" ' +
+                        'style="animation-delay:' + (0.28 + i * 0.06) + 's"/>');
+                });
+                return '<svg viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none">' +
+                    out.join('') + '</svg>';
+            },
+            playIntro: function () {
+                var self = this;
+                if (self.__introPlayed) return;
+                self.__introPlayed = true;
+                var el = document.querySelector('.hero-ava');
+                var cx = window.innerWidth - 130, cy = 86, size = 38;
+                if (el) {
+                    var r = el.getBoundingClientRect();
+                    if (r.width > 20 && r.width < 120) {
+                        cx = r.left + r.width / 2;
+                        cy = r.top + r.height / 2;
+                        size = r.width;
+                    }
+                }
+                self.introDx = Math.round(cx - window.innerWidth / 2);
+                self.introDy = Math.round(cy - window.innerHeight / 2);
+                self.introSc = Math.max(0.3, Math.min(1, Math.round(size / 88 * 1000) / 1000));
+                /* 快照头像地址，动画期间不再变化 */
+                self.introAva = (self.me && self.me.avatar) ? self.me.avatar : '';
 
-            /* =================================================================
-               生命周期
-               ================================================================= */
-            onMounted(function () {
-                if (!fillMeFromToken() || API.tokenExpired(localStorage.getItem(API.TOKEN_KEY))) {
-                    localStorage.removeItem(API.TOKEN_KEY);
-                    location.href = '/pages/login.html';
+                /* 头像图片真正解码完再亮场，避免先闪出一帧名字首字再换照片 */
+                var begin = function () {
+                    self.introShow = true;
+                    self.$nextTick(function () {
+                        var av = document.querySelector('.intro-ava');
+                        self.introReady = true;
+                        /* 起飞那一刻再量一次真实头像位置，此时布局与字体都已稳定 */
+                        var fly = function () {
+                            var real = document.querySelector('.hero-ava');
+                            var dx = self.introDx, dy = self.introDy, sc = self.introSc;
+                            if (real) {
+                                var r = real.getBoundingClientRect();
+                                if (r.width > 20 && r.width < 120) {
+                                    dx = Math.round(r.left + r.width / 2 - window.innerWidth / 2);
+                                    dy = Math.round(r.top + r.height / 2 - window.innerHeight / 2);
+                                    sc = Math.max(0.3, Math.min(1, Math.round(r.width / 88 * 1000) / 1000));
+                                }
+                            }
+                            self.introDx = dx; self.introDy = dy; self.introSc = sc;
+                            if (!av || !av.animate) return;
+                            av.animate([
+                                { transform: 'translate(0px, 0px) scale(1)' },
+                                { transform: 'translate(' + dx + 'px, ' + dy + 'px) scale(' + sc + ')' }
+                            ], {
+                                duration: 900,
+                                easing: 'cubic-bezier(.45, 0, .15, 1)',
+                                fill: 'forwards'
+                            });
+                        };
+                        setTimeout(fly, 880);
+                        /* 1.78s 头像落位，内容开始显影，灰幕随后淡出 */
+                        setTimeout(function () { self.introIng = false; }, 1780);
+                        /* 2.12s 遮罩撤掉，飞行头像与真头像在同一位置交接 */
+                        setTimeout(function () {
+                            self.introReady = false;
+                            self.introShow = false;
+                        }, 2120);
+                    });
+                };
+
+                if (self.introAva) {
+                    var im = new Image(), fired = false;
+                    var fire = function () { if (fired) return; fired = true; begin(); };
+                    im.onload = fire;
+                    im.onerror = function () { self.introAva = ''; fire(); };
+                    im.src = self.introAva;
+                    setTimeout(fire, 320);
+                } else {
+                    begin();
+                }
+            },
+            clampPercent: function (v) {
+                if (isNaN(v)) return 0;
+                return Math.max(0, Math.min(100, v));
+            },
+            spanOf: function (start, end) {
+                if (!start || !end) return null;
+                var s = start.getHours() + start.getMinutes() / 60;
+                var e = end.getHours() + end.getMinutes() / 60;
+                if (e < s) e = s + 1;
+                var base = 8;
+                var l = this.clampPercent((s - base) / 14 * 100);
+                var r = this.clampPercent((e - base) / 14 * 100);
+                var w = Math.max(r - l, 4);
+                return { left: l, width: Math.min(w, 100 - l), label: hm(start) + '–' + hm(end) };
+            },
+            toast: function (msg, kind) {
+                var id = ++this.toastSeq;
+                var item = { id: id, msg: msg, kind: kind || '' };
+                this.toasts.push(item);
+                var self = this;
+                setTimeout(function () {
+                    self.toasts = self.toasts.filter(function (t) { return t.id !== id; });
+                }, 2600);
+            },
+
+            /* ---------- 路由 ---------- */
+            go: function (page) {
+                this.page = page;
+                try { location.hash = '#/' + page; } catch (e) { /* ignore */ }
+                if (page === 'apply') this.refreshActiveTab();
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+            },
+            closeAskLater: function () {
+                var self = this;
+                setTimeout(function () { self.askOpen = false; }, 140);
+            },
+            askRun: function (q) {
+                this.askOpen = false;
+                this.askText = '';
+                this.go(q.go);
+                var answer = '';
+                if (q.go === 'attendance') {
+                    answer = this.hasClockedIn ? ('今天 ' + this.todayLogs[0].time + ' 已签到') : '今天还没签到，现在就可以打';
+                } else if (q.q.indexOf('加班') >= 0) {
+                    answer = '本月加班 ' + this.overtimeHoursText + ' 小时';
+                } else if (q.q.indexOf('审批') >= 0) {
+                    var n = this.allApplies().filter(function (a) { return a.st.code === 'pending'; }).length;
+                    answer = n ? (n + ' 条申请正在审批中') : '目前没有待审批的申请';
+                } else {
+                    answer = (this.me.deptName || '未分配部门') + ' · ' + (this.me.postName || '未分配岗位');
+                }
+                this.toast(answer, 'ok');
+            },
+
+            /* ---------- 启动 ---------- */
+            boot: function () {
+                var token = localStorage.getItem(API.TOKEN_KEY || 'token');
+                if (!token) { this.toLogin(); return; }
+                if (API.tokenExpired && API.tokenExpired(token)) {
+                    this.toast('登录已过期，正在跳转…', 'err');
+                    this.toLogin();
+                    return;
+                }
+                var payload = API.decodeToken(token) || {};
+                this.userId = payload.userId || localStorage.getItem('userId');
+                if (!this.userId) { this.toLogin(); return; }
+
+                var hash = (location.hash || '').replace('#/', '').replace('#', '');
+                if (['home', 'apply', 'attendance', 'org', 'profile'].indexOf(hash) >= 0) this.page = hash;
+
+                this.me = {
+                    id: this.userId,
+                    realName: localStorage.getItem('realName') || payload.realName || '',
+                    username: localStorage.getItem('username') || payload.username || ''
+                };
+
+                this.loadOrg();
+                this.loadApplies();
+                this.loadAttendance();
+                this.loadMessages();
+                this.connectSSE();
+
+                var self = this;
+                setInterval(function () { self.nowTick = Date.now(); }, 20000);
+                setInterval(function () { self.loadApplies(); }, 10000);
+                setInterval(function () { self.loadMessages(); }, 60000);
+
+                /* 等用户信息（含头像）与字体都就绪再开始入场，位置才量得准 */
+                var started = false;
+                var run = function () { self.$nextTick(function () { self.playIntro(); }); };
+                var start = function () {
+                    if (started) return;
+                    started = true;
+                    if (document.fonts && document.fonts.ready && document.fonts.ready.then) {
+                        document.fonts.ready.then(function () { setTimeout(run, 30); });
+                        setTimeout(run, 420);
+                    } else {
+                        run();
+                    }
+                };
+                this.loadUser().then(function () { setTimeout(start, 40); }, start);
+                setTimeout(start, 700);
+            },
+            toLogin: function () {
+                var self = this;
+                setTimeout(function () { location.href = '/pages/login.html'; }, 900);
+            },
+
+            /* ---------- 数据加载 ---------- */
+            loadUser: function () {
+                var self = this;
+                return API.userDetail(this.userId).then(function (data) {
+                    if (data) {
+                        self.me = data;
+                        if (data.realName) localStorage.setItem('realName', data.realName);
+                        if (data.username) localStorage.setItem('username', data.username);
+                        if (data.avatar) localStorage.setItem('avatar', data.avatar);
+                    }
+                }).catch(function () { /* 静默：保留本地缓存的基本信息 */ });
+            },
+            loadOrg: function () {
+                var self = this;
+                API.deptList().then(function (list) {
+                    var flat = [];
+                    (function walk(arr) {
+                        (arr || []).forEach(function (d) {
+                            flat.push({
+                                id: d.id !== undefined ? d.id : d.deptId,
+                                deptName: d.deptName,
+                                parentId: d.parentId
+                            });
+                            if (d.children && d.children.length) walk(d.children);
+                        });
+                    })(list);
+                    self.depts = flat;
+                    if (!self.activeDept && flat.length) {
+                        var root = flat.filter(function (d) { return !d.parentId || d.parentId === 0; })[0];
+                        self.activeDept = (root || flat[0]).id;
+                    }
+                }).catch(function () { self.depts = []; });
+                API.postList().then(function (list) {
+                    self.posts = (list || []).map(function (p) {
+                        return { id: p.id !== undefined ? p.id : p.postId, postName: p.postName };
+                    });
+                }).catch(function () { self.posts = []; });
+            },
+            loadApplies: function () {
+                var self = this;
+                API.overtimeMine(self.userId).then(function (l) { self.overtime = l || []; }).catch(function () { });
+                API.tripMine(self.userId).then(function (l) { self.trip = l || []; }).catch(function () { });
+                API.leaveMine(self.userId).then(function (l) { self.leave = l || []; }).catch(function () { });
+                API.repairMine(self.userId).then(function (l) { self.repair = l || []; }).catch(function () { });
+            },
+            loadAttendance: function () {
+                var self = this;
+                var now = new Date();
+                var start = ymd(new Date(now.getFullYear(), now.getMonth(), 1));
+                var end = ymd(now);
+
+                API.attendanceToday(this.userId).then(function (d) { self.todayAtt = d; }).catch(function () { });
+
+                API.clockList(this.userId, ymd(now)).then(function (list) {
+                    self.todayLogs = (list || []).map(function (l) {
+                        var d = toDate(l.clockTime);
+                        return {
+                            clockType: l.clockType,
+                            time: d ? hm(d) : '—',
+                            raw: d,
+                            location: l.location
+                        };
+                    }).filter(function (l) { return !!l.raw; })
+                        .sort(function (a, b) { return a.raw - b.raw; });
+                }).catch(function () { self.todayLogs = []; });
+
+                API.attendanceRange(this.userId, start, end).then(function (list) {
+                    self.monthDays = (list || []).map(function (a) {
+                        var d = toDate(a.clockDate);
+                        var hours = num(a.workHours);
+                        var late = num(a.lateMinutes);
+                        var early = num(a.earlyMinutes);
+                        var tone = 'gray', text = '无记录';
+                        if (hours > 0) {
+                            if (late > 0) { tone = 'amber'; text = '迟到'; }
+                            else if (early > 0) { tone = 'amber'; text = '早退'; }
+                            else { tone = 'green'; text = '正常'; }
+                        }
+                        return {
+                            date: d ? (md(d) + ' 周' + ['日', '一', '二', '三', '四', '五', '六'][d.getDay()]) : '—',
+                            hours: hours ? hours.toFixed(1) + ' h' : '—',
+                            workHours: hours,
+                            late: late ? late + ' 分' : '',
+                            early: early ? early + ' 分' : '',
+                            status: text,
+                            tone: tone,
+                            remark: a.remark || ''
+                        };
+                    }).sort(function (a, b) { return b.date.localeCompare(a.date); });
+                }).catch(function () { self.monthDays = []; });
+            },
+
+            /* ---------- 申请行格式化 ---------- */
+            rowsOf: function (type) {
+                if (type === 'overtime') return this.overtime;
+                if (type === 'trip') return this.trip;
+                if (type === 'leave') return this.leave;
+                return this.repair;
+            },
+            decorateRow: function (raw) {
+                var type = this.applyTab;
+                var st = statusOf(type === 'leave' ? raw.status : raw.auditStatus);
+                var lv = type === 'leave' ? raw.level : raw.auditLevel;
+                var stText = st.text;
+                if (st.code === 'pending' && lv && Number(lv) > 1) {
+                    stText = '待审批 · 第 ' + lv + ' 级';
+                }
+                var r = {
+                    id: raw.id,
+                    raw: raw,
+                    st: st,
+                    status: stText,
+                    tone: st.tone,
+                    title: raw.title || '未命名申请',
+                    extra: '',
+                    range: '—',
+                    metric: '—',
+                    cancelable: false,
+                    reeditable: false
+                };
+
+                if (type === 'overtime') {
+                    r.range = fmtDT(raw.startTime) + ' → ' + fmtDT(raw.endTime);
+                    r.metric = num(raw.overtimeHours) ? num(raw.overtimeHours) + ' h' : '—';
+                    r.extra = raw.overtimeLocation || '未填地点';
+                    r.cancelable = st.code === 'pending';
+                    r.reeditable = st.code === 'pending';
+                } else if (type === 'trip') {
+                    r.range = fmtDT(raw.startTime) + ' → ' + fmtDT(raw.endTime);
+                    r.metric = num(raw.totalDay) ? num(raw.totalDay) + ' 天' : '—';
+                    r.extra = (raw.destination || '未填目的地') + ' · ' + (raw.transportType || '—');
+                    r.cancelable = st.code === 'pending';
+                    r.reeditable = st.code === 'pending';
+                } else if (type === 'leave') {
+                    r.range = fmtDT(raw.startTime) + ' → ' + fmtDT(raw.endTime);
+                    r.metric = num(raw.workDay) ? num(raw.workDay) + ' 天' : '—';
+                    r.extra = raw.leaveType || '未填类型';
+                    r.reeditable = st.code === 'pending';
+                } else {
+                    var t = toDate(raw.targetClockTime);
+                    r.range = t ? (fmtDay(t) + ' ' + hm(t)) : '—';
+                    r.metric = raw.clockType === 'OUT' ? '下班补卡' : '上班补卡';
+                    r.extra = raw.reason || '未填原因';
+                    r.reeditable = st.code === 'pending';
+                }
+
+                var self = this;
+                r.timeText = this.timeTextOf(raw, type);
+                return r;
+            },
+            timeTextOf: function (raw, type) {
+                var d = toDate(raw.createTime || raw.applyTime);
+                if (!d && type === 'repair') d = toDate(raw.targetClockTime);
+                return d ? (fmtDT(d)) : '—';
+            },
+            allApplies: function () {
+                var out = [];
+                var self = this;
+                var push = function (arr, type) {
+                    (arr || []).forEach(function (raw) {
+                        var st = statusOf(type === 'leave' ? raw.status : raw.auditStatus);
+                        var d = toDate(raw.createTime || raw.applyTime || raw.startTime || raw.targetClockTime);
+                        out.push({
+                            raw: raw,
+                            type: type,
+                            title: raw.title || (type === 'repair' ? '补卡申请' : '未命名申请'),
+                            st: st,
+                            timeText: d ? (fmtDT(d) + ' · ' + {
+                                overtime: '加班', trip: '出差', leave: '请假', repair: '补卡'
+                            }[type]) : '—',
+                            at: d ? d.getTime() : 0
+                        });
+                    });
+                };
+                push(this.overtime, 'overtime');
+                push(this.trip, 'trip');
+                push(this.leave, 'leave');
+                push(this.repair, 'repair');
+                out.sort(function (a, b) { return b.at - a.at; });
+                return out;
+            },
+            switchApplyTab: function (k) {
+                this.applyTab = k;
+                this.refreshActiveTab();
+            },
+            refreshActiveTab: function () {
+                var map = { overtime: 'overtime', trip: 'trip', leave: 'leave', repair: 'repair' };
+                if (!map[this.applyTab]) this.applyTab = 'overtime';
+            },
+
+            /* ---------- 组织架构 ---------- */
+            deptById: function (id) {
+                if (id === null || id === undefined) return null;
+                var hit = this.depts.filter(function (d) { return String(d.id) === String(id); });
+                return hit.length ? hit[0] : null;
+            },
+            childrenOf: function (id) {
+                if (id === null || id === undefined) return [];
+                return this.depts.filter(function (d) { return String(d.parentId) === String(id); });
+            },
+            toggleDept: function (id) {
+                this.expanded = Object.assign({}, this.expanded, { [id]: !this.expanded[id] });
+            },
+            pickDept: function (d) {
+                this.activeDept = d.id;
+                if (d.hasChild) {
+                    this.expanded = Object.assign({}, this.expanded, { [d.id]: !this.expanded[d.id] });
+                }
+            },
+
+            /* ---------- 打卡 ---------- */
+            doClock: function () {
+                var self = this;
+                var state = this.clockBtnState;
+                if (state === 'done') {
+                    this.toast('今天的上下班卡都打过了');
+                    return;
+                }
+                var type = state === 'out' ? 'OUT' : 'IN';
+                var now = new Date();
+                API.attendanceClock({
+                    userId: Number(this.userId),
+                    clockType: type,
+                    clockTime: ymdHms(now),
+                    source: 'PC'
+                }).then(function () {
+                    self.toast(type === 'IN' ? '上班打卡成功' : '下班打卡成功', 'ok');
+                    self.loadAttendance();
+                }).catch(function (e) {
+                    self.toast(e.message || '打卡失败，请稍后再试', 'err');
+                });
+            },
+
+            /* ---------- 抽屉 ---------- */
+            openCreate: function (type) {
+                var map = {
+                    overtime: { title: '新建加班申请', sub: '填写后提交给直属上级审批' },
+                    trip: { title: '新建出差申请', sub: '填写行程与预估费用' },
+                    leave: { title: '新建请假申请', sub: '请假类型与时段需准确' },
+                    repair: { title: '新建补卡申请', sub: '说明漏打卡的具体时间' }
+                };
+                var m = map[type] || map.overtime;
+                this.form = {
+                    title: '', reason: '',
+                    startTime: '', endTime: '',
+                    overtimeHours: '', overtimeLocation: '',
+                    destination: '', transportType: '高铁',
+                    hotelFee: '', transportFee: '',
+                    leaveType: '事假', workDay: '',
+                    clockType: 'IN', targetClockTime: ''
+                };
+                this.drawer = { type: type, title: m.title, sub: m.sub };
+            },
+            openDetail: function (row) {
+                var raw = row.raw || {};
+                var fields = [];
+                if (this.applyTab === 'overtime') {
+                    fields = [
+                        { k: '开始时间', v: fmtDT(raw.startTime) },
+                        { k: '结束时间', v: fmtDT(raw.endTime) },
+                        { k: '加班时长', v: num(raw.overtimeHours) ? num(raw.overtimeHours) + ' 小时' : '—' },
+                        { k: '加班地点', v: raw.overtimeLocation || '—' },
+                        { k: '加班原因', v: raw.reason || '—' },
+                        { k: '提交时间', v: fmtDT(raw.createTime) }
+                    ];
+                } else if (this.applyTab === 'trip') {
+                    fields = [
+                        { k: '目的地', v: raw.destination || '—' },
+                        { k: '交通方式', v: raw.transportType || '—' },
+                        { k: '开始时间', v: fmtDT(raw.startTime) },
+                        { k: '结束时间', v: fmtDT(raw.endTime) },
+                        { k: '出差天数', v: num(raw.totalDay) ? num(raw.totalDay) + ' 天' : '—' },
+                        { k: '预估住宿', v: num(raw.hotelFee) ? num(raw.hotelFee) + ' 元' : '—' },
+                        { k: '预估交通', v: num(raw.transportFee) ? num(raw.transportFee) + ' 元' : '—' },
+                        { k: '出差事由', v: raw.reason || '—' }
+                    ];
+                } else if (this.applyTab === 'leave') {
+                    fields = [
+                        { k: '请假类型', v: raw.leaveType || '—' },
+                        { k: '开始时间', v: fmtDT(raw.startTime) },
+                        { k: '结束时间', v: fmtDT(raw.endTime) },
+                        { k: '请假天数', v: num(raw.workDay) ? num(raw.workDay) + ' 天' : '—' },
+                        { k: '请假原因', v: raw.leaveReason || '—' },
+                        { k: '提交时间', v: fmtDT(raw.applyTime) }
+                    ];
+                } else {
+                    fields = [
+                        { k: '补卡类型', v: raw.clockType === 'OUT' ? '下班补卡' : '上班补卡' },
+                        { k: '补卡时间', v: fmtDT(raw.targetClockTime) },
+                        { k: '补卡原因', v: raw.reason || '—' },
+                        { k: '提交时间', v: fmtDT(raw.createTime) }
+                    ];
+                }
+
+                var st = statusOf(this.applyTab === 'leave' ? raw.status : raw.auditStatus);
+                var self = this;
+                var head = {
+                    name: '提交申请',
+                    who: '本人',
+                    time: fmtDT(raw.createTime || raw.applyTime),
+                    state: 'done',
+                    note: ''
+                };
+                this.drawer = {
+                    type: 'detail',
+                    title: row.title,
+                    sub: this.applyTabName + '申请详情',
+                    fields: fields,
+                    statusText: '当前状态：' + st.text,
+                    statusSub: st.code === 'pending' ? '审批人处理后会同步到这里'
+                        : (st.code === 'pass' ? '已通过，考勤统计会自动折算' : '如仍需处理，可重新提交一条'),
+                    timeline: [head],
+                    tlLoading: false
+                };
+
+                /* 审批流：后端只给加班、出差建了节点，其余类型按状态本地补一条 */
+                var typeMap = { overtime: 'OVERTIME', trip: 'TRIP' };
+                var apiType = typeMap[this.applyTab];
+                var applyId = raw.id;
+                if (!apiType || !applyId) {
+                    var tail = null;
+                    if (st.code === 'pending') {
+                        tail = { name: '审批中', who: '', time: '', state: 'doing', note: '等待审批人处理' };
+                    } else if (st.code === 'pass') {
+                        tail = { name: '审批通过', who: '通过', time: fmtDT(raw.auditTime), state: 'done', note: '' };
+                    } else if (st.code === 'reject') {
+                        tail = { name: '已驳回', who: '驳回', time: fmtDT(raw.auditTime), state: 'reject', note: '' };
+                    }
+                    if (tail) {
+                        this.drawer.timeline = [head, tail];
+                    }
                     return;
                 }
 
-                // 恢复路由
-                var hash = (location.hash || '').replace(/^#\/?/, '');
-                var parts = hash.split('/');
-                if (parts[0]) applyRoute(parts[0], parts[1]);
-
-                loadCore();
-                loadMembers(1);
-
-                clockNow.value = new Date();
-                clockTickTimer = setInterval(function () { clockNow.value = new Date(); }, 1000);
-
-                var keyHandler = function (e) {
-                    if ((e.metaKey || e.ctrlKey) && (e.key === 'k' || e.key === 'K')) {
-                        e.preventDefault();
-                        focusSearch();
+                this.drawer.tlLoading = true;
+                API.approvalRecords(apiType, applyId).then(function (list) {
+                    if (!self.drawer || self.drawer.type !== 'detail') return;
+                    var tl = [head];
+                    (list || []).slice().sort(function (a, b) {
+                        return (a.sort || 0) - (b.sort || 0);
+                    }).forEach(function (r) {
+                        var pass = String(r.action || '').toUpperCase() === 'PASS';
+                        tl.push({
+                            name: '第 ' + (r.sort || 1) + ' 级审批',
+                            who: pass ? '通过' : '驳回',
+                            time: fmtDT(r.auditTime),
+                            state: pass ? 'done' : 'reject',
+                            note: r.remark || ''
+                        });
+                    });
+                    if (st.code === 'pending') {
+                        tl.push({
+                            name: '第 ' + (raw.auditLevel || (tl.length)) + ' 级审批中',
+                            who: '',
+                            time: '',
+                            state: 'doing',
+                            note: '等待审批人处理'
+                        });
                     }
-                    if (e.key === 'Escape') {
-                        notifOpen.value = false;
-                        orgMenuOpen.value = false;
-                        aiOpen.value = false;
-                        searchFocused.value = false;
-                        if (drawer.value) drawer.value = null;
-                        if (confirmBox.value) confirmBox.value = null;
-                        if (otFormOpen.value) otFormOpen.value = false;
-                        if (tripFormOpen.value) tripFormOpen.value = false;
-                        if (memberFormOpen.value) memberFormOpen.value = false;
-                    }
-                };
-                document.addEventListener('keydown', keyHandler);
-
-                document.addEventListener('click', function (e) {
-                    if (!e.target.closest || !e.target.closest('.pop-host')) {
-                        notifOpen.value = false;
-                        orgMenuOpen.value = false;
-                    }
-                    if (!e.target.closest || !e.target.closest('.search')) {
-                        searchFocused.value = false;
-                    }
+                    self.drawer.timeline = tl;
+                    self.drawer.tlLoading = false;
+                }).catch(function () {
+                    if (self.drawer && self.drawer.type === 'detail') self.drawer.tlLoading = false;
                 });
-            });
+            },
 
-            /* =================================================================
-               静态内容
-               ================================================================= */
-            var helpItems = [
-                { title: '门户能做什么', desc: '查看员工名册与组织架构、提交加班申请、查看出差记录与审批状态。' },
-                { title: '加班申请怎么提交', desc: '工作台「新建申请」或「考勤工时 → 加班申请」，填写起止时间与原因即可，时长自动计算。' },
-                { title: '数据为什么是空的', desc: '列表全部来自 hrm-client 接口。后端未启动或数据库无数据时，页面只展示空态，不会伪造记录。' },
-                { title: '账号与权限', desc: '登录使用 /auth/login，角色由 sys_user_role 决定；登录失效会跳回登录页。' }
-            ];
+            submitApply: function () {
+                var self = this;
+                var f = this.form;
+                if (!f.title) { this.toast('请先填写申请标题', 'err'); return; }
+                var type = this.drawer.type;
+                var payload = null;
+                var call = null;
 
-            return {
-                // 布局
-                railCollapsed: railCollapsed, route: route, sub: sub, nav: nav, openKeys: openKeys,
-                loading: loading, offline: offline,
-                me: me, profile: profile, roleText: roleText,
-                toasts: toasts,
-                greeting: greeting, todayLabel: todayLabel,
-                isActive: isActive, subActive: subActive, clickNav: clickNav, go: go,
-                // 顶栏
-                q: q, searchFocused: searchFocused, searchResults: searchResults,
-                notifOpen: notifOpen, orgMenuOpen: orgMenuOpen, aiOpen: aiOpen,
-                pendingList: pendingList, pendingCount: pendingCount, aiSummary: aiSummary,
-                focusSearch: focusSearch, pickSearchUser: pickSearchUser,
-                // 工作台
-                weekDays: weekDays, weekTitle: weekTitle, selDay: selDay, selDayLabel: selDayLabel,
-                shiftWeek: shiftWeek, dayItems: dayItems,
-                chartRange: chartRange, chartScope: chartScope, chartData: chartData, chartEmpty: chartEmpty,
-                stats: stats, employment: employment,
-                dashUsers: dashUsers, empSearch: empSearch, empStatus: empStatus,
-                // 打卡
-                clockNow: clockNow, clockDisplay: clockDisplay, clockDateLabel: clockDateLabel,
-                clockLogs: clockLogs, attendanceToday: attendanceToday, clockLoading: clockLoading,
-                clockDoneCount: clockDoneCount, clockSlots: clockSlots, nextClockType: nextClockType,
-                clockNextTip: clockNextTip, canClock: canClock,
-                doClock: doClock, loadTodayClock: loadTodayClock,
-                // 成员
-                memberKpis: memberKpis,
-                memberQuery: memberQuery, memberStatus: memberStatus, memberPage: memberPage,
-                memberSize: memberSize, memberTotal: memberTotal, memberPages: memberPages,
-                memberRows: memberRows, memberLoading: memberLoading,
-                loadMembers: loadMembers, openMember: openMember,
-                memberFormOpen: memberFormOpen, memberFormMode: memberFormMode, memberForm: memberForm,
-                memberFormError: memberFormError, memberSaving: memberSaving,
-                openMemberForm: openMemberForm, saveMember: saveMember, deleteMember: deleteMember,
-                // 抽屉 / 确认
-                drawer: drawer, drawerLoading: drawerLoading, closeDrawer: closeDrawer,
-                confirmBox: confirmBox, runConfirm: runConfirm,
-                // 加班 / 出差
-                otScope: otScope, otStatus: otStatus, otRows: otRows, otHours: otHours,
-                otFormOpen: otFormOpen, otForm: otForm, otFormError: otFormError, otSaving: otSaving,
-                otFormHours: otFormHours, openOtForm: openOtForm, saveOt: saveOt, cancelOt: cancelOt,
-                openOtDetail: openOtDetail, openTrip: openTrip,
-                tripsPaged: tripsPaged, tripsPage: tripsPage, tripsPages: tripsPages, tripsTotal: tripsTotal,
-                tripsLoading: tripsLoading, tripStatus: tripStatus, tripRows: tripRows, loadTrips: loadTrips,
-                tripFormOpen: tripFormOpen, tripForm: tripForm, tripFormError: tripFormError,
-                tripSaving: tripSaving, tripFormDays: tripFormDays, tripFormTotalFee: tripFormTotalFee,
-                openTripForm: openTripForm, saveTrip: saveTrip, cancelTrip: cancelTrip,
-                // 离职
-                resignationStatus: resignationStatus, resignationRows: resignationRows,
-                resignationFormOpen: resignationFormOpen, resignationForm: resignationForm,
-                resignationFormError: resignationFormError, resignationSaving: resignationSaving,
-                openResignationForm: openResignationForm, saveResignation: saveResignation,
-                cancelResignation: cancelResignation, openResignationDetail: openResignationDetail,
-                // 考勤
-                todayAttendance: todayAttendance, todayClockLogs: todayClockLogs,
-                clockNowLoading: clockNowLoading,
-                loadTodayAttendance: loadTodayAttendance,
-                attendanceList: attendanceList, attendanceSummary: attendanceSummary,
-                attendanceMonth: attendanceMonth, attendanceLoading: attendanceLoading,
-                loadAttendanceMonth: loadAttendanceMonth, shiftMonth: shiftMonth,
-                attendanceStatusInfo: attendanceStatusInfo,
-                LEAVE_TYPES: LEAVE_TYPES,
-                leaveList: leaveList, leaveStatus: leaveStatus, leaveLoading: leaveLoading,
-                leaveForm: leaveForm, leaveFormError: leaveFormError, leaveSaving: leaveSaving,
-                leaveDays: leaveDays, leaveStat: leaveStat,
-                leaveMinDate: leaveMinDate, monthLeaveCount: monthLeaveCount,
-                LEAVE_MONTH_LIMIT: LEAVE_MONTH_LIMIT,
-                loadLeaveList: loadLeaveList, submitLeave: submitLeave, removeLeave: removeLeave,
-                repairList: repairList, repairLoading: repairLoading, repairStat: repairStat,
-                repairForm: repairForm, repairFormError: repairFormError, repairSaving: repairSaving,
-                loadRepairList: loadRepairList, submitRepair: submitRepair, removeRepair: removeRepair,
+                if (type === 'overtime') {
+                    if (!f.startTime || !f.endTime) { this.toast('请选择加班起止时间', 'err'); return; }
+                    if (new Date(f.endTime) <= new Date(f.startTime)) { this.toast('结束时间必须晚于开始时间', 'err'); return; }
+                    var hours = Math.max(0, (new Date(f.endTime) - new Date(f.startTime)) / 3600000);
+                    payload = {
+                        userId: Number(this.userId),
+                        title: f.title,
+                        startTime: f.startTime.replace('T', ' ').length <= 16 ? f.startTime.replace('T', ' ') + ':00' : f.startTime.replace('T', ' '),
+                        endTime: f.endTime.replace('T', ' ').length <= 16 ? f.endTime.replace('T', ' ') + ':00' : f.endTime.replace('T', ' '),
+                        overtimeHours: Number(hours.toFixed(1)),
+                        overtimeLocation: f.overtimeLocation,
+                        reason: f.reason
+                    };
+                    call = API.overtimeApply(payload);
+                } else if (type === 'trip') {
+                    if (!f.startTime || !f.endTime) { this.toast('请选择出差起止时间', 'err'); return; }
+                    var days = Math.max(0.5, (new Date(f.endTime) - new Date(f.startTime)) / 86400000);
+                    payload = {
+                        userId: Number(this.userId),
+                        title: f.title,
+                        destination: f.destination,
+                        transportType: f.transportType,
+                        startTime: f.startTime.replace('T', ' ').length <= 16 ? f.startTime.replace('T', ' ') + ':00' : f.startTime.replace('T', ' '),
+                        endTime: f.endTime.replace('T', ' ').length <= 16 ? f.endTime.replace('T', ' ') + ':00' : f.endTime.replace('T', ' '),
+                        totalDay: Number(days.toFixed(1)),
+                        reason: f.reason,
+                        hotelFee: num(f.hotelFee),
+                        transportFee: num(f.transportFee),
+                        totalFee: num(f.hotelFee) + num(f.transportFee)
+                    };
+                    call = API.tripApply(payload);
+                } else if (type === 'leave') {
+                    if (!f.startTime || !f.endTime) { this.toast('请选择请假起止时间', 'err'); return; }
+                    var leaveDays = Math.max(0.5, (new Date(f.endTime) - new Date(f.startTime)) / 86400000);
+                    payload = {
+                        userId: Number(this.userId),
+                        title: f.title || (f.leaveType + '申请'),
+                        leaveType: f.leaveType,
+                        startTime: f.startTime.replace('T', ' ').length <= 16 ? f.startTime.replace('T', ' ') + ':00' : f.startTime.replace('T', ' '),
+                        endTime: f.endTime.replace('T', ' ').length <= 16 ? f.endTime.replace('T', ' ') + ':00' : f.endTime.replace('T', ' '),
+                        totalDay: Number(leaveDays.toFixed(1)),
+                        reason: f.reason
+                    };
+                    call = API.leaveApply(payload);
+                } else {
+                    if (!f.targetClockTime) { this.toast('请选择需要补打的时间', 'err'); return; }
+                    var tct = f.targetClockTime.replace('T', ' ');
+                    tct = tct.length === 16 ? tct + ':00' : tct;
+                    payload = {
+                        userId: Number(this.userId),
+                        title: f.title,
+                        targetClockTime: tct,
+                        clockType: f.clockType,
+                        reason: f.reason
+                    };
+                    call = API.repairApply(payload);
+                }
 
-                // 审批流
-                flowType: flowType, flowStatus: flowStatus, flowRows: flowRows, flowCounts: flowCounts,
-                // 组织
-                depts: depts, posts: posts, directory: directory, activeDirectory: activeDirectory, deptCards: deptCards, postRows: postRows,
-                // 设置
-                profileForm: profileForm, profileSaving: profileSaving, avatarUploading: avatarUploading,
-                fileInput: fileInput, saveProfile: saveProfile, pickAvatar: pickAvatar,
-                onAvatarChange: onAvatarChange, accountInfo: accountInfo, logout: logout,
-                helpItems: helpItems,
-                // 工具
-                loadCore: loadCore,
-                ICONS: ICONS, deptNameOf: deptNameOf, postNameOf: postNameOf, nameOf: nameOf,
-                auditInfo: auditInfo, empInfo: empInfo,
-                initial: initialOf, avaStyle: avaStyleOf,
-                fmtInt: fmtInt, fmtMoney: fmtMoney, dtText: dtText, dateText: dateText, timeText: timeText,
-                decidePager: decidePager,
-                onRouteChanged: onRouteChanged
-            };
+                this.submitting = true;
+                call.then(function () {
+                    self.toast('提交成功，等待审批', 'ok');
+                    self.drawer = null;
+                    self.applyTab = type;
+                    self.loadApplies();
+                }).catch(function (e) {
+                    self.toast(e.message || '提交失败', 'err');
+                }).finally(function () {
+                    self.submitting = false;
+                });
+            },
+
+            cancelOvertime: function (row) {
+                var self = this;
+                if (!row.id) { this.toast('缺少记录 ID', 'err'); return; }
+                API.overtimeCancel(row.id).then(function () {
+                    self.toast('已撤回该加班申请', 'ok');
+                    self.loadApplies();
+                }).catch(function (e) {
+                    self.toast(e.message || '撤回失败', 'err');
+                });
+            },
+            cancelTrip: function (row) {
+                var self = this;
+                if (!row.id) { this.toast('缺少记录 ID', 'err'); return; }
+                API.tripDelete(row.id).then(function () {
+                    self.toast('已撤回该出差申请', 'ok');
+                    self.loadApplies();
+                }).catch(function (e) {
+                    self.toast(e.message || '撤回失败', 'err');
+                });
+            },
+            openReedit: function (row) {
+                var raw = row.raw || {};
+                var type = this.applyTab;
+                var m = {
+                    overtime: { title: '重新编辑加班申请', sub: '修改后重新提交审批' },
+                    trip: { title: '重新编辑出差申请', sub: '修改后重新提交审批' },
+                    leave: { title: '重新编辑请假申请', sub: '修改后重新提交审批' },
+                    repair: { title: '重新编辑补卡申请', sub: '修改后重新提交审批' }
+                };
+                var initFmt = function (v) {
+                    var d = toDate(v);
+                    if (!d) return '';
+                    var s = d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate())
+                        + 'T' + pad(d.getHours()) + ':' + pad(d.getMinutes());
+                    return s;
+                };
+                this.form = {
+                    id: raw.id,
+                    title: raw.title || '',
+                    reason: raw.reason || raw.leaveReason || '',
+                    startTime: initFmt(raw.startTime),
+                    endTime: initFmt(raw.endTime),
+                    overtimeHours: raw.overtimeHours || '',
+                    overtimeLocation: raw.overtimeLocation || '',
+                    destination: raw.destination || '',
+                    transportType: raw.transportType || '高铁',
+                    hotelFee: raw.hotelFee || '',
+                    transportFee: raw.transportFee || '',
+                    leaveType: raw.leaveType || '事假',
+                    workDay: raw.workDay || '',
+                    clockType: raw.clockType || 'IN',
+                    targetClockTime: initFmt(raw.targetClockTime)
+                };
+                this.drawer = {
+                    type: 'reedit_' + type,
+                    innerType: type,
+                    title: m[type].title,
+                    sub: m[type].sub
+                };
+            },
+            submitReedit: function () {
+                var self = this;
+                var f = this.form;
+                var type = this.drawer.innerType;
+                if (!f.id) { this.toast('缺少记录 ID', 'err'); return; }
+                if (!f.title) { this.toast('请先填写申请标题', 'err'); return; }
+
+                var payload = null;
+                var call = null;
+
+                if (type === 'overtime') {
+                    if (!f.startTime || !f.endTime) { this.toast('请选择加班起止时间', 'err'); return; }
+                    if (new Date(f.endTime) <= new Date(f.startTime)) { this.toast('结束时间必须晚于开始时间', 'err'); return; }
+                    var hours = Math.max(0, (new Date(f.endTime) - new Date(f.startTime)) / 3600000);
+                    payload = {
+                        id: f.id,
+                        userId: Number(this.userId),
+                        title: f.title,
+                        startTime: f.startTime.replace('T', ' ').length <= 16 ? f.startTime.replace('T', ' ') + ':00' : f.startTime.replace('T', ' '),
+                        endTime: f.endTime.replace('T', ' ').length <= 16 ? f.endTime.replace('T', ' ') + ':00' : f.endTime.replace('T', ' '),
+                        overtimeHours: Number(hours.toFixed(1)),
+                        overtimeLocation: f.overtimeLocation,
+                        reason: f.reason
+                    };
+                    call = API.overtimeReedit(payload);
+                } else if (type === 'trip') {
+                    if (!f.startTime || !f.endTime) { this.toast('请选择出差起止时间', 'err'); return; }
+                    var days = Math.max(0.5, (new Date(f.endTime) - new Date(f.startTime)) / 86400000);
+                    payload = {
+                        id: f.id,
+                        userId: Number(this.userId),
+                        title: f.title,
+                        destination: f.destination,
+                        transportType: f.transportType,
+                        startTime: f.startTime.replace('T', ' ').length <= 16 ? f.startTime.replace('T', ' ') + ':00' : f.startTime.replace('T', ' '),
+                        endTime: f.endTime.replace('T', ' ').length <= 16 ? f.endTime.replace('T', ' ') + ':00' : f.endTime.replace('T', ' '),
+                        totalDay: Number(days.toFixed(1)),
+                        reason: f.reason,
+                        hotelFee: num(f.hotelFee),
+                        transportFee: num(f.transportFee),
+                        totalFee: num(f.hotelFee) + num(f.transportFee)
+                    };
+                    call = API.tripReedit(payload);
+                } else if (type === 'leave') {
+                    if (!f.startTime || !f.endTime) { this.toast('请选择请假起止时间', 'err'); return; }
+                    var leaveDays = Math.max(0.5, (new Date(f.endTime) - new Date(f.startTime)) / 86400000);
+                    payload = {
+                        id: f.id,
+                        userId: Number(this.userId),
+                        title: f.title || (f.leaveType + '申请'),
+                        leaveType: f.leaveType,
+                        startTime: f.startTime.replace('T', ' ').length <= 16 ? f.startTime.replace('T', ' ') + ':00' : f.startTime.replace('T', ' '),
+                        endTime: f.endTime.replace('T', ' ').length <= 16 ? f.endTime.replace('T', ' ') + ':00' : f.endTime.replace('T', ' '),
+                        totalDay: Number(leaveDays.toFixed(1)),
+                        reason: f.reason
+                    };
+                    call = API.leaveReedit(payload);
+                } else {
+                    if (!f.targetClockTime) { this.toast('请选择需要补打的时间', 'err'); return; }
+                    var tct2 = f.targetClockTime.replace('T', ' ');
+                    tct2 = tct2.length === 16 ? tct2 + ':00' : tct2;
+                    payload = {
+                        id: f.id,
+                        userId: Number(this.userId),
+                        title: f.title,
+                        targetClockTime: tct2,
+                        clockType: f.clockType,
+                        reason: f.reason
+                    };
+                    call = API.repairReedit(payload);
+                }
+
+                this.submitting = true;
+                call.then(function () {
+                    self.toast('已重新提交，等待审批', 'ok');
+                    self.drawer = null;
+                    self.loadApplies();
+                }).catch(function (e) {
+                    self.toast(e.message || '重新提交失败', 'err');
+                }).finally(function () {
+                    self.submitting = false;
+                });
+            },
+
+            /* ---------- 头像 / 退出 ---------- */
+            onAvatar: function (ev) {
+                var file = ev && ev.target && ev.target.files && ev.target.files[0];
+                if (!file) return;
+                var self = this;
+                API.uploadAvatar(file).then(function (res) {
+                    var url = (res && (res.avatar || res.url)) || '';
+                    if (url) self.me = Object.assign({}, self.me, { avatar: url });
+                    self.toast('头像已更新', 'ok');
+                    self.loadUser();
+                }).catch(function (e) {
+                    self.toast(e.message || '头像上传失败', 'err');
+                });
+                ev.target.value = '';
+            },
+            logout: function () {
+                var self = this;
+                if (self.msgEventSource) { try { self.msgEventSource.close(); } catch (e) {} self.msgEventSource = null; }
+                API.logout().catch(function () { }).finally(function () {
+                    localStorage.removeItem('token');
+                    localStorage.removeItem('userId');
+                    localStorage.removeItem('username');
+                    localStorage.removeItem('realName');
+                    location.href = '/pages/login.html';
+                });
+            },
+
+            loadMessages: function () {
+                var self = this;
+                if (!this.userId) return;
+                API.messageList(this.userId).then(function (list) {
+                    self.messages = (list || []).map(function (m) {
+                        m.isRead = !!m.isRead;
+                        return m;
+                    });
+                    self.msgUnread = self.messages.filter(function (m) { return !m.isRead; }).length;
+                }).catch(function () {});
+            },
+
+            connectSSE: function () {
+                var self = this;
+                if (!this.userId) return;
+                try {
+                    var url = '/message/sse?userId=' + this.userId;
+                    var es = new EventSource(url);
+                    es.addEventListener('hello', function () {});
+                    es.addEventListener('notify', function (ev) {
+                        var data = {};
+                        try { data = JSON.parse(ev.data); } catch (e) { data = { title: ev.data }; }
+                        self.msgUnread = data.unread != null ? data.unread : (self.msgUnread + 1);
+                        self.toast(data.title || '您有一条新消息', 'ok');
+                        self.loadMessages();
+                        self.loadApplies();
+                    });
+                    es.onerror = function () {
+                        try { es.close(); } catch (e) {}
+                        self.msgEventSource = null;
+                        setTimeout(function () { self.connectSSE(); }, 8000);
+                    };
+                    this.msgEventSource = es;
+                } catch (e) {}
+            },
+
+            openMessages: function () {
+                this.msgDrawer = true;
+                if (this.msgUnread > 0) {
+                    var self = this;
+                    API.messageReadAll(this.userId).then(function () {
+                        self.messages.forEach(function (m) { m.isRead = true; });
+                        self.msgUnread = 0;
+                    }).catch(function () {});
+                }
+            },
+
+            markOneRead: function (msg) {
+                if (!msg || msg.isRead) return;
+                var self = this;
+                API.messageRead(msg.id).then(function () {
+                    msg.isRead = true;
+                    self.msgUnread = Math.max(0, self.msgUnread - 1);
+                }).catch(function () {});
+            },
+
+            clickMessage: function (msg) {
+                this.markOneRead(msg);
+                if (msg.bizType === 'OVERTIME' || msg.bizType === 'TRIP'
+                        || msg.bizType === 'LEAVE' || msg.bizType === 'CLOCK_REPAIR') {
+                    this.msgDrawer = false;
+                    this.go('apply');
+                }
+            }
+        },
+
+        mounted: function () {
+            this.boot();
         }
     });
 
-    app.component('h-ic', HIcon);
     app.mount('#app');
-
-    // 路由切换副作用（watch 需在 mount 前注册；用 hashchange 兜底）
-    window.addEventListener('hashchange', function () {
-        /* 由 go() 自行处理，此处不重复触发 */
-    });
 })();

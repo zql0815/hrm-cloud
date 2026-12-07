@@ -1,5 +1,6 @@
 package com.hrm.admin.controller;
 
+import com.hrm.admin.util.AdminDataScope;
 import com.hrm.common.dto.ResponseResult;
 import com.hrm.common.entity.ClockRepairApply;
 import com.hrm.common.mapper.ClockRepairApplyMapper;
@@ -12,14 +13,17 @@ import java.util.List;
 public class AdminClockRepairApplyController {
 
     private final ClockRepairApplyMapper mapper;
+    private final AdminDataScope scope;
 
-    public AdminClockRepairApplyController(ClockRepairApplyMapper mapper) {
+    public AdminClockRepairApplyController(ClockRepairApplyMapper mapper, AdminDataScope scope) {
         this.mapper = mapper;
+        this.scope = scope;
     }
 
     @GetMapping("/list")
-    public ResponseResult<List<ClockRepairApply>> list() {
-        return ResponseResult.success(mapper.selectAll());
+    public ResponseResult<List<ClockRepairApply>> list(@RequestHeader(value = "token", required = false) String token) {
+        List<ClockRepairApply> all = mapper.selectAll();
+        return ResponseResult.success(scope.filter(token, all, c -> c.getUserId()));
     }
 
     @GetMapping("/{id}")

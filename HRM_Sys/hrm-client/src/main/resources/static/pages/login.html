@@ -13,14 +13,16 @@
 <body>
 <div id="app" class="auth" v-cloak>
 
+    <div class="auth-card">
+
     <div class="auth-panel">
         <div class="auth-brand">
             <span class="mark">
                 <svg viewBox="0 0 24 24">
-                    <rect x="4" y="4" width="7" height="7" rx="1.6"></rect>
-                    <rect x="13" y="4" width="7" height="7" rx="1.6" opacity=".55"></rect>
-                    <rect x="4" y="13" width="7" height="7" rx="1.6" opacity=".55"></rect>
-                    <rect x="13" y="13" width="7" height="7" rx="1.6"></rect>
+                    <rect x="3.4" y="3.4" width="7.6" height="7.6" rx="2.2"></rect>
+                    <circle cx="17.4" cy="7.2" r="3.7"></circle>
+                    <rect x="3.4" y="12.9" width="7.6" height="7.6" rx="2.2" opacity=".5"></rect>
+                    <circle cx="17.4" cy="16.6" r="3.7" opacity=".5"></circle>
                 </svg>
             </span>
             <div class="word">
@@ -73,7 +75,7 @@
             <div class="aside-eyebrow"><i></i> HRM PORTAL</div>
             <h2>登录后即可进入<br><span>你的工作台</span>。</h2>
             <p class="aside-desc">
-                员工角色默认进入员工门户，可查看个人名册、提交加班 / 出差 / 请假申请。
+                员工角色默认进入员工门户，可查看个人考勤、提交加班 / 出差 / 请假 / 补卡申请。
                 管理员、HR、部门负责人将自动跳转至管理后台。
             </p>
 
@@ -92,11 +94,11 @@
                 </div>
             </div>
 
-            <div class="aside-foot">UI reference · Uxerflow "humane" HR dashboard</div>
+            <div class="aside-foot">HRM Portal · 员工自助服务</div>
         </div>
 
         <div class="mini">
-            <div class="mini-head"><b>Live activity</b><span>REAL-TIME</span></div>
+            <div class="mini-head"><b>本月出勤</b><span>LIVE</span></div>
             <div class="mini-bars">
                 <div class="mini-bar"><i style="height:32px"></i><i style="height:20px"></i></div>
                 <div class="mini-bar"><i style="height:54px"></i><i style="height:32px"></i></div>
@@ -111,6 +113,7 @@
                 <div class="mini-row"><span class="dot"></span><span class="ln"></span><span class="ln s"></span></div>
             </div>
         </div>
+    </div>
     </div>
 </div>
 
