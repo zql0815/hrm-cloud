@@ -197,11 +197,15 @@
         <el-tab-pane label="人员排班" name="userSchedule">
             <div class="toolbar">
                 <el-form :model="usSearchForm" inline class="search-form">
-                    <el-form-item label="员工ID">
-                        <el-input v-model="usSearchForm.userId" placeholder="数字ID" clearable style="width:120px"></el-input>
+                    <el-form-item label="员工">
+                        <el-select v-model="usSearchForm.userId" filterable clearable placeholder="全部" style="width:200px">
+                            <el-option v-for="u in allUserList" :key="u.id" :label="u.id + ' - ' + (u.username || '')" :value="u.id"></el-option>
+                        </el-select>
                     </el-form-item>
-                    <el-form-item label="部门ID">
-                        <el-input v-model="usSearchForm.deptId" placeholder="数字ID" clearable style="width:120px"></el-input>
+                    <el-form-item label="部门">
+                        <el-select v-model="usSearchForm.deptId" filterable clearable placeholder="全部" style="width:180px">
+                            <el-option v-for="d in allDeptList" :key="d.id" :label="d.id + ' - ' + (d.deptName || '')" :value="d.id"></el-option>
+                        </el-select>
                     </el-form-item>
                     <el-form-item label="班次">
                         <el-select v-model="usSearchForm.scheduleId" placeholder="全部" clearable style="width:160px">
@@ -222,7 +226,9 @@
             <div class="table-wrap">
                 <el-table :data="usList" v-loading="usLoading" border stripe>
                     <el-table-column prop="id" label="ID" width="70" align="center"></el-table-column>
-                    <el-table-column prop="userId" label="员工ID" width="90" align="center"></el-table-column>
+                    <el-table-column label="员工" width="140">
+                        <template #default="scope">{{ getUserName(scope.row.userId) }}</template>
+                    </el-table-column>
                     <el-table-column label="班次名称" width="160">
                         <template #default="scope">{{ getScheduleName(scope.row.scheduleId) }}</template>
                     </el-table-column>
@@ -250,8 +256,10 @@
             <!-- 单人排班弹窗 -->
             <el-dialog v-model="usDialogVisible" :title="usDialogTitle" width="480px" destroy-on-close>
                 <el-form :model="usForm" :rules="usFormRules" ref="usFormRef" label-width="100px">
-                    <el-form-item label="员工ID" prop="userId">
-                        <el-input-number v-model="usForm.userId" :min="1" controls-position="right" style="width:100%"></el-input-number>
+                    <el-form-item label="员工" prop="userId">
+                        <el-select v-model="usForm.userId" filterable placeholder="输入搜索员工姓名/ID" style="width:100%" clearable>
+                            <el-option v-for="u in allUserList" :key="u.id" :label="u.id + ' - ' + (u.username || '') + (u.nickname ? ' (' + u.nickname + ')' : '')" :value="u.id"></el-option>
+                        </el-select>
                     </el-form-item>
                     <el-form-item label="班次" prop="scheduleId">
                         <el-select v-model="usForm.scheduleId" placeholder="请选择班次" style="width:100%">
@@ -297,13 +305,17 @@
                     </el-form-item>
                     <el-row :gutter="16">
                         <el-col :span="12">
-                            <el-form-item label="部门ID">
-                                <el-input v-model="batchForm.deptId" placeholder="填部门ID" style="width:100%"></el-input>
+                            <el-form-item label="部门">
+                                <el-select v-model="batchForm.deptId" filterable clearable placeholder="不选=不限部门" style="width:100%" @change="onBatchDeptChange">
+                                    <el-option v-for="d in allDeptList" :key="d.id" :label="d.id + ' - ' + (d.deptName || '')" :value="d.id"></el-option>
+                                </el-select>
                             </el-form-item>
                         </el-col>
                         <el-col :span="12">
-                            <el-form-item label="岗位ID">
-                                <el-input v-model="batchForm.postId" placeholder="填岗位ID" style="width:100%"></el-input>
+                            <el-form-item label="岗位">
+                                <el-select v-model="batchForm.postId" filterable clearable :placeholder="batchForm.deptId ? '选择该部门的岗位' : '请先选部门或留空'" style="width:100%">
+                                    <el-option v-for="p in filteredBatchPosts" :key="p.id" :label="p.id + ' - ' + (p.postName || '')" :value="p.id"></el-option>
+                                </el-select>
                             </el-form-item>
                         </el-col>
                     </el-row>
@@ -320,7 +332,7 @@
             <div class="cal-toolbar">
                 <span class="cal-title">📅 排班日历</span>
                 <el-select v-model="calUserId" placeholder="选择员工" filterable style="width:240px">
-                    <el-option v-for="u in calEmpList" :key="u.id" :label="u.id + ' - ' + (u.username || '')" :value="u.id"></el-option>
+                    <el-option v-for="u in allUserList" :key="u.id" :label="u.id + ' - ' + (u.username || '') + (u.nickname ? ' (' + u.nickname + ')' : '')" :value="u.id"></el-option>
                 </el-select>
                 <el-date-picker v-model="calMonth" type="month" value-format="YYYY-MM" @change="buildCalendar" placeholder="选择月份" style="width:160px"></el-date-picker>
                 <el-button @click="prevMonth">◀</el-button>
@@ -422,6 +434,11 @@
                 const s = allScheduleList.value.find(x => x.id === id);
                 return s ? s.scheduleName : '(已删除)';
             };
+            const getUserName = (id) => {
+                const u = allUserList.value.find(x => x.id === id);
+                if (!u) return '(未知)';
+                return u.nickname || u.username || ('ID:' + id);
+            };
 
             /* ========= Tab1: 排班模板 ========= */
             const tplLoading = ref(false), tplList = ref([]), tplPageNum = ref(1), tplPageSize = ref(10), tplTotal = ref(0);
@@ -496,12 +513,12 @@
             const usDialogVisible = ref(false), usDialogTitle = ref(''), usSubmitLoading = ref(false), usFormRef = ref(null);
             const usForm = reactive({ id: null, userId: null, scheduleId: null, effectiveDate: '', expireDate: '' });
             const usFormRules = {
-                userId: [{ required: true, message: '请输入员工ID', trigger: 'blur' }],
+                userId: [{ required: true, message: '请选择员工', trigger: 'change' }],
                 scheduleId: [{ required: true, message: '请选择班次', trigger: 'change' }],
                 effectiveDate: [{ required: true, message: '请选择生效日期', trigger: 'change' }]
             };
             const batchDialogVisible = ref(false), batchSubmitLoading = ref(false), batchFormRef = ref(null);
-            const batchForm = reactive({ scheduleId: null, effectiveDate: '', expireDate: '', userIdsStr: '', deptId: '', postId: '' });
+            const batchForm = reactive({ scheduleId: null, effectiveDate: '', expireDate: '', userIdsStr: '', deptId: null, postId: null });
             const batchFormRules = {
                 scheduleId: [{ required: true, message: '请选择班次', trigger: 'change' }],
                 effectiveDate: [{ required: true, message: '请选择生效日期', trigger: 'change' }]
@@ -520,7 +537,7 @@
                 } catch (e) { ElementPlus.ElMessage.error('请求失败'); }
                 finally { usLoading.value = false; }
             };
-            const resetUsSearch = () => { usSearchForm.userId = ''; usSearchForm.deptId = ''; usSearchForm.scheduleId = null; usPageNum.value = 1; loadUsList(); };
+            const resetUsSearch = () => { usSearchForm.userId = null; usSearchForm.deptId = null; usSearchForm.scheduleId = null; usPageNum.value = 1; loadUsList(); };
             const resetUsForm = () => Object.assign(usForm, { id: null, userId: null, scheduleId: null, effectiveDate: '', expireDate: '' });
             const openUsAddDialog = () => { usDialogTitle.value = '单人排班'; resetUsForm(); usDialogVisible.value = true; nextTick(() => usFormRef.value?.clearValidate()); };
             const openUsEditDialog = async (row) => {
@@ -563,7 +580,7 @@
             };
 
             const openBatchDialog = () => {
-                Object.assign(batchForm, { scheduleId: null, effectiveDate: '', expireDate: '', userIdsStr: '', deptId: '', postId: '' });
+                Object.assign(batchForm, { scheduleId: null, effectiveDate: '', expireDate: '', userIdsStr: '', deptId: null, postId: null });
                 batchDialogVisible.value = true;
                 nextTick(() => batchFormRef.value?.clearValidate());
             };
@@ -592,16 +609,33 @@
 
             /* ========= Tab3: 日历视图 ========= */
             const calLoading = ref(false), calUserId = ref(null), calMonth = ref(new Date().toISOString().slice(0, 7));
-            const calCells = ref([]), calEmpList = ref([]);
+            const calCells = ref([]), allUserList = ref([]), allDeptList = ref([]), allPostList = ref([]);
             const weekHeaders = ['一', '二', '三', '四', '五', '六', '日'];
             const calEditVisible = ref(false), calEditDate = ref(''), calEditScheduleId = ref(null), calEditLoading = ref(false);
 
             const loadEmpList = async () => {
                 try {
                     const data = await get('/system/user/list', { pageNum: 1, pageSize: 200 });
-                    if (data.code === '200') calEmpList.value = data.data.list || [];
+                    if (data.code === '200') allUserList.value = data.data.list || [];
                 } catch (e) {}
             };
+            const loadDeptList = async () => {
+                try {
+                    const { data } = await axiosInstance.get('/system/dept/list');
+                    if (data.code === '200') allDeptList.value = data.data.list || data.data || [];
+                } catch (e) {}
+            };
+            const loadPostList = async () => {
+                try {
+                    const { data } = await axiosInstance.get('/system/post/list', { params: { pageNum: 1, pageSize: 500 } });
+                    if (data.code === '200') allPostList.value = data.data.list || [];
+                } catch (e) {}
+            };
+            const filteredBatchPosts = computed(() => {
+                if (!batchForm.deptId) return allPostList.value;
+                return allPostList.value.filter(p => p.deptId === batchForm.deptId);
+            });
+            const onBatchDeptChange = () => { batchForm.postId = null; };
 
             const buildCalendar = async () => {
                 calCells.value = [];
@@ -718,7 +752,7 @@
             const weekHasToday = (week) => week.some(c => c.isToday);
 
             const calEmpDisplayName = computed(() => {
-                const u = calEmpList.value.find(x => x.id === calUserId.value);
+                const u = allUserList.value.find(x => x.id === calUserId.value);
                 return u ? (u.username || ('ID:' + u.id)) : ('ID:' + calUserId.value);
             });
 
@@ -774,10 +808,13 @@
                 loadAllSchedules();
                 loadTplList();
                 loadUsList();
+                loadEmpList();
+                loadDeptList();
+                loadPostList();
             });
 
             return {
-                activeTab, allScheduleList, getScheduleName,
+                activeTab, allScheduleList, getScheduleName, getUserName,
                 tplLoading, tplList, tplPageNum, tplPageSize, tplTotal, tplSearchForm,
                 tplDialogVisible, tplDialogTitle, tplSubmitLoading, tplFormRef, tplForm, tplFormRules,
                 loadTplList, resetTplSearch, openTplAddDialog, openTplEditDialog, submitTplForm, handleTplDelete,
@@ -785,8 +822,8 @@
                 usDialogVisible, usDialogTitle, usSubmitLoading, usFormRef, usForm, usFormRules,
                 batchDialogVisible, batchSubmitLoading, batchFormRef, batchForm, batchFormRules,
                 loadUsList, resetUsSearch, openUsAddDialog, openUsEditDialog, submitUsForm, handleUsDelete,
-                openBatchDialog, submitBatchForm,
-                calLoading, calUserId, calMonth, calCells, groupedCells, weekHasToday, calEmpDisplayName, calEmpList, weekHeaders,
+                openBatchDialog, submitBatchForm, filteredBatchPosts, onBatchDeptChange,
+                calLoading, calUserId, calMonth, calCells, groupedCells, weekHasToday, calEmpDisplayName, allUserList, allDeptList, allPostList, weekHeaders,
                 calEditVisible, calEditDate, calEditScheduleId, calEditLoading,
                 buildCalendar, getShiftClass, prevMonth, nextMonth, openCalEdit, submitCalEdit
             };
