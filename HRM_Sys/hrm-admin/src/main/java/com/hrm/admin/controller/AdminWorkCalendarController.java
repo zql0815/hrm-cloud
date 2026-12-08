@@ -58,7 +58,9 @@ public class AdminWorkCalendarController {
         if (ownDeptId == null) {
             return ResponseResult.failure("未找到所属部门，无法维护日历");
         }
-        List<SysWorkCalendar> list = sysWorkCalendarMapper.selectByMonthAndDept(start, end, ownDeptId);
+        // 主管只看得到本部门记录会丢失全公司节假日，这里合并全局记录（只读展示用，写入仍受 resolveDeptId 限制）
+        List<SysWorkCalendar> list = new ArrayList<>(sysWorkCalendarMapper.selectByMonthAndDept(start, end, GLOBAL_DEPT_ID));
+        list.addAll(sysWorkCalendarMapper.selectByMonthAndDept(start, end, ownDeptId));
         return ResponseResult.success(list);
     }
 
