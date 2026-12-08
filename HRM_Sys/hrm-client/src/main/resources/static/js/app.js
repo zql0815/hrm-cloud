@@ -333,6 +333,10 @@
                 }
                 return cells;
             },
+            isCurMonth: function () {
+                var now = new Date(this.nowTick);
+                return this.calMonth === (now.getFullYear() + '-' + pad(now.getMonth() + 1));
+            },
             calStats: function () {
                 var work = 0, rest = 0, holiday = 0;
                 this.calCells.forEach(function (c) {

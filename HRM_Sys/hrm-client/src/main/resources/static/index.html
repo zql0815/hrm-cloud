@@ -458,7 +458,7 @@
 
                     <div class="att-body">
                         <!-- 四个数字：本月有考勤才显示 -->
-                        <div class="att-kpi" v-if="monthDays.length">
+                        <div class="att-kpi" v-if="monthDays.length && isCurMonth">
                             <div class="att-kpi-item">
                                 <div class="att-kpi-val">{{ attendDays }}<small>天</small></div>
                                 <div class="att-kpi-label">出勤</div>
@@ -518,7 +518,7 @@
                         </div>
 
                         <!-- 异常清单 -->
-                        <div class="att-alert" v-if="monthDays.length">
+                        <div class="att-alert" v-if="monthDays.length && isCurMonth">
                             <div class="att-alert-cap">本月异常</div>
                             <div v-if="attAlerts.length">
                                 <div class="att-alert-item" v-for="(a, i) in attAlerts" :key="'aa' + i">
@@ -532,7 +532,7 @@
                         </div>
 
                         <!-- 折叠明细 -->
-                        <div class="att-fold" v-if="monthDays.length">
+                        <div class="att-fold" v-if="monthDays.length && isCurMonth">
                             <button class="att-fold-btn" @click="attOpen = !attOpen">
                                 <span>{{ attOpen ? '收起明细' : '展开全部 ' + monthDays.length + ' 条记录' }}</span>
                                 <svg viewBox="0 0 24 24" :class="{ up: attOpen }">
@@ -959,6 +959,10 @@
     </div>
 </div>
 
+<<<<<<< HEAD
 <script src="/js/app.js?v=20261209i"></script>
+=======
+<script src="/js/app.js?v=20261208a"></script>
+>>>>>>> 0816b21 (考勤页接工作日历接口，排班日历替换旧热力图)
 </body>
 </html>
