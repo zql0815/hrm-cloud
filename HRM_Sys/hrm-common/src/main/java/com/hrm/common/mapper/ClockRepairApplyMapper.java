@@ -24,4 +24,8 @@ public interface ClockRepairApplyMapper {
 
     @Select("SELECT * FROM clock_repair_apply WHERE is_deleted = 0 ORDER BY create_time DESC")
     List<ClockRepairApply> selectAll();
+
+    List<ClockRepairApply> selectExistingSameTargetTime(@Param("userId") Long userId,
+                                                         @Param("targetClockTime") java.time.LocalDateTime targetClockTime,
+                                                         @Param("excludeId") Long excludeId);
 }

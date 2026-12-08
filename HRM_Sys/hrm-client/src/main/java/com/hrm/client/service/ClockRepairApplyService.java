@@ -18,4 +18,6 @@ public interface ClockRepairApplyService {
     void updateAuditStatus(Long id, String auditStatus, Long auditorId);
 
     void transfer(Long id, Long fromAuditorId, Long toAuditorId);
+
+    void cancel(Long id);
 }

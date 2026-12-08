@@ -61,4 +61,14 @@
           AND DATE(target_clock_time) = #{date}
     </select>
 
+    <select id="selectExistingSameTargetTime" resultMap="BaseResultMap">
+        SELECT * FROM clock_repair_apply
+        WHERE user_id = #{userId}
+          AND target_clock_time = #{targetClockTime}
+          AND is_deleted = 0
+          AND audit_status IN ('pending', 'approved')
+          <if test="excludeId != null">AND id != #{excludeId}</if>
+        LIMIT 1
+    </select>
+
 </mapper>

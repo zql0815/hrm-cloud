@@ -800,15 +800,23 @@
                         <!-- 补卡 -->
                         <template v-else-if="drawer.type === 'repair' || drawer.type === 'reedit_repair'">
                             <div class="field">
-                                <label>补卡类型</label>
-                                <select v-model="form.clockType">
-                                    <option value="IN">上班补卡</option>
-                                    <option value="OUT">下班补卡</option>
-                                </select>
+                                <label>补卡日期</label>
+                                <input type="date" v-model="form.repairDate"
+                                       :min="repairDateRange.minDate" :max="repairDateRange.maxDate">
                             </div>
                             <div class="field">
-                                <label>需要补打的时间</label>
-                                <input type="datetime-local" v-model="form.targetClockTime">
+                                <label>补卡时段 <span style="color:var(--ink-3);font-size:10px">（灰色为已过或不可补）</span></label>
+                                <div class="repair-slots">
+                                    <button v-for="slot in repairSlots" :key="slot.value"
+                                            type="button"
+                                            class="repair-slot-btn"
+                                            :class="{ active: form.targetClockTime === slot.value, disabled: slot.disabled }"
+                                            :disabled="slot.disabled"
+                                            @click="selectRepairSlot(slot)">
+                                        <span class="slot-label">{{ slot.label }}</span>
+                                        <span class="slot-time">{{ slot.timeText }}</span>
+                                    </button>
+                                </div>
                             </div>
                         </template>
 

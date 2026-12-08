@@ -120,6 +120,18 @@ public class ClockRepairApplyServiceImpl implements ClockRepairApplyService {
         applyMapper.update(apply);
     }
 
+    @Override
+    @Transactional
+    public void cancel(Long id) {
+        ClockRepairApply before = applyMapper.selectById(id);
+        if (before == null) return;
+        ClockRepairApply update = new ClockRepairApply();
+        update.setId(id);
+        update.setAuditStatus("cancelled");
+        applyMapper.update(update);
+        triggerRecalcIfStatusChanged(before, update);
+    }
+
     private void triggerRecalcIfStatusChanged(ClockRepairApply before, ClockRepairApply after) {
         if (before == null || before.getUserId() == null || before.getTargetClockTime() == null) return;
         String oldStatus = before.getAuditStatus();

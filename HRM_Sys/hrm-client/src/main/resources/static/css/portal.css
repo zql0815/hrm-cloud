@@ -1660,3 +1660,47 @@ img { max-width: 100%; }
     .cal-tag { font-size: 9px; }
     .cal-count { margin-left: 0; width: 100%; }
 }
+
+.repair-slots {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 8px;
+    margin-top: 4px;
+}
+.repair-slot-btn {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    padding: 10px 14px;
+    border-radius: 10px;
+    border: 1.5px solid var(--line-1, #e6e6e6);
+    background: var(--bg-2, #fafafa);
+    cursor: pointer;
+    transition: all .18s ease;
+    text-align: left;
+}
+.repair-slot-btn:hover:not(.disabled) {
+    border-color: var(--brand, #111);
+    background: var(--bg-1, #fff);
+}
+.repair-slot-btn.active {
+    border-color: var(--brand, #111);
+    background: var(--brand, #111);
+    color: #fff;
+}
+.repair-slot-btn.disabled {
+    opacity: .45;
+    cursor: not-allowed;
+    background: var(--bg-3, #f2f2f2);
+}
+.slot-label {
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 1.2;
+}
+.slot-time {
+    font-size: 11px;
+    color: var(--ink-3, #999);
+    margin-top: 2px;
+}
+.repair-slot-btn.active .slot-time { color: rgba(255,255,255,.7); }

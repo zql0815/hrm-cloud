@@ -584,13 +584,70 @@
                     { q: '我还有哪些申请在审批', go: 'apply' },
                     { q: '我的部门和岗位', go: 'profile' }
                 ];
+            },
+            repairDateRange: function () {
+                var pad = function (x) { return x < 10 ? '0' + x : '' + x; };
+                var today = new Date();
+                var minDate = new Date(today.getTime() - 2 * 86400000);
+                var fmt = function (d) {
+                    return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+                };
+                return {
+                    minDate: fmt(minDate),
+                    maxDate: fmt(today)
+                };
+            },
+            repairSlots: function () {
+                var self = this;
+                var pad = function (x) { return x < 10 ? '0' + x : '' + x; };
+                var fmtDT = function (dateStr, h, m) {
+                    return dateStr + 'T' + pad(h) + ':' + pad(m);
+                };
+                var slots = [
+                    { key: 'morning_in',   label: '上班打卡',   hour: 9,  min: 0,  type: 'IN'  },
+                    { key: 'noon_out',     label: '午休下班',   hour: 12, min: 0,  type: 'OUT' },
+                    { key: 'noon_in',      label: '午休上班',   hour: 13, min: 30, type: 'IN'  },
+                    { key: 'evening_out',  label: '下班打卡',   hour: 18, min: 0,  type: 'OUT' }
+                ];
+                var dateStr = self.form.repairDate;
+                if (!dateStr) {
+                    return slots.map(function (s) {
+                        return { label: s.label, timeText: pad(s.hour) + ':' + pad(s.min), value: '', disabled: true };
+                    });
+                }
+                var todayStr = (function () {
+                    var t = new Date();
+                    return t.getFullYear() + '-' + pad(t.getMonth() + 1) + '-' + pad(t.getDate());
+                })();
+                var now = new Date();
+                var isToday = dateStr === todayStr;
+
+                return slots.map(function (s) {
+                    var value = fmtDT(dateStr, s.hour, s.min);
+                    var disabled = false;
+                    if (isToday) {
+                        var slotTime = new Date();
+                        slotTime.setFullYear(now.getFullYear(), now.getMonth(), now.getDate());
+                        slotTime.setHours(s.hour, s.min, 0, 0);
+                        if (slotTime.getTime() > now.getTime()) disabled = true;
+                    }
+                    return {
+                        label: s.label,
+                        timeText: pad(s.hour) + ':' + pad(s.min),
+                        value: value,
+                        disabled: disabled,
+                        clockType: s.type
+                    };
+                });
             }
         },
 
         watch: {
             'form.startTime': function () { this._recalcOvertimeHours(); },
             'form.endTime': function () { this._recalcOvertimeHours(); },
-            'form.clockType': function () { this._syncRepairClockTime(); }
+            'form.repairDate': function () {
+                this.form.targetClockTime = '';
+            }
         },
 
         methods: {
@@ -609,13 +666,11 @@
                 }
             },
             _syncRepairClockTime: function () {
-                var f = this.form;
-                if (this.drawer && this.drawer.type === 'repair') {
-                    var now = new Date();
-                    var pad = function (x) { return x < 10 ? '0' + x : '' + x; };
-                    var base = now.getFullYear() + '-' + pad(now.getMonth() + 1) + '-' + pad(now.getDate()) + 'T';
-                    f.targetClockTime = base + (f.clockType === 'OUT' ? '18:00' : '09:00');
-                }
+            },
+            selectRepairSlot: function (slot) {
+                if (slot.disabled) return;
+                this.form.targetClockTime = slot.value;
+                this.form.clockType = slot.clockType;
             },
             /* ---------- 通用 ---------- */
             sparkArea: function (vals) {
@@ -1174,7 +1229,7 @@
                     overtime: { title: '新建加班申请', sub: '固定时段 18:00 - 22:00' },
                     trip: { title: '新建出差申请', sub: '固定时段 08:00 - 20:00' },
                     leave: { title: '新建请假申请', sub: '固定时段 09:00 - 18:00' },
-                    repair: { title: '新建补卡申请', sub: '固定时段 上班09:00 / 下班18:00' },
+                    repair: { title: '新建补卡申请', sub: '四个时段可选：09:00 / 12:00 / 13:30 / 18:00' },
                     resignation: { title: '新建离职申请', sub: '填写离职类型与最后工作日' }
                 };
                 var m = map[type] || map.overtime;
@@ -1184,6 +1239,7 @@
                 var initHours = '';
                 var initDays = '';
                 var initClockTime = '';
+                var initRepairDate = '';
                 var initApplyDate = '';
                 var initExpectDate = '';
                 if (type === 'overtime') {
@@ -1199,7 +1255,7 @@
                     initEndTime = s + 'T18:00';
                     initDays = 1;
                 } else if (type === 'repair') {
-                    initClockTime = s + 'T09:00';
+                    initRepairDate = s;
                 } else if (type === 'resignation') {
                     initApplyDate = s;
                     initExpectDate = s;
@@ -1213,6 +1269,7 @@
                     totalDay: initDays, workDay: initDays,
                     leaveType: '事假',
                     clockType: 'IN', targetClockTime: initClockTime,
+                    repairDate: initRepairDate,
                     resignType: '主动辞职', applyDate: initApplyDate, expectLeaveDate: initExpectDate
                 };
                 this.drawer = { type: type, title: m.title, sub: m.sub };
@@ -1498,6 +1555,7 @@
                     workDay: raw.workDay || '',
                     clockType: raw.clockType || 'IN',
                     targetClockTime: initFmt(raw.targetClockTime),
+                    repairDate: initDate(raw.targetClockTime),
                     resignType: raw.resignType || '主动辞职',
                     applyDate: initDate(raw.applyDate),
                     expectLeaveDate: initDate(raw.expectLeaveDate)
