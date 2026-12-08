@@ -6,6 +6,9 @@ import com.hrm.client.service.SysScheduleService;
 import com.hrm.client.service.SysUserScheduleService;
 import com.hrm.common.entity.*;
 import com.hrm.common.mapper.AttendanceClockLogMapper;
+import com.hrm.common.mapper.LeaveApplyMapper;
+import com.hrm.common.mapper.BusinessTripApplyMapper;
+import com.hrm.common.mapper.OvertimeApplyMapper;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -32,6 +35,15 @@ public class AttendanceClockLogServiceImpl implements AttendanceClockLogService 
     @Autowired
     private AttendanceService attendanceService;
 
+    @Autowired
+    private LeaveApplyMapper leaveApplyMapper;
+
+    @Autowired
+    private BusinessTripApplyMapper businessTripApplyMapper;
+
+    @Autowired
+    private OvertimeApplyMapper overtimeApplyMapper;
+
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void clockIn(AttendanceClockLog log) {
@@ -40,6 +52,17 @@ public class AttendanceClockLogServiceImpl implements AttendanceClockLogService 
         }
 
         LocalDate date = log.getClockTime().toLocalDate();
+
+        LeaveApply approvedLeave = leaveApplyMapper.selectApprovedByUserAndDate(log.getUserId(), date);
+        if (approvedLeave != null) {
+            throw new RuntimeException("今日已请" + approvedLeave.getLeaveType() + "（已审批通过），无需打卡");
+        }
+
+        BusinessTripApply approvedTrip = businessTripApplyMapper.selectApprovedByUserAndDate(log.getUserId(), date);
+        if (approvedTrip != null) {
+            throw new RuntimeException("今日在出差（目的地：" + approvedTrip.getDestination() + "），无需打卡");
+        }
+
         SysUserSchedule userSchedule = sysUserScheduleService.selectByUserAndDate(log.getUserId().intValue(), date);
         SysSchedule schedule = null;
         if (userSchedule != null) {
@@ -114,7 +137,7 @@ public class AttendanceClockLogServiceImpl implements AttendanceClockLogService 
 
         record Slot(String label, String type, int index, LocalTime windowStart, LocalTime windowEnd) {}
         Slot[] slots = {
-                new Slot("上班打卡", "IN",  0, startTime.minusMinutes(10),   startTime.plusMinutes(30)),
+                new Slot("上班打卡", "IN",  0, startTime.minusMinutes(10),   startTime.plusMinutes(90)),
                 new Slot("午休下班", "OUT", 0, lunchStart.minusMinutes(10), lunchStart.plusMinutes(30)),
                 new Slot("午休上班", "IN",  1, lunchEnd.minusMinutes(10),   lunchEnd.plusMinutes(30)),
                 new Slot("下班打卡", "OUT", 1, endTime.minusMinutes(10),    endTime.plusMinutes(30)),
@@ -142,6 +165,54 @@ public class AttendanceClockLogServiceImpl implements AttendanceClockLogService 
     }
 
     private void recalculateAttendance(Long userId, LocalDate date) {
+        LeaveApply approvedLeave = leaveApplyMapper.selectApprovedByUserAndDate(userId, date);
+        if (approvedLeave != null) {
+            Attendance exist = attendanceService.getByUserAndDate(userId, date);
+            if (exist == null) {
+                exist = new Attendance();
+                exist.setUserId(userId);
+                exist.setClockDate(date);
+                exist.setLateMinutes(0);
+                exist.setEarlyMinutes(0);
+                exist.setWorkHours(BigDecimal.ZERO);
+                exist.setStatus("请假");
+                exist.setRemark(approvedLeave.getLeaveType());
+                attendanceService.insert(exist);
+            } else {
+                exist.setLateMinutes(0);
+                exist.setEarlyMinutes(0);
+                exist.setWorkHours(BigDecimal.ZERO);
+                exist.setStatus("请假");
+                exist.setRemark(approvedLeave.getLeaveType());
+                attendanceService.update(exist);
+            }
+            return;
+        }
+
+        BusinessTripApply approvedTrip = businessTripApplyMapper.selectApprovedByUserAndDate(userId, date);
+        if (approvedTrip != null) {
+            Attendance exist = attendanceService.getByUserAndDate(userId, date);
+            if (exist == null) {
+                exist = new Attendance();
+                exist.setUserId(userId);
+                exist.setClockDate(date);
+                exist.setLateMinutes(0);
+                exist.setEarlyMinutes(0);
+                exist.setWorkHours(BigDecimal.ZERO);
+                exist.setStatus("出差");
+                exist.setRemark(approvedTrip.getDestination());
+                attendanceService.insert(exist);
+            } else {
+                exist.setLateMinutes(0);
+                exist.setEarlyMinutes(0);
+                exist.setWorkHours(BigDecimal.ZERO);
+                exist.setStatus("出差");
+                exist.setRemark(approvedTrip.getDestination());
+                attendanceService.update(exist);
+            }
+            return;
+        }
+
         SysUserSchedule userSchedule = sysUserScheduleService.selectByUserAndDate(userId.intValue(), date);
         if (userSchedule == null) {
             Attendance exist = attendanceService.getByUserAndDate(userId, date);

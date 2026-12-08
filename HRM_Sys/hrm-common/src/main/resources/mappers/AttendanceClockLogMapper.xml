@@ -29,4 +29,32 @@
         ORDER BY clock_time ASC
     </select>
 
+    <select id="selectAdminClockLogList" resultType="java.util.Map">
+        SELECT
+            l.id, l.user_id AS userId, l.clock_time AS clockTime, l.clock_type AS clockType,
+            l.location, l.source, l.attendance_id AS attendanceId,
+            u.real_name AS realName, u.emp_no AS empNo, u.phone,
+            d.dept_name AS deptName
+        FROM attendance_clock_log l
+        LEFT JOIN sys_user u ON l.user_id = u.id AND u.is_deleted = 0
+        LEFT JOIN sys_dept d ON u.dept_id = d.id AND d.is_deleted = 0
+        <where>
+            <if test="startTime != null and endTime != null">
+                AND l.clock_time BETWEEN #{startTime} AND #{endTime}
+            </if>
+            <if test="clockType != null and clockType != ''">
+                AND l.clock_type = #{clockType}
+            </if>
+            <if test="deptId != null">
+                AND u.dept_id = #{deptId}
+            </if>
+            <if test="keyword != null and keyword != ''">
+                AND (u.real_name LIKE CONCAT('%', #{keyword}, '%')
+                     OR u.emp_no LIKE CONCAT('%', #{keyword}, '%')
+                     OR u.phone LIKE CONCAT('%', #{keyword}, '%'))
+            </if>
+        </where>
+        ORDER BY l.clock_time DESC
+    </select>
+
 </mapper>

@@ -816,7 +816,7 @@
                 this.connectSSE();
 
                 var self = this;
-                setInterval(function () { self.nowTick = Date.now(); }, 20000);
+                setInterval(function () { self.nowTick = Date.now(); }, 1000);
                 setInterval(function () { self.loadApplies(); }, 10000);
                 setInterval(function () { self.loadMessages(); }, 60000);
 
@@ -1106,17 +1106,61 @@
                 }
                 var type = state === 'out' ? 'OUT' : 'IN';
                 var now = new Date();
-                API.attendanceClock({
+                var payload = {
                     userId: Number(this.userId),
                     clockType: type,
                     clockTime: ymdHms(now),
                     source: 'PC'
-                }).then(function () {
-                    self.toast(type === 'IN' ? '上班打卡成功' : '下班打卡成功', 'ok');
-                    self.loadAttendance();
-                }).catch(function (e) {
-                    self.toast(e.message || '打卡失败，请稍后再试', 'err');
+                };
+
+                function getLoc() {
+                    return new Promise(function (resolve) {
+                        if (!navigator.geolocation) { resolve(''); return; }
+                        navigator.geolocation.getCurrentPosition(
+                            function (pos) {
+                                resolve({ lng: pos.coords.longitude, lat: pos.coords.latitude });
+                            },
+                            function () { resolve(''); },
+                            { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
+                        );
+                    });
+                }
+                function reverseGeo(lng, lat) {
+                    return fetch('https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=' + lat + '&longitude=' + lng + '&localityLanguage=zh')
+                        .then(function (r) { return r.json(); })
+                        .then(function (d) {
+                            if (d && d.city) {
+                                var parts = [];
+                                if (d.principalSubdivision) parts.push(d.principalSubdivision);
+                                if (d.city) parts.push(d.city);
+                                if (d.locality) parts.push(d.locality);
+                                return parts.join('');
+                            }
+                            return null;
+                        })
+                        .catch(function () { return null; });
+                }
+
+                getLoc().then(function (geo) {
+                    if (geo && typeof geo === 'object') {
+                        reverseGeo(geo.lng, geo.lat).then(function (addr) {
+                            payload.location = addr || ('坐标:' + geo.lat.toFixed(4) + ',' + geo.lng.toFixed(4));
+                            sendClock();
+                        });
+                    } else {
+                        payload.location = '';
+                        sendClock();
+                    }
                 });
+
+                function sendClock() {
+                    API.attendanceClock(payload).then(function () {
+                        self.toast(type === 'IN' ? '上班打卡成功' : '下班打卡成功', 'ok');
+                        self.loadAttendance();
+                    }).catch(function (e) {
+                        self.toast(e.message || '打卡失败，请稍后再试', 'err');
+                    });
+                }
             },
 
             /* ---------- 抽屉 ---------- */
