@@ -214,6 +214,11 @@
         return http.post('/attendance/recalc', null, { params: { userId: userId, date: date } });
     }
 
+    // 工作日历（排班）：返回该用户部门生效的日历记录（部门覆盖全局，只有被调整过的日期才有记录）
+    function workCalendarMonth(yearMonth) {
+        return http.get('/workCalendar/month', { params: { yearMonth: yearMonth } });
+    }
+
     // 请假
     function leaveApply(apply) {
         return http.post('/leaveApply/apply', apply);
@@ -328,6 +333,7 @@
         attendanceRange: attendanceRange,
         attendanceSummary: attendanceSummary,
         attendanceRecalc: attendanceRecalc,
+        workCalendarMonth: workCalendarMonth,
         leaveApply: leaveApply,
         leaveMine: leaveMine,
         leaveAll: leaveAll,

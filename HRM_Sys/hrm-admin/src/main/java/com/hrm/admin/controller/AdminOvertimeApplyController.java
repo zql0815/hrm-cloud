@@ -23,7 +23,10 @@ public class AdminOvertimeApplyController {
     @GetMapping("/list")
     public ResponseResult<List<OvertimeApply>> list(@RequestHeader(value = "token", required = false) String token) {
         List<OvertimeApply> all = mapper.selectAll();
-        return ResponseResult.success(scope.filter(token, all, o -> o.getUserId() != null ? o.getUserId().longValue() : null));
+        return ResponseResult.success(scope.filterApprovalList(token, all,
+                o -> o.getUserId() != null ? o.getUserId().longValue() : null,
+                o -> o.getCurrentAuditorId() != null ? o.getCurrentAuditorId().longValue() : null,
+                o -> o.getAuditStatus()));
     }
 
     @GetMapping("/{id}")

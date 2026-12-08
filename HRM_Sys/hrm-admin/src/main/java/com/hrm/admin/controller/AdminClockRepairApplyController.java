@@ -23,7 +23,10 @@ public class AdminClockRepairApplyController {
     @GetMapping("/list")
     public ResponseResult<List<ClockRepairApply>> list(@RequestHeader(value = "token", required = false) String token) {
         List<ClockRepairApply> all = mapper.selectAll();
-        return ResponseResult.success(scope.filter(token, all, c -> c.getUserId()));
+        return ResponseResult.success(scope.filterApprovalList(token, all,
+                c -> c.getUserId(),
+                c -> c.getCurrentAuditorId(),
+                c -> c.getAuditStatus()));
     }
 
     @GetMapping("/{id}")

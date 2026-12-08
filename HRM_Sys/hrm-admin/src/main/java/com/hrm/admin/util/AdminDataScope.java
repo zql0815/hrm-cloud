@@ -105,6 +105,28 @@ public class AdminDataScope {
                 .collect(Collectors.toList());
     }
 
+    public <T> List<T> filterApprovalList(String token, List<T> all,
+                                           Function<T, Long> extractUserId,
+                                           Function<T, Long> extractAuditorId,
+                                           Function<T, String> extractAuditStatus) {
+        Long currentUserId = currentUserId(token);
+        if (currentUserId == null) return new ArrayList<>();
+
+        List<T> base = filter(token, all, extractUserId);
+
+        return base.stream()
+                .filter(item -> {
+                    String status = extractAuditStatus.apply(item);
+                    if (status == null) return true;
+                    String s = status.trim().toLowerCase();
+                    boolean isPending = s.contains("pending") || s.contains("待审批") || s.equals("");
+                    if (!isPending) return true;
+                    Long auditorId = extractAuditorId.apply(item);
+                    return auditorId != null && auditorId.equals(currentUserId);
+                })
+                .collect(Collectors.toList());
+    }
+
     public Long getUserDeptId(Long userId) {
         if (userId == null) return null;
         SysUser user = userMapper.selectById(userId.intValue());

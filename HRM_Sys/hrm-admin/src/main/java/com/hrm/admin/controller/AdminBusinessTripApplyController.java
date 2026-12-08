@@ -23,7 +23,10 @@ public class AdminBusinessTripApplyController {
     @GetMapping("/list")
     public ResponseResult<List<BusinessTripApply>> list(@RequestHeader(value = "token", required = false) String token) {
         List<BusinessTripApply> all = mapper.selectAll();
-        return ResponseResult.success(scope.filter(token, all, t -> t.getUserId()));
+        return ResponseResult.success(scope.filterApprovalList(token, all,
+                t -> t.getUserId(),
+                t -> t.getCurrentAuditorId(),
+                t -> t.getAuditStatus()));
     }
 
     @GetMapping("/{id}")
