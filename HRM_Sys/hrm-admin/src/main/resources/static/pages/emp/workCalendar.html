@@ -11,148 +11,143 @@
         .page-wrap { padding: 4px 0 24px; }
 
         /* ---------- 顶部 ---------- */
-        .wc-top { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 16px; }
-        .wc-h { font-size: 17px; font-weight: 650; margin: 0 0 3px; letter-spacing: -.01em; }
-        .wc-hs { font-size: 11.5px; color: #9AA0A6; }
+        .wc-top { display: flex; align-items: flex-end; gap: 12px; flex-wrap: wrap; margin-bottom: 18px; }
+        .wc-h { font-size: 16px; font-weight: 650; margin: 0 0 3px; letter-spacing: -.01em; color: #1A1D22; }
+        .wc-hs { font-size: 11.5px; color: #A0A5AC; }
         .wc-sp { flex: 1; min-width: 8px; }
 
-        .wc-month {
-            display: flex; align-items: center; gap: 1px;
-            background: #F4F5F6; border-radius: 11px; padding: 3px;
-        }
+        .wc-month { display: flex; align-items: center; gap: 1px; }
         .wc-month b {
-            font-size: 13px; font-weight: 600; color: #14161A;
-            min-width: 112px; text-align: center; letter-spacing: -.01em;
+            font-size: 15px; font-weight: 600; color: #1A1D22;
+            min-width: 108px; text-align: center; letter-spacing: -.01em;
         }
         .wc-arrow {
-            width: 28px; height: 28px; border: 0; background: transparent;
-            border-radius: 8px; cursor: pointer; color: #5A6069;
-            font-size: 16px; line-height: 1; padding: 0;
+            width: 26px; height: 26px; border: 1px solid #EDEEF0; background: #fff;
+            border-radius: 7px; cursor: pointer; color: #6B7078;
+            font-size: 14px; line-height: 1; padding: 0;
+            transition: .15s;
         }
-        .wc-arrow:hover { background: #fff; }
+        .wc-arrow:hover { border-color: #C9CCD1; color: #1A1D22; }
 
         .wc-q {
-            height: 31px; padding: 0 13px; margin-left: 2px;
-            border: 1px solid #E9EAEC; background: #fff; border-radius: 9px;
-            font-size: 12px; color: #4B5058; cursor: pointer; transition: .15s;
+            height: 27px; padding: 0 11px; margin-left: 3px;
+            border: 1px solid #EDEEF0; background: #fff; border-radius: 7px;
+            font-size: 11.5px; color: #5A6069; cursor: pointer; transition: .15s;
         }
         .wc-q:hover { border-color: #C9CCD1; }
-        .wc-q.on { background: #14161A; border-color: #14161A; color: #fff; }
-
-        /* ---------- 统计 ---------- */
-        .wc-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-bottom: 14px; }
-        .wc-stat {
-            background: #fff; border: 1px solid #EFF0F2; border-radius: 13px;
-            padding: 12px 15px;
-        }
-        .wc-stat b {
-            display: block; font-size: 21px; font-weight: 650;
-            line-height: 1.15; letter-spacing: -.02em; color: #14161A;
-        }
-        .wc-stat span { display: block; font-size: 11px; color: #9AA0A6; margin-top: 2px; }
-        .wc-stat.s-hol b { color: #C97B1E; }
-        .wc-stat.zero b { color: #CFD3D8; }
-        .wc-stat.s-adj b { color: #3A5BC7; }
+        .wc-q.on { background: #F3F4F5; border-color: #E4E5E8; color: #1A1D22; font-weight: 600; }
 
         /* ---------- 日历卡 ---------- */
         .wc-card {
-            background: #fff; border: 1px solid #EFF0F2; border-radius: 16px;
+            background: #fff; border: 1px solid #EFF0F2; border-radius: 14px;
             padding: 14px 16px 12px;
         }
-        .wc-chead { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 13px; }
+        .wc-chead { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; }
         .wc-scope { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
         .wc-lock {
             display: inline-flex; align-items: center; gap: 6px;
-            height: 28px; padding: 0 11px; border-radius: 8px;
-            background: #F5F6F7; font-size: 12px; font-weight: 600; color: #3D4045;
+            height: 26px; padding: 0 10px; border-radius: 7px;
+            background: #F4F5F6; font-size: 11.5px; font-weight: 600; color: #3D4045;
         }
-        .wc-note { font-size: 11px; color: #9AA0A6; }
-        .wc-legend { margin-left: auto; display: flex; gap: 13px; flex-wrap: wrap; font-size: 11px; color: #6B7078; }
+        .wc-note { font-size: 11px; color: #A8ADB3; }
+
+        .wc-legend { margin-left: auto; display: flex; gap: 14px; flex-wrap: wrap; font-size: 11px; color: #8A8F96; }
         .wc-legend span { display: flex; align-items: center; }
-        .wc-legend i { width: 8px; height: 8px; border-radius: 2.5px; display: inline-block; margin-right: 5px; }
+        .wc-legend i {
+            width: 16px; height: 11px; border-radius: 4px; display: inline-block; margin-right: 5px;
+        }
+        .lg-work { background: #fff; box-shadow: inset 0 0 0 1px #DCDEE1; }
+        .lg-rest { background: #E9EBED; }
+        .lg-hol { background: #F8DFBC; }
+        .lg-adj { background: #D3E0FA; }
 
         .wc-week {
             display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px;
-            padding-bottom: 8px; border-bottom: 1px solid #F3F4F5; margin-bottom: 8px;
+            padding-bottom: 7px; margin-bottom: 7px; border-bottom: 1px solid #F4F5F6;
         }
-        .wc-week span { text-align: center; font-size: 11px; color: #ABAFB5; font-weight: 500; }
+        .wc-week span { text-align: center; font-size: 10.5px; color: #B0B4BA; font-weight: 500; letter-spacing: .04em; }
 
         .wc-grid {
             display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px;
-            min-height: 120px;
+            min-height: 110px;
         }
         .wc-cell {
             position: relative; min-height: 64px;
-            border: 1px solid #F2F3F4; border-radius: 12px;
-            background: #fff; padding: 7px 9px 6px;
+            border: 1px solid #F1F2F3; border-radius: 10px;
+            background: #fff; padding: 8px 9px 7px;
             display: flex; flex-direction: column;
             cursor: pointer;
-            transition: border-color .15s, box-shadow .15s, transform .15s;
+            transition: border-color .15s, background .15s;
         }
-        .wc-cell:hover { border-color: #CFD3D8; box-shadow: 0 3px 10px rgba(20, 22, 26, .05); transform: translateY(-1px); }
+        .wc-cell:hover { border-color: #C5C9CF; }
         .wc-cell.blank { border: 0; background: transparent; cursor: default; }
-        .wc-cell.blank:hover { box-shadow: none; transform: none; }
+        .wc-cell.blank:hover { border-color: transparent; }
 
         .wc-d {
-            font-size: 13px; font-weight: 600; color: #14161A;
+            font-size: 13px; font-weight: 500; color: #33373D;
             line-height: 1.2; display: inline-flex; align-items: center;
         }
-        .wc-cell.today .wc-d {
-            width: 23px; height: 23px; border-radius: 50%;
-            background: #14161A; color: #fff;
-            justify-content: center; font-size: 11.5px;
-            margin: -3px 0 0 -4px;
+
+        .wc-cell.today { border-color: #CFDDFA; background: #FCFDFF; }
+        .wc-cell.today .wc-d { color: #3B6FE0; font-weight: 650; }
+        .wc-cell.today .wc-d::after {
+            content: ''; width: 4px; height: 4px; border-radius: 50%;
+            background: #3B6FE0; margin-left: 5px; display: inline-block;
         }
 
         .wc-t {
             margin-top: auto; align-self: flex-start;
-            font-size: 10px; line-height: 1.7; padding: 0 6px; border-radius: 5px;
-            background: #F2F3F5; color: #71767D;
+            font-size: 10px; line-height: 1.65; padding: 0 6px; border-radius: 5px;
+            background: #F3F4F5; color: #8A8F96;
             max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
         }
 
-        .wc-cell.rest { background: #F7F7F8; border-color: #F0F0F1; }
-        .wc-cell.rest .wc-d { color: #9BA0A6; }
-        .wc-cell.rest .wc-t { background: transparent; color: #A3A8AE; padding: 0; }
+        .wc-cell.rest { background: #FBFBFC; }
+        .wc-cell.rest .wc-d { color: #A6ABB1; }
+        .wc-cell.rest .wc-t { background: transparent; padding: 0; color: #C6CAD0; }
 
-        .wc-cell.hol { background: #FFF8EE; border-color: #FBEDD8; }
+        .wc-cell.hol { background: #FFFCF6; }
         .wc-cell.hol .wc-d { color: #B4731F; }
-        .wc-cell.hol .wc-t { background: #FBE8CD; color: #99611A; font-weight: 600; }
+        .wc-cell.hol .wc-t { background: #FCEEDB; color: #A9661A; font-weight: 600; }
 
-        .wc-cell.adj { background: #F0F5FF; border-color: #E1EAFB; }
-        .wc-cell.adj .wc-d { color: #3555B5; }
-        .wc-cell.adj .wc-t { background: #DCE7FD; color: #2F4C90; font-weight: 600; }
+        .wc-cell.adj { background: #F8FBFF; }
+        .wc-cell.adj .wc-d { color: #3B62C4; }
+        .wc-cell.adj .wc-t { background: #E4EDFD; color: #3559B5; font-weight: 600; }
 
+        /* ---------- 底部 ---------- */
         .wc-foot {
-            display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
-            margin-top: 12px; padding-top: 11px; border-top: 1px solid #F3F4F5;
-            font-size: 11.5px; color: #7A7F86;
+            display: flex; align-items: center; gap: 16px; flex-wrap: wrap;
+            margin-top: 13px; padding-top: 11px; border-top: 1px solid #F4F5F6;
         }
-        .wc-foot .r { margin-left: auto; color: #B0B4BA; }
+        .wc-sum { display: flex; gap: 18px; flex-wrap: wrap; font-size: 11.5px; color: #8A8F96; }
+        .wc-sum b { font-size: 13px; font-weight: 650; color: #2A2D33; margin-right: 4px; letter-spacing: -.01em; }
+        .wc-sum .h b { color: #B4731F; }
+        .wc-sum .a b { color: #3B62C4; }
+        .wc-sum .z b { color: #CFD3D8; }
+        .wc-foot .r { margin-left: auto; font-size: 11px; color: #B8BCC2; }
 
         /* ---------- 弹窗 ---------- */
         .ed-scope { font-size: 11.5px; color: #8A9099; margin-bottom: 10px; }
         .ed-cur {
-            background: #FFF8EE; border: 1px solid #FBEDD8; color: #99611A;
+            background: #FDF6EC; border: 1px solid #F7E8D2; color: #96611C;
             font-size: 11.5px; line-height: 1.65; padding: 8px 11px;
-            border-radius: 9px; margin-bottom: 11px;
+            border-radius: 8px; margin-bottom: 11px;
         }
         .ed-opts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-bottom: 12px; }
         .ed-opt {
-            border: 1px solid #E9EAEC; border-radius: 11px; padding: 11px 8px;
+            border: 1px solid #E9EAEC; border-radius: 9px; padding: 11px 8px;
             cursor: pointer; text-align: center; transition: .15s; background: #fff;
         }
-        .ed-opt:hover { border-color: #C9CCD1; }
-        .ed-opt.on { border-color: #14161A; box-shadow: inset 0 0 0 1px #14161A; }
-        .ed-opt b { display: block; font-size: 12.5px; font-weight: 600; color: #14161A; }
-        .ed-opt small { display: block; font-size: 10px; color: #9AA0A6; margin-top: 3px; line-height: 1.4; }
-        .ed-tip { font-size: 11px; color: #9AA0A6; line-height: 1.65; margin-top: 8px; }
+        .ed-opt:hover { border-color: #C5C9CF; }
+        .ed-opt.on { border-color: #1A1D22; box-shadow: inset 0 0 0 1px #1A1D22; }
+        .ed-opt b { display: block; font-size: 12.5px; font-weight: 600; color: #1A1D22; }
+        .ed-opt small { display: block; font-size: 10px; color: #A0A5AC; margin-top: 3px; line-height: 1.4; }
+        .ed-tip { font-size: 11px; color: #A0A5AC; line-height: 1.65; margin-top: 8px; }
 
         @media (max-width: 900px) {
-            .wc-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-            .wc-cell { min-height: 54px; padding: 5px 6px; }
-            .wc-d { font-size: 12px; }
-            .wc-t { font-size: 9px; }
+            .wc-cell { min-height: 56px; padding: 6px 6px 5px; }
+            .wc-d { font-size: 11.5px; }
+            .wc-t { font-size: 9px; padding: 0 4px; }
             .wc-legend { display: none; }
         }
     </style>
@@ -176,13 +171,6 @@
         <button class="wc-q" @click="gotoMonth(1)">下月</button>
     </div>
 
-    <div class="wc-stats">
-        <div class="wc-stat"><b>{{ stat.work }}</b><span>工作日</span></div>
-        <div class="wc-stat"><b>{{ stat.rest }}</b><span>休息日</span></div>
-        <div class="wc-stat s-hol" :class="{ zero: stat.holiday === 0 }"><b>{{ stat.holiday }}</b><span>法定节假日</span></div>
-        <div class="wc-stat s-adj" :class="{ zero: stat.adjust === 0 }"><b>{{ stat.adjust }}</b><span>调休上班</span></div>
-    </div>
-
     <div class="wc-card">
         <div class="wc-chead">
             <div class="wc-scope">
@@ -190,7 +178,7 @@
                     <span class="wc-lock">🔒 {{ myDeptName }} · 只能维护本部门</span>
                 </template>
                 <template v-else>
-                    <el-select v-model="scope" size="small" style="width:190px" @change="onScopeChange">
+                    <el-select v-model="scope" size="small" style="width:180px" @change="onScopeChange">
                         <el-option label="全公司（默认）" :value="0"></el-option>
                         <el-option v-for="d in deptOptions" :key="d.id" :label="d.deptName" :value="d.id"></el-option>
                     </el-select>
@@ -198,10 +186,10 @@
                 </template>
             </div>
             <div class="wc-legend">
-                <span><i style="background:#F4F5F6;box-shadow:inset 0 0 0 1px #E1E3E6"></i>工作日</span>
-                <span><i style="background:#E4E5E7"></i>休息日</span>
-                <span><i style="background:#E9A94E"></i>法定节假日</span>
-                <span><i style="background:#5B7BD5"></i>调休上班</span>
+                <span><i class="lg-work"></i>工作日</span>
+                <span><i class="lg-rest"></i>休息日</span>
+                <span><i class="lg-hol"></i>法定节假日</span>
+                <span><i class="lg-adj"></i>调休上班</span>
             </div>
         </div>
 
@@ -222,7 +210,12 @@
         </div>
 
         <div class="wc-foot">
-            <span>{{ statText }}</span>
+            <div class="wc-sum">
+                <span><b>{{ stat.work }}</b>工作日</span>
+                <span><b>{{ stat.rest }}</b>休息日</span>
+                <span class="h" :class="{ z: stat.holiday === 0 }"><b>{{ stat.holiday }}</b>法定节假日</span>
+                <span class="a" :class="{ z: stat.adjust === 0 }"><b>{{ stat.adjust }}</b>调休上班</span>
+            </div>
             <span class="r">点任意日期可调整</span>
         </div>
     </div>
@@ -305,7 +298,6 @@
                 ? '全公司（全员生效）'
                 : (deptName(scope.value) + '（仅本部门生效）'));
 
-            // 部门记录覆盖全局记录
             const effective = computed(() => {
                 const map = {};
                 records.value.forEach(r => {
@@ -333,8 +325,9 @@
                     const type = rec ? rec.type : (weekend ? 0 : 1);
                     let tag = '';
                     if (rec && rec.remark) tag = rec.remark;
-                    else if (type === 0) tag = '休息';
+                    else if (type === 2) tag = '节假日';
                     else if (type === 3) tag = '调休上班';
+                    else if (type === 0) tag = '休';
                     out.push({
                         key: dateStr, dateStr, day: d, type,
                         cls: CLS[type] || 'work', tag,
@@ -353,18 +346,11 @@
                 cells.value.forEach(c => {
                     if (c.blank) return;
                     if (c.type === 0) s.rest++;
-                    else if (c.type === 2) { s.holiday++; s.rest++; }
-                    else if (c.type === 3) { s.adjust++; s.work++; }
+                    else if (c.type === 2) s.holiday++;
+                    else if (c.type === 3) s.adjust++;
                     else s.work++;
                 });
                 return s;
-            });
-
-            const statText = computed(() => {
-                const s = stat.value;
-                let t = '本月共 ' + s.work + ' 天需要上班 · ' + s.rest + ' 天休息';
-                if (s.adjust) t += '（含 ' + s.adjust + ' 天调休）';
-                return t;
             });
 
             async function load() {
@@ -420,7 +406,6 @@
             const editing = ref(null);
             const form = reactive({ type: null, remark: '' });
 
-            // 法定节假日不在可选项里，由系统同步
             const options = [
                 { v: 1, label: '工作日', desc: '正常上班，需打卡' },
                 { v: 0, label: '休息日', desc: '放假，不打卡' },
@@ -491,7 +476,7 @@
             return {
                 calMonth, loading, records, scope, isLeader, myDeptName, deptOptions,
                 weekHeads, yearText, monthText, isThisMonth, scopeDesc,
-                cells, stat, statText,
+                cells, stat,
                 shift, gotoMonth, onScopeChange,
                 editVisible, saving, editing, form, options, editDateText, curRemark,
                 canRestore, canSave, openEdit, save, restore
