@@ -3,12 +3,11 @@ package com.hrm.client.service.impl;
 import com.hrm.client.service.AttendanceService;
 import com.hrm.client.service.BusinessTripApplyService;
 import com.hrm.common.config.GlobalConstant;
-import com.hrm.common.entity.ApprovalFlowNode;
-import com.hrm.common.entity.BusinessTripApply;
-import com.hrm.common.entity.SysRole;
-import com.hrm.common.mapper.ApprovalFlowNodeMapper;
+import com.hrm.common.entity.*;
 import com.hrm.common.mapper.BusinessTripApplyMapper;
+import com.hrm.common.mapper.SysDeptMapper;
 import com.hrm.common.mapper.SysRoleMapper;
+import com.hrm.common.mapper.SysUserMapper;
 import com.hrm.common.mapper.SysUserRoleMapper;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -21,22 +20,23 @@ import java.util.List;
 @Service
 public class BusinessTripApplyServiceImpl implements BusinessTripApplyService {
 
-    private static final String TEMPLATE_KEY = "TRIP";
-
     private final BusinessTripApplyMapper mapper;
     private final AttendanceService attendanceService;
-    private final ApprovalFlowNodeMapper nodeMapper;
+    private final SysUserMapper userMapper;
+    private final SysDeptMapper deptMapper;
     private final SysRoleMapper roleMapper;
     private final SysUserRoleMapper userRoleMapper;
 
     public BusinessTripApplyServiceImpl(BusinessTripApplyMapper mapper,
                                        AttendanceService attendanceService,
-                                       ApprovalFlowNodeMapper nodeMapper,
+                                       SysUserMapper userMapper,
+                                       SysDeptMapper deptMapper,
                                        SysRoleMapper roleMapper,
                                        SysUserRoleMapper userRoleMapper) {
         this.mapper = mapper;
         this.attendanceService = attendanceService;
-        this.nodeMapper = nodeMapper;
+        this.userMapper = userMapper;
+        this.deptMapper = deptMapper;
         this.roleMapper = roleMapper;
         this.userRoleMapper = userRoleMapper;
     }
@@ -47,19 +47,36 @@ public class BusinessTripApplyServiceImpl implements BusinessTripApplyService {
         validateTrip(apply);
         apply.setAuditStatus("PENDING");
         apply.setAuditLevel(1);
-
-        ApprovalFlowNode firstNode = nodeMapper.selectFirstByTemplateKey(TEMPLATE_KEY);
-        if (firstNode != null) {
-            apply.setTemplateId(firstNode.getTemplateId());
-            apply.setCurrentNodeId(firstNode.getId());
-            Long auditorId = resolveAuditorId(firstNode);
-            apply.setCurrentAuditorId(auditorId);
-        } else {
-            apply.setCurrentAuditorId(findFallbackAuditorId());
-        }
-
+        apply.setTemplateId(null);
+        apply.setCurrentNodeId(null);
+        apply.setCurrentAuditorId(findFirstAuditor(apply.getUserId()));
         fillDerivedFields(apply);
         mapper.insert(apply);
+    }
+
+    private Long findFirstAuditor(Long applicantUserId) {
+        if (applicantUserId == null) return findRoleFallback(GlobalConstant.ROLE_KEY_LEADER);
+        SysUser applicant = userMapper.selectById(applicantUserId.intValue());
+        if (applicant != null && applicant.getDeptId() != null) {
+            SysDept dept = deptMapper.selectById(applicant.getDeptId());
+            if (dept != null && dept.getLeaderId() != null) {
+                return dept.getLeaderId();
+            }
+        }
+        Long leader = findRoleFallback(GlobalConstant.ROLE_KEY_LEADER);
+        if (leader != null) return leader;
+        return findRoleFallback(GlobalConstant.ROLE_KEY_ADMIN);
+    }
+
+    private Long findRoleFallback(String roleKey) {
+        SysRole role = roleMapper.selectByRoleKey(roleKey);
+        if (role != null && role.getId() != null) {
+            List<Long> userIds = userRoleMapper.selectUserIdsByRoleId(role.getId());
+            if (userIds != null && !userIds.isEmpty()) {
+                return userIds.get(0);
+            }
+        }
+        return null;
     }
 
     private void fillDerivedFields(BusinessTripApply apply) {

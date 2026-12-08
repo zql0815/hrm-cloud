@@ -5,13 +5,20 @@ import com.hrm.common.entity.SysWorkCalendar;
 import com.hrm.common.mapper.SysWorkCalendarMapper;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.CommandLineRunner;
+import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 
 import java.time.LocalDate;
 import java.util.List;
 
+/**
+ * 本地节假日预设兜底。
+ * 执行顺序排在 HolidaySyncRunner 之后：官方接口能拿到的日期以接口为准，
+ * 这里只补接口覆盖不到的年份；调休上班（type=3）永不覆盖，避免冲掉官方或人工设置。
+ */
 @Slf4j
 @Component
+@Order(2)
 public class HolidayBootstrap implements CommandLineRunner {
 
     private final SysWorkCalendarMapper mapper;
@@ -55,7 +62,7 @@ public class HolidayBootstrap implements CommandLineRunner {
                 inserted++;
             }
         }
-        log.info("[HolidayBootstrap] {} holidays loaded: inserted={}, updated={}, skipped(madeup)={}, total={}",
+        log.info("[HolidayBootstrap] {} 节假日装载：新增 {}，更新 {}，跳过调休 {}，合计 {}",
                 year, inserted, updated, skipped, entries.size());
     }
 }

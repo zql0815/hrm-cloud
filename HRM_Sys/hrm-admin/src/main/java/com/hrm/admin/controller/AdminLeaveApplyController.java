@@ -23,7 +23,10 @@ public class AdminLeaveApplyController {
     @GetMapping("/list")
     public ResponseResult<List<LeaveApply>> list(@RequestHeader(value = "token", required = false) String token) {
         List<LeaveApply> all = mapper.selectAll();
-        return ResponseResult.success(scope.filter(token, all, l -> l.getUserId() != null ? l.getUserId().longValue() : null));
+        return ResponseResult.success(scope.filterApprovalList(token, all,
+                l -> l.getUserId() != null ? l.getUserId().longValue() : null,
+                l -> l.getCurrentAuditorId() != null ? l.getCurrentAuditorId().longValue() : null,
+                l -> l.getAuditStatus()));
     }
 
     @GetMapping("/{id}")

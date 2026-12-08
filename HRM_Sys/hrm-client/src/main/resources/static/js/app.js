@@ -75,6 +75,14 @@
                 todayLogs: [],
                 monthDays: [],
                 monthSummary: {},
+                attOpen: false,
+
+                calMonth: (function () {
+                    var d = new Date();
+                    return d.getFullYear() + '-' + pad(d.getMonth() + 1);
+                })(),
+                calRecords: [],
+                calLoading: false,
 
                 nowTick: Date.now(),
 
@@ -223,7 +231,109 @@
                 return '有缺勤';
             },
             lateCount: function () {
-                return this.monthDays.filter(function (d) { return d.late > 0; }).length;
+                return this.monthDays.filter(function (d) { return d.lateMin > 0; }).length;
+            },
+            earlyCount: function () {
+                return this.monthDays.filter(function (d) { return d.earlyMin > 0; }).length;
+            },
+            avgHours: function () {
+                var arr = this.monthDays.filter(function (d) { return d.workHours > 0; });
+                if (!arr.length) return '0.0';
+                var s = arr.reduce(function (x, d) { return x + d.workHours; }, 0);
+                return (s / arr.length).toFixed(1);
+            },
+            weekHead: function () {
+                return ['一', '二', '三', '四', '五', '六', '日'];
+            },
+            calMap: function () {
+                var map = {};
+                (this.calRecords || []).forEach(function (r) {
+                    if (!r || !r.calendarDate) return;
+                    map[String(r.calendarDate).slice(0, 10)] = r;
+                });
+                return map;
+            },
+            calTitle: function () {
+                var p = String(this.calMonth || '').split('-');
+                if (p.length < 2) return '';
+                return p[0] + ' 年 ' + parseInt(p[1], 10) + ' 月';
+            },
+            calCells: function () {
+                var p = String(this.calMonth || '').split('-');
+                var y = parseInt(p[0], 10), m = parseInt(p[1], 10);
+                if (!y || !m) return [];
+                var lead = (new Date(y, m - 1, 1).getDay() + 6) % 7;
+                var total = new Date(y, m, 0).getDate();
+                var now = new Date(this.nowTick);
+                var todayStr = ymd(now);
+                var map = this.calMap;
+                var att = {};
+                if (this.calMonth === todayStr.slice(0, 7)) {
+                    this.monthDays.forEach(function (d) { if (d.day) att[d.day] = d; });
+                }
+                var maxH = 0;
+                this.monthDays.forEach(function (d) { if (d.workHours > maxH) maxH = d.workHours; });
+                var cells = [];
+                var i, day;
+                for (i = 0; i < lead; i++) {
+                    cells.push({ day: '', cls: 'cal-empty', label: '', tip: '', bar: 0, today: false });
+                }
+                for (day = 1; day <= total; day++) {
+                    var key = y + '-' + pad(m) + '-' + pad(day);
+                    var rec = map[key];
+                    var w = new Date(y, m - 1, day).getDay();
+                    var type = rec ? rec.type : ((w === 0 || w === 6) ? 0 : 1);
+                    var remark = rec && rec.remark ? rec.remark : '';
+                    var cls, label, tip;
+                    if (type === 2) {
+                        cls = 'cal-holiday'; label = remark || '节假日';
+                        tip = '法定节假日' + (remark ? ' · ' + remark : '');
+                    } else if (type === 3) {
+                        cls = 'cal-adjust'; label = '调休上班';
+                        tip = '调休上班' + (remark ? ' · ' + remark : '');
+                    } else if (type === 0) {
+                        cls = 'cal-rest'; label = remark || '休';
+                        tip = '休息' + (remark ? ' · ' + remark : '');
+                    } else {
+                        cls = 'cal-work'; label = '';
+                        tip = '工作日' + (remark ? ' · ' + remark : '');
+                    }
+                    var bar = 0, a = att[day];
+                    if (a && a.workHours > 0) {
+                        bar = maxH ? Math.max(4, Math.round(a.workHours / maxH * 22)) : 8;
+                        tip += ' · ' + a.workHours.toFixed(1) + 'h';
+                        if (a.lateMin > 0) tip += ' · 迟到' + a.lateMin + '分';
+                        if (a.earlyMin > 0) tip += ' · 早退' + a.earlyMin + '分';
+                    } else if (a && type !== 0 && type !== 2) {
+                        tip += ' · 未打卡';
+                    }
+                    cells.push({
+                        day: day, cls: cls, label: label, tip: tip,
+                        bar: bar, today: key === todayStr
+                    });
+                }
+                return cells;
+            },
+            calStats: function () {
+                var work = 0, rest = 0, holiday = 0;
+                this.calCells.forEach(function (c) {
+                    if (!c.day) return;
+                    if (c.cls === 'cal-holiday') holiday++;
+                    else if (c.cls === 'cal-rest') rest++;
+                    else work++;
+                });
+                return { work: work, rest: rest, holiday: holiday };
+            },
+            attAlerts: function () {
+                var out = [];
+                this.monthDays.forEach(function (d) {
+                    if (d.lateMin > 0) out.push({ date: d.date, text: '迟到 ' + d.lateMin + ' 分钟' });
+                    if (d.earlyMin > 0) out.push({ date: d.date, text: '早退 ' + d.earlyMin + ' 分钟' });
+                    if (d.workHours > 0 && d.lateMin === 0 && d.earlyMin === 0 && d.remark) {
+                        out.push({ date: d.date, text: d.remark });
+                    }
+                });
+                return out;
             },
             overtimeHours: function () {
                 var total = 0;
@@ -688,6 +798,7 @@
                 this.loadOrg();
                 this.loadApplies();
                 this.loadAttendance();
+                this.loadCalendar();
                 this.loadMessages();
                 this.connectSSE();
 
@@ -797,8 +908,11 @@
                         }
                         return {
                             date: d ? (md(d) + ' 周' + ['日', '一', '二', '三', '四', '五', '六'][d.getDay()]) : '—',
+                            day: d ? d.getDate() : null,
                             hours: hours ? hours.toFixed(1) + ' h' : '—',
                             workHours: hours,
+                            lateMin: late,
+                            earlyMin: early,
                             late: late ? late + ' 分' : '',
                             early: early ? early + ' 分' : '',
                             status: text,
@@ -807,6 +921,31 @@
                         };
                     }).sort(function (a, b) { return b.date.localeCompare(a.date); });
                 }).catch(function () { self.monthDays = []; });
+            },
+
+            pickDay: function (c) {
+                if (!c || !c.day || !c.tip) return;
+                this.toast(this.calTitle + ' ' + c.day + ' 日 · ' + c.tip, 'ok');
+            },
+            loadCalendar: function () {
+                var self = this;
+                if (!self.calMonth) return;
+                self.calLoading = true;
+                API.workCalendarMonth(self.calMonth).then(function (list) {
+                    self.calRecords = (list || []).filter(function (r) { return r && r.calendarDate; });
+                }).catch(function () {
+                    self.calRecords = [];
+                }).then(function () {
+                    self.calLoading = false;
+                });
+            },
+            shiftCal: function (delta) {
+                var p = String(this.calMonth || '').split('-');
+                var y = parseInt(p[0], 10), m = parseInt(p[1], 10);
+                if (!y || !m) return;
+                var d = new Date(y, m - 1 + delta, 1);
+                this.calMonth = d.getFullYear() + '-' + pad(d.getMonth() + 1);
+                this.loadCalendar();
             },
 
             /* ---------- 申请行格式化 ---------- */
@@ -875,8 +1014,16 @@
             allApplies: function () {
                 var out = [];
                 var self = this;
+                var pick = function (arr) {
+                    if (Array.isArray(arr)) return arr;
+                    if (arr && Array.isArray(arr.records)) return arr.records;
+                    if (arr && Array.isArray(arr.list)) return arr.list;
+                    if (arr && Array.isArray(arr.rows)) return arr.rows;
+                    if (arr && Array.isArray(arr.data)) return arr.data;
+                    return [];
+                };
                 var push = function (arr, type) {
-                    (arr || []).forEach(function (raw) {
+                    pick(arr).forEach(function (raw) {
                         var st = statusOf(type === 'leave' ? raw.status : raw.auditStatus);
                         var d = toDate(raw.createTime || raw.applyTime || raw.startTime || raw.targetClockTime);
                         out.push({

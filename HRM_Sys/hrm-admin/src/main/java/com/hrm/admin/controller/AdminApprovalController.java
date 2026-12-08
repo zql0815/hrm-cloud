@@ -29,7 +29,6 @@ public class AdminApprovalController {
     private final ClockRepairApplyMapper clockMapper;
     private final LeaveApplyMapper leaveMapper;
     private final ApprovalFlowRecordMapper recordMapper;
-    private final ApprovalFlowNodeMapper nodeMapper;
     private final SysUserRoleMapper userRoleMapper;
     private final SysRoleMapper roleMapper;
     private final SysDeptMapper deptMapper;
@@ -41,7 +40,6 @@ public class AdminApprovalController {
                                    ClockRepairApplyMapper clockMapper,
                                    LeaveApplyMapper leaveMapper,
                                    ApprovalFlowRecordMapper recordMapper,
-                                   ApprovalFlowNodeMapper nodeMapper,
                                    SysUserRoleMapper userRoleMapper,
                                    SysRoleMapper roleMapper,
                                    SysDeptMapper deptMapper,
@@ -52,7 +50,6 @@ public class AdminApprovalController {
         this.clockMapper = clockMapper;
         this.leaveMapper = leaveMapper;
         this.recordMapper = recordMapper;
-        this.nodeMapper = nodeMapper;
         this.userRoleMapper = userRoleMapper;
         this.roleMapper = roleMapper;
         this.deptMapper = deptMapper;
@@ -73,8 +70,10 @@ public class AdminApprovalController {
         Long applyId = Long.valueOf(params.get("applyId").toString());
         Long auditorId = Long.valueOf(params.get("auditorId").toString());
         String remark = (String) params.getOrDefault("remark", "");
+        boolean forward = Boolean.TRUE.equals(params.get("forward"))
+                || "true".equalsIgnoreCase(String.valueOf(params.get("forward")));
         try {
-            doApprove(applyType, applyId, auditorId, remark);
+            doApprove(applyType, applyId, auditorId, remark, forward);
             String finalStatus = resolveStatus(applyType, applyId);
             if ("approved".equals(finalStatus)) {
                 Long receiverId = resolveApplicant(applyType, applyId);
@@ -120,12 +119,18 @@ public class AdminApprovalController {
             body.put("receiverId", receiverId);
             body.put("senderId", auditorId);
             String typeLabel = typeLabel(applyType);
-            String actionLabel = "APPROVE".equals(action) ? "已通过" : "已驳回";
-            String title = typeLabel + "申请" + actionLabel;
+            String title;
+            if ("APPROVE".equals(action)) {
+                title = typeLabel + "申请已通过";
+            } else if ("REJECT".equals(action)) {
+                title = typeLabel + "申请已驳回";
+            } else {
+                title = typeLabel + "申请已批准并流转";
+            }
             body.put("title", title);
             body.put("content", "审批人：" + userName(auditorId) + "。"
                     + (remark != null && !remark.trim().isEmpty() ? "审批意见：" + remark : ""));
-            body.put("msgType", "APPROVE".equals(action) ? "APPROVE" : "REJECT");
+            body.put("msgType", "APPROVE".equals(action) ? "APPROVE" : ("REJECT".equals(action) ? "REJECT" : "APPROVE"));
             body.put("bizType", applyType);
             body.put("bizId", applyId);
 
@@ -158,7 +163,7 @@ public class AdminApprovalController {
         return u != null && u.getRealName() != null ? u.getRealName() : "管理员";
     }
 
-    private void doApprove(String applyType, Long applyId, Long auditorId, String remark) {
+    private void doApprove(String applyType, Long applyId, Long auditorId, String remark, boolean forward) {
         ApplyHolder h = load(applyType, applyId);
         if (h == null) throw new RuntimeException("申请单不存在");
 
@@ -166,30 +171,61 @@ public class AdminApprovalController {
 
         String oldStatus = h.auditStatus;
 
-        Integer nextLevel = h.auditLevel != null ? h.auditLevel + 1 : 2;
-        ApprovalFlowNode nextNode = null;
-        Long nextAuditorId = null;
+        boolean isAdmin = hasRole(auditorId, GlobalConstant.ROLE_KEY_ADMIN);
 
-        if (h.templateId != null) {
-            nextNode = nodeMapper.selectByTemplateAndSort(h.templateId, nextLevel);
-            if (nextNode != null) {
-                nextAuditorId = resolveAuditorId(nextNode, h.userId);
+        String afterStatus;
+        Long nextAuditorId;
+        Integer nextLevel;
+
+        if (isAdmin) {
+            afterStatus = "approved";
+            nextAuditorId = null;
+            nextLevel = null;
+        } else if (!forward) {
+            afterStatus = "approved";
+            nextAuditorId = null;
+            nextLevel = null;
+        } else {
+            Integer currentLevel = h.auditLevel != null ? h.auditLevel : 1;
+            String nextRoleKey;
+            if (currentLevel == 1) {
+                nextRoleKey = GlobalConstant.ROLE_KEY_HR;
+            } else {
+                nextRoleKey = GlobalConstant.ROLE_KEY_ADMIN;
+            }
+            nextAuditorId = findUserByRole(nextRoleKey);
+            if (nextAuditorId == null) {
+                afterStatus = "approved";
+                nextLevel = null;
+            } else {
+                afterStatus = "pending";
+                nextLevel = currentLevel + 1;
             }
         }
 
-        String afterStatus;
-        if (nextNode == null || nextAuditorId == null) {
-            afterStatus = "approved";
-            updateStatus(h, "approved", null, null, null);
-        } else {
-            afterStatus = "pending";
-            updateStatus(h, "pending", nextAuditorId, nextNode.getId(), nextLevel);
-        }
+        updateStatus(h, afterStatus, nextAuditorId, null, nextLevel);
 
         ApprovalFlowRecord rec = buildRecord(applyType, applyId, auditorId, "PASS", remark, afterStatus);
         recordMapper.insert(rec);
 
         triggerClockRecalcIfNeeded(h, oldStatus, afterStatus);
+
+        if ("pending".equals(afterStatus) && nextAuditorId != null) {
+            Map<String, Object> body = new HashMap<>();
+            body.put("receiverId", nextAuditorId);
+            body.put("senderId", auditorId);
+            body.put("title", "待您审批：" + typeLabel(applyType) + "申请");
+            body.put("content", userName(auditorId) + " 已审批并流转到您，请及时处理");
+            body.put("msgType", "SYSTEM");
+            body.put("bizType", applyType);
+            body.put("bizId", applyId);
+            try {
+                HttpHeaders headers = new HttpHeaders();
+                headers.setContentType(MediaType.APPLICATION_JSON);
+                restTemplate.postForEntity(CLIENT_BASE + "/message/internal/notify",
+                        new HttpEntity<>(body, headers), String.class);
+            } catch (Exception ignored) {}
+        }
     }
 
     private void doReject(String applyType, Long applyId, Long auditorId, String remark) {
@@ -198,9 +234,6 @@ public class AdminApprovalController {
         }
         ApplyHolder h = load(applyType, applyId);
         if (h == null) throw new RuntimeException("申请单不存在");
-        if (remark == null || remark.trim().isEmpty()) {
-            throw new RuntimeException("驳回申请必须填写审批意见");
-        }
 
         validateAuditor(h, auditorId);
 
@@ -211,6 +244,27 @@ public class AdminApprovalController {
         recordMapper.insert(rec);
 
         triggerClockRecalcIfNeeded(h, oldStatus, "rejected");
+    }
+
+    private boolean hasRole(Long userId, String roleKey) {
+        if (userId == null) return false;
+        List<Long> roleIds = userRoleMapper.selectRoleIdsByUserId(userId);
+        if (roleIds == null || roleIds.isEmpty()) return false;
+        for (Long roleId : roleIds) {
+            SysRole role = roleMapper.selectById(roleId);
+            if (role != null && roleKey.equalsIgnoreCase(role.getRoleKey())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private Long findUserByRole(String roleKey) {
+        SysRole role = roleMapper.selectByRoleKey(roleKey);
+        if (role == null || role.getId() == null) return null;
+        List<Long> userIds = userRoleMapper.selectUserIdsByRoleId(role.getId());
+        if (userIds != null && !userIds.isEmpty()) return userIds.get(0);
+        return null;
     }
 
     private void triggerClockRecalcIfNeeded(ApplyHolder h, String oldStatus, String newStatus) {
@@ -338,30 +392,6 @@ public class AdminApprovalController {
         }
     }
 
-    private Long resolveAuditorId(ApprovalFlowNode node, Long applicantUserId) {
-        if (node == null) return null;
-        String auditorType = node.getAuditorType();
-        String auditorRef = node.getAuditorRef();
-        if ("ROLE".equalsIgnoreCase(auditorType) && auditorRef != null) {
-            SysRole role = roleMapper.selectByRoleKey(auditorRef);
-            if (role != null && role.getId() != null) {
-                List<Long> userIds = userRoleMapper.selectUserIdsByRoleId(role.getId());
-                if (userIds != null && !userIds.isEmpty()) return userIds.get(0);
-            }
-        }
-        if ("DEPT_LEADER".equalsIgnoreCase(auditorType) && applicantUserId != null) {
-            SysUser u = userMapper.selectById(applicantUserId.intValue());
-            if (u != null && u.getDeptId() != null) {
-                SysDept d = deptMapper.selectById(u.getDeptId());
-                if (d != null && d.getLeaderId() != null) return d.getLeaderId();
-            }
-        }
-        if (auditorRef != null) {
-            try { return Long.valueOf(auditorRef); } catch (NumberFormatException ignored) {}
-        }
-        return null;
-    }
-
     private ApplyHolder load(String applyType, Long applyId) {
         switch (applyType.toUpperCase()) {
             case "OVERTIME": {
@@ -373,9 +403,7 @@ public class AdminApprovalController {
                 h.userId = o.getUserId() != null ? o.getUserId().longValue() : null;
                 h.auditStatus = o.getAuditStatus();
                 h.currentAuditorId = o.getCurrentAuditorId() != null ? o.getCurrentAuditorId().longValue() : null;
-                h.currentNodeId = o.getCurrentNodeId() != null ? o.getCurrentNodeId().longValue() : null;
                 h.auditLevel = o.getAuditLevel();
-                h.templateId = o.getTemplateId() != null ? o.getTemplateId().longValue() : null;
                 h.startTime = o.getStartTime();
                 h.endTime = o.getEndTime();
                 return h;
@@ -389,9 +417,7 @@ public class AdminApprovalController {
                 h.userId = t.getUserId();
                 h.auditStatus = t.getAuditStatus();
                 h.currentAuditorId = t.getCurrentAuditorId();
-                h.currentNodeId = t.getCurrentNodeId();
                 h.auditLevel = t.getAuditLevel();
-                h.templateId = t.getTemplateId();
                 h.startTime = t.getStartTime();
                 h.endTime = t.getEndTime();
                 return h;
@@ -405,9 +431,7 @@ public class AdminApprovalController {
                 h.userId = c.getUserId();
                 h.auditStatus = c.getAuditStatus();
                 h.currentAuditorId = c.getCurrentAuditorId();
-                h.currentNodeId = c.getCurrentNodeId();
                 h.auditLevel = c.getAuditLevel();
-                h.templateId = c.getTemplateId();
                 h.targetClockTime = c.getTargetClockTime();
                 return h;
             }
@@ -420,9 +444,7 @@ public class AdminApprovalController {
                 h.userId = l.getUserId() != null ? l.getUserId().longValue() : null;
                 h.auditStatus = l.getAuditStatus();
                 h.currentAuditorId = l.getCurrentAuditorId() != null ? l.getCurrentAuditorId().longValue() : null;
-                h.currentNodeId = l.getCurrentNodeId() != null ? l.getCurrentNodeId().longValue() : null;
                 h.auditLevel = l.getAuditLevel();
-                h.templateId = l.getTemplateId() != null ? l.getTemplateId().longValue() : null;
                 h.startTime = l.getStartTime();
                 h.endTime = l.getEndTime();
                 return h;
@@ -437,9 +459,7 @@ public class AdminApprovalController {
         Long userId;
         String auditStatus;
         Long currentAuditorId;
-        Long currentNodeId;
         Integer auditLevel;
-        Long templateId;
         LocalDateTime targetClockTime;
         LocalDateTime startTime;
         LocalDateTime endTime;

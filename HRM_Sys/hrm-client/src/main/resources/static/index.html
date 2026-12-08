@@ -4,10 +4,10 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>HRM · 员工门户</title>
-    <link rel="stylesheet" href="/css/portal.css?v=20261207c">
+    <link rel="stylesheet" href="/css/portal.css?v=20261207f">
     <script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
     <script src="https://unpkg.com/axios@1.6.8/dist/axios.min.js"></script>
-    <script src="/js/api.js?v=20261207c"></script>
+    <script src="/js/api.js?v=20261207f"></script>
 </head>
 <body>
 <div id="app" v-cloak :class="{ introing: introIng }">
@@ -449,42 +449,121 @@
                 <div class="panel" style="grid-column: span 12">
                     <div class="panel-head">
                         <div>
-                            <div class="panel-title">本月考勤</div>
+                            <div class="panel-title">考勤与排班</div>
                             <div class="card-sub">{{ monthLabel }} · 仅本人数据</div>
                         </div>
                         <span class="spacer"></span>
-                        <span class="pill green">出勤 {{ attendDays }} 天</span>
-                        <span class="pill red" v-if="lateCount">迟到 {{ lateCount }} 次</span>
+                        <span class="pill green" v-if="monthDays.length">出勤 {{ attendDays }} 天</span>
                     </div>
 
-                    <div class="table-wrap" v-if="monthDays.length">
-                        <table class="table">
-                            <thead>
-                            <tr>
-                                <th>日期</th>
-                                <th>工时</th>
-                                <th>迟到</th>
-                                <th>早退</th>
-                                <th>状态</th>
-                                <th>备注</th>
-                            </tr>
-                            </thead>
-                            <tbody>
-                            <tr v-for="(d, i) in monthDays" :key="'md' + i">
-                                <td class="num">{{ d.date }}</td>
-                                <td class="num">{{ d.hours }}</td>
-                                <td class="num muted">{{ d.late || '—' }}</td>
-                                <td class="num muted">{{ d.early || '—' }}</td>
-                                <td><span class="pill" :class="d.tone">{{ d.status }}</span></td>
-                                <td class="muted">{{ d.remark || '—' }}</td>
-                            </tr>
-                            </tbody>
-                        </table>
-                    </div>
+                    <div class="att-body">
+                        <!-- 四个数字：本月有考勤才显示 -->
+                        <div class="att-kpi" v-if="monthDays.length">
+                            <div class="att-kpi-item">
+                                <div class="att-kpi-val">{{ attendDays }}<small>天</small></div>
+                                <div class="att-kpi-label">出勤</div>
+                            </div>
+                            <div class="att-kpi-item">
+                                <div class="att-kpi-val" :class="{ 'is-warn': lateCount }">{{ lateCount }}<small>次</small></div>
+                                <div class="att-kpi-label">迟到</div>
+                            </div>
+                            <div class="att-kpi-item">
+                                <div class="att-kpi-val" :class="{ 'is-warn': earlyCount }">{{ earlyCount }}<small>次</small></div>
+                                <div class="att-kpi-label">早退</div>
+                            </div>
+                            <div class="att-kpi-item">
+                                <div class="att-kpi-val">{{ avgHours }}<small>h</small></div>
+                                <div class="att-kpi-label">日均工时</div>
+                            </div>
+                        </div>
 
-                    <div class="empty" v-else>
-                        <b>本月还没有考勤记录</b>
-                        打卡后会自动生成当日汇总
+                        <!-- 排班日历：只读，可切月 -->
+                        <div class="cal-wrap">
+                            <div class="cal-head">
+                                <div class="cal-name">{{ calTitle }}</div>
+                                <span class="cal-badge">排班 · 只读</span>
+                                <span class="spacer"></span>
+                                <button class="cal-nav" @click="shiftCal(-1)" title="上一月">
+                                    <svg viewBox="0 0 24 24"><path d="M14.5 6l-6 6 6 6"></path></svg>
+                                </button>
+                                <button class="cal-nav" @click="shiftCal(1)" title="下一月">
+                                    <svg viewBox="0 0 24 24"><path d="M9.5 6l6 6-6 6"></path></svg>
+                                </button>
+                            </div>
+
+                            <div class="cal-week">
+                                <span v-for="w in weekHead" :key="'cw' + w">{{ w }}</span>
+                            </div>
+
+                            <div class="cal-grid">
+                                <div class="cal-cell" v-for="(c, i) in calCells" :key="'cc' + i"
+                                     :class="[c.cls, { 'is-today': c.today }]"
+                                     :title="c.tip"
+                                     @click="pickDay(c)">
+                                    <span class="cal-num">{{ c.day }}</span>
+                                    <span class="cal-tag" v-if="c.label">{{ c.label }}</span>
+                                    <span class="cal-bar" v-if="c.bar" :style="{ height: c.bar + 'px' }"></span>
+                                </div>
+                            </div>
+
+                            <div class="cal-legend">
+                                <span><i class="cal-dot cal-work"></i>上班</span>
+                                <span><i class="cal-dot cal-rest"></i>休息</span>
+                                <span><i class="cal-dot cal-holiday"></i>法定节假日</span>
+                                <span><i class="cal-dot cal-adjust"></i>调休上班</span>
+                                <span class="cal-count">
+                                    {{ calStats.work }} 个工作日 · {{ calStats.rest }} 个休息日<template v-if="calStats.holiday"> · {{ calStats.holiday }} 个节假日</template>
+                                </span>
+                            </div>
+                        </div>
+
+                        <!-- 异常清单 -->
+                        <div class="att-alert" v-if="monthDays.length">
+                            <div class="att-alert-cap">本月异常</div>
+                            <div v-if="attAlerts.length">
+                                <div class="att-alert-item" v-for="(a, i) in attAlerts" :key="'aa' + i">
+                                    <span class="att-alert-date">{{ a.date }}</span>
+                                    <span class="att-alert-txt">{{ a.text }}</span>
+                                </div>
+                            </div>
+                            <div class="att-alert-ok" v-else>
+                                <span class="ok-dot"></span>本月没有迟到、早退，也没有缺卡
+                            </div>
+                        </div>
+
+                        <!-- 折叠明细 -->
+                        <div class="att-fold" v-if="monthDays.length">
+                            <button class="att-fold-btn" @click="attOpen = !attOpen">
+                                <span>{{ attOpen ? '收起明细' : '展开全部 ' + monthDays.length + ' 条记录' }}</span>
+                                <svg viewBox="0 0 24 24" :class="{ up: attOpen }">
+                                    <path d="M6 9.5l6 6 6-6"></path>
+                                </svg>
+                            </button>
+                            <div class="table-wrap" v-if="attOpen" style="margin-top:12px">
+                                <table class="table">
+                                    <thead>
+                                    <tr>
+                                        <th>日期</th>
+                                        <th>工时</th>
+                                        <th>迟到</th>
+                                        <th>早退</th>
+                                        <th>状态</th>
+                                        <th>备注</th>
+                                    </tr>
+                                    </thead>
+                                    <tbody>
+                                    <tr v-for="(d, i) in monthDays" :key="'md' + i">
+                                        <td class="num">{{ d.date }}</td>
+                                        <td class="num">{{ d.hours }}</td>
+                                        <td class="num muted">{{ d.late || '—' }}</td>
+                                        <td class="num muted">{{ d.early || '—' }}</td>
+                                        <td><span class="pill" :class="d.tone">{{ d.status }}</span></td>
+                                        <td class="muted">{{ d.remark || '—' }}</td>
+                                    </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
                     </div>
                 </div>
             </section>
@@ -819,6 +898,6 @@
     </div>
 </div>
 
-<script src="/js/app.js?v=20261207c"></script>
+<script src="/js/app.js?v=20261207f"></script>
 </body>
 </html>

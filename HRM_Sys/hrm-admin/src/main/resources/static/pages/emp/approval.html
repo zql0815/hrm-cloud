@@ -481,6 +481,21 @@
         </div>
 
         <div class="ad-field">
+            <div class="ad-field-label">继续流转 <span class="ad-field-opt">（勾选后将流转到下一级审批人）</span></div>
+            <el-switch
+                v-model="auditForward"
+                active-text="是，流转到下一级"
+                inactive-text="否，直接审批完成"
+                :active-value="true"
+                :inactive-value="false" />
+            <div class="muted" style="font-size:12px;margin-top:6px">
+                <span v-if="isAdminOrHr && !isAdminHighest">当前为 {{ currentUserRoleLabel }}，不勾选则直接审批通过</span>
+                <span v-else-if="isAdminHighest">当前为最高权限 Admin，无需流转，直接审批即可</span>
+                <span v-else>当前为部门主管，不勾选则本层审批完成；勾选则流转到 HR</span>
+            </div>
+        </div>
+
+        <div class="ad-field">
             <div class="ad-field-label">审批意见 <span class="ad-field-opt">（驳回必填）</span></div>
             <el-input
                 v-model="auditRemark"
@@ -567,6 +582,7 @@
 
             const auditVisible = ref(false);
             const auditRemark = ref('');
+            const auditForward = ref(false);
             const auditLoading = ref(false);
 
             const actionLabelOf = (a) => ({
@@ -654,6 +670,13 @@
                     return Number(detailRow.value.currentAuditorId) === currentUserId;
                 }
                 return true;
+            });
+
+            const isAdminHighest = computed(() => currentUserRoles.includes('admin'));
+            const currentUserRoleLabel = computed(() => {
+                if (currentUserRoles.includes('admin')) return 'Admin（最高权限）';
+                if (currentUserRoles.includes('hr')) return 'HR';
+                return '部门主管';
             });
 
             const loadUsers = async () => {
@@ -744,6 +767,7 @@
 
             const openAudit = () => {
                 auditRemark.value = '';
+                auditForward.value = false;
                 auditVisible.value = true;
             };
 
@@ -762,14 +786,18 @@
                     const api = action === 'approve' ? '/approval/approve' : '/approval/reject';
                     const applyTypeMap = { trip: 'TRIP', clock: 'CLOCK_REPAIR', leave: 'LEAVE' };
                     const applyType = applyTypeMap[detailType.value] || 'OVERTIME';
-                    const { data: res } = await axiosInstance.post(api, {
+                    const body = {
                         applyType: applyType,
                         applyId: detailRow.value.id,
                         auditorId: currentUserId,
                         remark: remark
-                    });
+                    };
+                    if (action === 'approve') body.forward = auditForward.value;
+                    const { data: res } = await axiosInstance.post(api, body);
                     if (res.code === '200') {
-                        ElementPlus.ElMessage.success(action === 'approve' ? '已审批通过' : '已驳回');
+                        let msg = action === 'approve' ? '已审批通过' : '已驳回';
+                        if (action === 'approve' && auditForward.value) msg = '已审批通过并流转到下一级审批人';
+                        ElementPlus.ElMessage.success(msg);
                         auditVisible.value = false;
                         detailVisible.value = false;
                         if (detailType.value === 'trip') await loadTrips();
@@ -801,7 +829,8 @@
                 activeTab, statusFilter, keyword, loading, data,
                 detailVisible, detailTitle, detailRow, detailType, detailRecords,
                 detailIsPending, isCurrentUserAuditor,
-                auditVisible, auditRemark, auditLoading,
+                auditVisible, auditRemark, auditForward, auditLoading,
+                isAdminHighest, currentUserRoleLabel,
                 leaveTypeLabel,
                 statusOf, dt, nameOf, rowsOf, counts, actionLabelOf, timelineTypeOf,
                 loadOvertime, loadTrips, loadClockRepair, loadLeave, onTabChange,

@@ -3,12 +3,14 @@ package com.hrm.client.service.impl;
 import com.hrm.client.service.AttendanceService;
 import com.hrm.client.service.LeaveApplyService;
 import com.hrm.common.config.GlobalConstant;
-import com.hrm.common.entity.ApprovalFlowNode;
 import com.hrm.common.entity.LeaveApply;
+import com.hrm.common.entity.SysDept;
 import com.hrm.common.entity.SysRole;
-import com.hrm.common.mapper.ApprovalFlowNodeMapper;
+import com.hrm.common.entity.SysUser;
 import com.hrm.common.mapper.LeaveApplyMapper;
+import com.hrm.common.mapper.SysDeptMapper;
 import com.hrm.common.mapper.SysRoleMapper;
+import com.hrm.common.mapper.SysUserMapper;
 import com.hrm.common.mapper.SysUserRoleMapper;
 import org.springframework.stereotype.Service;
 
@@ -20,23 +22,25 @@ import java.util.List;
 @Service
 public class LeaveApplyServiceImpl implements LeaveApplyService {
 
-    private static final String TEMPLATE_KEY = "LEAVE";
     private static final int MAX_LEAVE_PER_MONTH = 3;
 
     private final LeaveApplyMapper leaveApplyMapper;
     private final AttendanceService attendanceService;
-    private final ApprovalFlowNodeMapper nodeMapper;
+    private final SysUserMapper userMapper;
+    private final SysDeptMapper deptMapper;
     private final SysRoleMapper roleMapper;
     private final SysUserRoleMapper userRoleMapper;
 
     public LeaveApplyServiceImpl(LeaveApplyMapper leaveApplyMapper,
                                  AttendanceService attendanceService,
-                                 ApprovalFlowNodeMapper nodeMapper,
+                                 SysUserMapper userMapper,
+                                 SysDeptMapper deptMapper,
                                  SysRoleMapper roleMapper,
                                  SysUserRoleMapper userRoleMapper) {
         this.leaveApplyMapper = leaveApplyMapper;
         this.attendanceService = attendanceService;
-        this.nodeMapper = nodeMapper;
+        this.userMapper = userMapper;
+        this.deptMapper = deptMapper;
         this.roleMapper = roleMapper;
         this.userRoleMapper = userRoleMapper;
     }
@@ -49,56 +53,33 @@ public class LeaveApplyServiceImpl implements LeaveApplyService {
         leaveApply.setAuditStatus("PENDING");
         leaveApply.setAuditLevel(1);
         leaveApply.setCreateTime(LocalDateTime.now());
-
-        ApprovalFlowNode firstNode = nodeMapper.selectFirstByTemplateKey(TEMPLATE_KEY);
-        if (firstNode != null) {
-            leaveApply.setTemplateId(firstNode.getTemplateId() != null ? firstNode.getTemplateId().intValue() : null);
-            leaveApply.setCurrentNodeId(firstNode.getId() != null ? firstNode.getId().intValue() : null);
-            Long auditorId = resolveAuditorId(firstNode);
-            leaveApply.setCurrentAuditorId(auditorId != null ? auditorId.intValue() : null);
-        } else {
-            leaveApply.setCurrentAuditorId(findFallbackAuditorId());
-        }
+        leaveApply.setTemplateId(null);
+        leaveApply.setCurrentNodeId(null);
+        leaveApply.setCurrentAuditorId(findFirstAuditor(leaveApply.getUserId()));
 
         leaveApplyMapper.insert(leaveApply);
     }
 
-    private Long resolveAuditorId(ApprovalFlowNode node) {
-        if (node == null) return null;
-        String auditorType = node.getAuditorType();
-        String auditorRef = node.getAuditorRef();
-
-        if ("ROLE".equalsIgnoreCase(auditorType) && auditorRef != null) {
-            SysRole role = roleMapper.selectByRoleKey(auditorRef);
-            if (role != null && role.getId() != null) {
-                List<Long> userIds = userRoleMapper.selectUserIdsByRoleId(role.getId());
-                if (userIds != null && !userIds.isEmpty()) {
-                    return userIds.get(0);
-                }
+    private Integer findFirstAuditor(Integer applicantUserId) {
+        if (applicantUserId == null) return findRoleFallback(GlobalConstant.ROLE_KEY_LEADER);
+        SysUser applicant = userMapper.selectById(applicantUserId);
+        if (applicant != null && applicant.getDeptId() != null) {
+            SysDept dept = deptMapper.selectById(applicant.getDeptId());
+            if (dept != null && dept.getLeaderId() != null) {
+                return dept.getLeaderId().intValue();
             }
         }
-
-        if (auditorRef != null) {
-            try {
-                return Long.valueOf(auditorRef);
-            } catch (NumberFormatException ignored) {
-            }
-        }
-        return null;
+        Integer leader = findRoleFallback(GlobalConstant.ROLE_KEY_LEADER);
+        if (leader != null) return leader;
+        return findRoleFallback(GlobalConstant.ROLE_KEY_ADMIN);
     }
 
-    private Integer findFallbackAuditorId() {
-        for (String roleKey : new String[]{
-                GlobalConstant.ROLE_KEY_ADMIN,
-                GlobalConstant.ROLE_KEY_HR,
-                GlobalConstant.ROLE_KEY_LEADER
-        }) {
-            SysRole role = roleMapper.selectByRoleKey(roleKey);
-            if (role != null && role.getId() != null) {
-                List<Long> userIds = userRoleMapper.selectUserIdsByRoleId(role.getId());
-                if (userIds != null && !userIds.isEmpty()) {
-                    return userIds.get(0).intValue();
-                }
+    private Integer findRoleFallback(String roleKey) {
+        SysRole role = roleMapper.selectByRoleKey(roleKey);
+        if (role != null && role.getId() != null) {
+            List<Long> userIds = userRoleMapper.selectUserIdsByRoleId(role.getId());
+            if (userIds != null && !userIds.isEmpty()) {
+                return userIds.get(0).intValue();
             }
         }
         return null;
