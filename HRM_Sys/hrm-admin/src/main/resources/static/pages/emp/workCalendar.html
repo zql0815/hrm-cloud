@@ -62,12 +62,13 @@
         .lg-hol { background: #FFEFD3; }
         .lg-adj { background: #DFEAFB; }
 
+        .wc-body { background: #F4F6F9; border-radius: 14px; padding: 8px; }
+
         .wc-week {
             display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px;
-            padding: 6px 0; margin-bottom: 6px;
-            background: #F8F9FB; border-radius: 8px;
+            padding: 3px 2px 8px;
         }
-        .wc-week span { text-align: center; font-size: 10.5px; color: #B0B4BA; font-weight: 500; letter-spacing: .04em; }
+        .wc-week span { text-align: center; font-size: 10.5px; color: #9BA1A9; font-weight: 600; letter-spacing: .06em; }
 
         .wc-grid {
             display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px;
@@ -75,15 +76,16 @@
         }
         .wc-cell {
             position: relative; min-height: 58px;
-            border: 1px solid #E7E9EC; border-radius: 9px;
+            border: 0; border-radius: 10px;
             background: #fff; padding: 7px 8px 6px;
             display: flex; flex-direction: column;
             cursor: pointer;
-            transition: box-shadow .15s, background .15s, border-color .15s;
+            box-shadow: 0 1px 2px rgba(16, 24, 40, .07);
+            transition: box-shadow .15s, background .15s;
         }
-        .wc-cell:hover { border-color: #B9BEC5; box-shadow: 0 1px 6px rgba(20, 24, 30, .07); }
-        .wc-cell.blank { border: 0; background: transparent; cursor: default; }
-        .wc-cell.blank:hover { border-color: transparent; box-shadow: none; }
+        .wc-cell:hover { box-shadow: 0 2px 10px rgba(16, 24, 40, .15); }
+        .wc-cell.blank { background: transparent; cursor: default; box-shadow: none; }
+        .wc-cell.blank:hover { box-shadow: none; }
 
         .wc-d {
             font-size: 13.5px; font-weight: 600; color: #22262B;
@@ -97,21 +99,20 @@
             max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
         }
 
-        .wc-cell.rest { background: #E6E9ED; border-color: #E6E9ED; }
-        .wc-cell.rest .wc-d { color: #8B9097; }
-        .wc-cell.rest .wc-t { background: transparent; padding: 0; color: #A3A9B0; }
+        .wc-cell.rest { background: #E1E6EE; box-shadow: 0 1px 2px rgba(16, 24, 40, .05); }
+        .wc-cell.rest .wc-d { color: #767D89; }
+        .wc-cell.rest .wc-t { background: transparent; padding: 0; color: #959DA9; }
 
-        .wc-cell.hol { background: #FFE3B8; border-color: #FFE3B8; }
-        .wc-cell.hol .wc-d { color: #8A4F0C; }
-        .wc-cell.hol .wc-t { background: #FAD08F; color: #6E3D02; font-weight: 700; }
+        .wc-cell.hol { background: #FFDFA8; box-shadow: 0 1px 3px rgba(178, 112, 20, .20); }
+        .wc-cell.hol .wc-d { color: #8A4A05; }
+        .wc-cell.hol .wc-t { background: rgba(255, 255, 255, .62); color: #6B3700; font-weight: 700; }
 
-        .wc-cell.adj { background: #CEDFFB; border-color: #CEDFFB; }
-        .wc-cell.adj .wc-d { color: #1F3F92; }
-        .wc-cell.adj .wc-t { background: #AFC9F6; color: #17347C; font-weight: 700; }
+        .wc-cell.adj { background: #D2E1FB; box-shadow: 0 1px 3px rgba(35, 80, 180, .18); }
+        .wc-cell.adj .wc-d { color: #1B3C88; }
+        .wc-cell.adj .wc-t { background: rgba(255, 255, 255, .66); color: #142F6E; font-weight: 700; }
 
         .wc-cell.today {
-            border-color: #1E2226;
-            box-shadow: inset 0 0 0 1px #1E2226;
+            box-shadow: inset 0 0 0 1.5px #1E2226, 0 1px 3px rgba(16, 24, 40, .10);
         }
         .wc-cell.today .wc-d { color: #14171B; font-weight: 700; }
         .wc-cell.today .wc-d::after {
@@ -198,11 +199,12 @@
             </div>
         </div>
 
-        <div class="wc-week">
-            <span v-for="w in weekHeads" :key="'w' + w">{{ w }}</span>
-        </div>
+        <div class="wc-body">
+            <div class="wc-week">
+                <span v-for="w in weekHeads" :key="'w' + w">{{ w }}</span>
+            </div>
 
-        <div class="wc-grid" v-loading="loading">
+            <div class="wc-grid" v-loading="loading">
             <div v-for="c in cells" :key="c.key"
                  class="wc-cell"
                  :class="[c.blank ? 'blank' : c.cls, { today: c.isToday }]"
@@ -211,6 +213,7 @@
                     <span class="wc-d">{{ c.day }}</span>
                     <span class="wc-t" v-if="c.tag">{{ c.tag }}</span>
                 </template>
+                </div>
             </div>
         </div>
 
