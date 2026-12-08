@@ -20,7 +20,7 @@ public class SysUserScheduleServiceImpl implements SysUserScheduleService {
     }
 
     @Override
-    public SysUserSchedule selectByUserAndDate(Long userId, LocalDate date) {
+    public SysUserSchedule selectByUserAndDate(Integer userId, LocalDate date) {
         return sysUserScheduleMapper.selectByUserAndDate(userId, date);
     }
 }

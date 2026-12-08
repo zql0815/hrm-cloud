@@ -2,28 +2,109 @@
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.hrm.common.mapper.SysUserScheduleMapper">
-    <resultMap id="userScheduleMap" type="com.hrm.common.entity.SysUserSchedule">
+
+    <resultMap id="BaseResultMap" type="com.hrm.common.entity.SysUserSchedule">
         <id     column="id"              property="id"/>
         <result column="user_id"         property="userId"/>
         <result column="schedule_id"     property="scheduleId"/>
         <result column="effective_date"  property="effectiveDate"/>
         <result column="expire_date"     property="expireDate"/>
         <result column="create_time"     property="createTime"/>
+        <result column="is_deleted"      property="isDeleted"/>
     </resultMap>
+
+    <sql id="BaseColumn">
+        id, user_id, schedule_id, effective_date, expire_date, create_time, is_deleted
+    </sql>
 
     <insert id="insert" parameterType="com.hrm.common.entity.SysUserSchedule"
             useGeneratedKeys="true" keyProperty="id">
-        insert into sys_user_schedule
-        (user_id, schedule_id, effective_date, expire_date, create_time)
-        values (#{userId}, #{scheduleId}, #{effectiveDate}, #{expireDate}, NOW())
+        INSERT INTO sys_user_schedule
+        (user_id, schedule_id, effective_date, expire_date, create_time, is_deleted)
+        VALUES (#{userId}, #{scheduleId}, #{effectiveDate}, #{expireDate}, NOW(), 0)
     </insert>
 
-    <select id="selectByUserAndDate" resultMap="userScheduleMap">
-        SELECT * FROM sys_user_schedule
+    <insert id="batchInsert">
+        INSERT INTO sys_user_schedule
+        (user_id, schedule_id, effective_date, expire_date, create_time, is_deleted)
+        VALUES
+        <foreach collection="list" item="item" separator=",">
+            (#{item.userId}, #{item.scheduleId}, #{item.effectiveDate}, #{item.expireDate}, NOW(), 0)
+        </foreach>
+    </insert>
+
+    <select id="selectByUserAndDate" resultMap="BaseResultMap">
+        SELECT <include refid="BaseColumn"/> FROM sys_user_schedule
         WHERE user_id = #{userId}
+        AND is_deleted = 0
         AND effective_date &lt;= #{date}
         AND (expire_date IS NULL OR expire_date &gt;= #{date})
         ORDER BY effective_date DESC
         LIMIT 1
     </select>
+
+    <select id="selectByUserId" resultMap="BaseResultMap">
+        SELECT <include refid="BaseColumn"/> FROM sys_user_schedule
+        WHERE user_id = #{userId} AND is_deleted = 0
+        ORDER BY effective_date DESC
+    </select>
+
+    <select id="selectByUserAndDateRange" resultMap="BaseResultMap">
+        SELECT <include refid="BaseColumn"/> FROM sys_user_schedule
+        WHERE user_id = #{userId}
+        AND is_deleted = 0
+        AND effective_date &lt;= #{endDate}
+        AND (expire_date IS NULL OR expire_date &gt;= #{startDate})
+        ORDER BY effective_date ASC
+    </select>
+
+    <select id="selectList" resultMap="BaseResultMap">
+        SELECT <include refid="BaseColumn"/> FROM sys_user_schedule us
+        <where>
+            us.is_deleted = 0
+            <if test="userId != null">
+                AND us.user_id = #{userId}
+            </if>
+            <if test="deptId != null">
+                AND us.user_id IN (SELECT id FROM sys_user WHERE dept_id = #{deptId} AND is_deleted = 0)
+            </if>
+            <if test="scheduleId != null">
+                AND us.schedule_id = #{scheduleId}
+            </if>
+        </where>
+        ORDER BY us.effective_date DESC
+    </select>
+
+    <select id="selectById" resultMap="BaseResultMap">
+        SELECT <include refid="BaseColumn"/> FROM sys_user_schedule WHERE id = #{id} AND is_deleted = 0
+    </select>
+
+    <select id="selectConflictByUserAndRange" resultMap="BaseResultMap">
+        SELECT <include refid="BaseColumn"/> FROM sys_user_schedule
+        WHERE user_id = #{userId}
+        AND is_deleted = 0
+        AND effective_date &lt;= #{expireDate}
+        <![CDATA[
+        AND (expire_date IS NULL OR expire_date >= #{effectiveDate})
+        ]]>
+        <if test="excludeId != null">
+            AND id != #{excludeId}
+        </if>
+        LIMIT 1
+    </select>
+
+    <update id="update" parameterType="com.hrm.common.entity.SysUserSchedule">
+        UPDATE sys_user_schedule
+        <set>
+            <if test="scheduleId != null">schedule_id = #{scheduleId},</if>
+            <if test="effectiveDate != null">effective_date = #{effectiveDate},</if>
+            <if test="expireDate != null">expire_date = #{expireDate},</if>
+        </set>
+        WHERE id = #{id}
+    </update>
+
+    <update id="softDeleteById">
+        UPDATE sys_user_schedule SET is_deleted = 1 WHERE id = #{id}
+    </update>
+
 </mapper>
