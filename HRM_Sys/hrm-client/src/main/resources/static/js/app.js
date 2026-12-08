@@ -1313,9 +1313,10 @@
                     (list || []).slice().sort(function (a, b) {
                         return (a.sort || 0) - (b.sort || 0);
                     }).forEach(function (r) {
-                        var pass = String(r.action || '').toUpperCase() === 'PASS';
+                        var action = String(r.action || '').toUpperCase();
+                        var pass = action === 'PASS' || action === 'PASS_FORWARD';
                         tl.push({
-                            name: '第 ' + (r.sort || 1) + ' 级审批',
+                            name: pass ? '审批通过' : '驳回',
                             who: pass ? '通过' : '驳回',
                             time: fmtDT(r.auditTime),
                             state: pass ? 'done' : 'reject',
@@ -1324,7 +1325,7 @@
                     });
                     if (st.code === 'pending') {
                         tl.push({
-                            name: '第 ' + (raw.auditLevel || (tl.length)) + ' 级审批中',
+                            name: '审批中',
                             who: '',
                             time: '',
                             state: 'doing',

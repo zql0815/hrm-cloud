@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="zh-CN">
 <head>
     <meta charset="UTF-8">
@@ -554,18 +554,17 @@
             </div>
         </div>
 
-        <div class="ad-field">
-            <div class="ad-field-label">继续流转 <span class="ad-field-opt">（勾选后将流转到下一级审批人）</span></div>
+        <div class="ad-field" v-if="!isAdminHighest">
+            <div class="ad-field-label">审批通过后继续流转 <span class="ad-field-opt">（仅"审批通过"时生效，驳回不涉及流转）</span></div>
             <el-switch
                 v-model="auditForward"
                 active-text="是，流转到下一级"
-                inactive-text="否，直接审批完成"
+                inactive-text="否，审批完成"
                 :active-value="true"
                 :inactive-value="false" />
             <div class="muted" style="font-size:12px;margin-top:6px">
-                <span v-if="isAdminOrHr && !isAdminHighest">当前为 {{ currentUserRoleLabel }}，不勾选则直接审批通过</span>
-                <span v-else-if="isAdminHighest">当前为最高权限 Admin，无需流转，直接审批即可</span>
-                <span v-else>当前为部门主管，不勾选则本层审批完成；勾选则流转到 HR</span>
+                <span v-if="hasLeaderRole">当前为部门主管，不勾选则本层审批完成；勾选则流转到 HR</span>
+                <span v-else-if="hasHrRole">当前为 HR，不勾选则直接审批通过；勾选则流转到 Admin</span>
             </div>
         </div>
 
@@ -760,7 +759,12 @@
                 return true;
             });
 
-            const isAdminHighest = computed(() => currentUserRoles.includes('admin'));
+            const isAdminHighest = computed(() =>
+                currentUserRoles.some(r => r && r.toLowerCase() === 'admin'));
+            const hasLeaderRole = computed(() =>
+                currentUserRoles.some(r => r && r.toLowerCase() === 'leader'));
+            const hasHrRole = computed(() =>
+                currentUserRoles.some(r => r && r.toLowerCase() === 'hr'));
             const currentUserRoleLabel = computed(() => {
                 if (currentUserRoles.includes('admin')) return 'Admin（最高权限）';
                 if (currentUserRoles.includes('hr')) return 'HR';
@@ -874,12 +878,27 @@
 
             const submitAudit = async (action) => {
                 if (!detailRow.value) return;
-
-                const remark = auditRemark.value.trim();
-                if (action === 'reject' && !remark) {
-                    ElementPlus.ElMessage.warning('驳回申请必须填写审批意见');
-                    return;
+                if (action === 'reject') {
+                    if (auditForward.value) {
+                        ElementPlus.ElMessageBox.confirm(
+                            '驳回操作不支持流转，已自动关闭流转开关，请填写审批意见后再提交。',
+                            '驳回提示',
+                            { confirmButtonText: '我知道了', cancelButtonText: null, type: 'warning', showCancelButton: false }
+                        ).then(() => {
+                            auditForward.value = false;
+                        }).catch(() => {});
+                        return;
+                    }
+                    if (!auditRemark.value.trim()) {
+                        ElementPlus.ElMessage.warning('驳回申请必须填写审批意见');
+                        return;
+                    }
                 }
+                doSubmit(action);
+            };
+
+            const doSubmit = async (action) => {
+                const remark = auditRemark.value.trim();
 
                 auditLoading.value = true;
 
@@ -933,7 +952,7 @@
                 detailVisible, detailTitle, detailRow, detailType, detailRecords,
                 detailIsPending, isCurrentUserAuditor,
                 auditVisible, auditRemark, auditForward, auditLoading,
-                isAdminHighest, currentUserRoleLabel,
+                isAdminHighest, hasLeaderRole, hasHrRole, currentUserRoleLabel, currentUserRoles,
                 leaveTypeLabel, resignTypeLabel, auditTypeLabel, auditTypeBadgeClass,
                 statusOf, dt, nameOf, rowsOf, counts, actionLabelOf, timelineTypeOf,
                 loadOvertime, loadTrips, loadClockRepair, loadLeave, loadResignation, onTabChange,

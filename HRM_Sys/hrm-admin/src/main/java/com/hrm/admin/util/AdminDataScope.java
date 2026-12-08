@@ -114,6 +114,8 @@ public class AdminDataScope {
 
         List<T> base = filter(token, all, extractUserId);
 
+        boolean isAdminOrHr = isAdminOrHr(currentUserId);
+
         return base.stream()
                 .filter(item -> {
                     String status = extractAuditStatus.apply(item);
@@ -121,6 +123,7 @@ public class AdminDataScope {
                     String s = status.trim().toLowerCase();
                     boolean isPending = s.contains("pending") || s.contains("待审批") || s.equals("");
                     if (!isPending) return true;
+                    if (isAdminOrHr) return true;
                     Long auditorId = extractAuditorId.apply(item);
                     return auditorId != null && auditorId.equals(currentUserId);
                 })

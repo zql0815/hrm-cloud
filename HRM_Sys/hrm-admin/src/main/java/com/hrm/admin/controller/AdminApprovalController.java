@@ -264,9 +264,18 @@ public class AdminApprovalController {
     }
 
     private Long findUserByRole(String roleKey) {
-        SysRole role = roleMapper.selectByRoleKey(roleKey);
-        if (role == null || role.getId() == null) return null;
-        List<Long> userIds = userRoleMapper.selectUserIdsByRoleId(role.getId());
+        List<SysRole> allRoles = roleMapper.selectAll();
+        Long matchedRoleId = null;
+        if (allRoles != null) {
+            for (SysRole r : allRoles) {
+                if (roleKey.equalsIgnoreCase(r.getRoleKey())) {
+                    matchedRoleId = r.getId();
+                    break;
+                }
+            }
+        }
+        if (matchedRoleId == null) return null;
+        List<Long> userIds = userRoleMapper.selectUserIdsByRoleId(matchedRoleId);
         if (userIds != null && !userIds.isEmpty()) return userIds.get(0);
         return null;
     }
