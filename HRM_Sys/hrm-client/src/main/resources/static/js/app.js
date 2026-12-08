@@ -77,7 +77,12 @@
                 monthSummary: {},
                 attOpen: false,
 
-
+                calMonth: (function () {
+                    var d = new Date();
+                    return d.getFullYear() + '-' + pad(d.getMonth() + 1);
+                })(),
+                calRecords: [],
+                calLoading: false,
 
                 nowTick: Date.now(),
 
