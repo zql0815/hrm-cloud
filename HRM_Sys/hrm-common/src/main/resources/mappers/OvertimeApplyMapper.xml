@@ -94,4 +94,13 @@
           AND is_deleted = 0
     </select>
 
+    <select id="selectApprovedByUserAndTimeRange" resultType="com.hrm.common.entity.OvertimeApply">
+        SELECT * FROM overtime_apply
+        WHERE user_id = #{userId}
+          AND audit_status = 'approved'
+          AND is_deleted = 0
+          AND start_time &lt; #{endTime}
+          AND end_time &gt; #{startTime}
+    </select>
+
 </mapper>

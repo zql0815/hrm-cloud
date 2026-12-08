@@ -22,11 +22,18 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Duration;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.LocalTime;
+import java.time.temporal.TemporalAdjusters;
 import java.util.List;
 
 @Service
 public class OvertimeApplyServiceImpl implements OvertimeApplyService {
+
+    private static final BigDecimal SINGLE_MAX_HOURS = new BigDecimal("3");
+    private static final BigDecimal DAY_MAX_HOURS = new BigDecimal("3");
+    private static final BigDecimal WEEK_MAX_HOURS = new BigDecimal("12");
+    private static final BigDecimal MONTH_MAX_HOURS = new BigDecimal("36");
 
     private final OvertimeApplyMapper overtimeApplyMapper;
     private final AttendanceService attendanceService;
@@ -57,21 +64,137 @@ public class OvertimeApplyServiceImpl implements OvertimeApplyService {
 
     @Override
     public void add(OvertimeApply overtimeApply) {
-        if (overtimeApply.getStartTime() != null && overtimeApply.getUserId() != null) {
-            LocalDate today = overtimeApply.getStartTime().toLocalDate();
-            int count = overtimeApplyMapper.countActiveByUserAndDate(overtimeApply.getUserId(), today);
-            if (count > 0) {
-                throw new IllegalStateException("当天已存在加班申请，不可重复提交");
-            }
-        }
         overtimeApply.setOvertimeHours(calcOvertimeHours(overtimeApply.getStartTime(), overtimeApply.getEndTime()));
+
+        validateRequiredFields(overtimeApply);
+        validateNotPastTime(overtimeApply);
+        validateHoursLimits(overtimeApply, null);
         validateOvertimeTime(overtimeApply);
+        validateNoDuplicateOnSameDay(overtimeApply);
+
         overtimeApply.setAuditStatus("PENDING");
         overtimeApply.setAuditLevel(1);
         overtimeApply.setTemplateId(null);
         overtimeApply.setCurrentNodeId(null);
         overtimeApply.setCurrentAuditorId(findFirstAuditor(overtimeApply.getUserId()));
         overtimeApplyMapper.insert(overtimeApply);
+    }
+
+    @Override
+    public void edit(OvertimeApply overtimeApply) {
+        OvertimeApply before = overtimeApplyMapper.selectById(overtimeApply.getId());
+        if (before == null) {
+            throw new RuntimeException("加班申请不存在");
+        }
+        if (!"PENDING".equalsIgnoreCase(before.getAuditStatus())) {
+            throw new RuntimeException("仅待审批状态可编辑");
+        }
+
+        overtimeApply.setUserId(before.getUserId());
+        overtimeApply.setOvertimeHours(calcOvertimeHours(overtimeApply.getStartTime(), overtimeApply.getEndTime()));
+
+        validateRequiredFields(overtimeApply);
+        validateNotPastTime(overtimeApply);
+        validateHoursLimits(overtimeApply, before);
+        validateOvertimeTime(overtimeApply);
+
+        overtimeApply.setAuditStatus(before.getAuditStatus());
+        overtimeApply.setAuditLevel(before.getAuditLevel());
+        overtimeApply.setCurrentNodeId(before.getCurrentNodeId());
+        overtimeApply.setCurrentAuditorId(before.getCurrentAuditorId());
+        overtimeApplyMapper.update(overtimeApply);
+        triggerRecalcIfStatusChanged(before, overtimeApply);
+    }
+
+    private void validateRequiredFields(OvertimeApply apply) {
+        if (apply.getReason() == null || apply.getReason().trim().isEmpty()) {
+            throw new RuntimeException("加班原因不能为空");
+        }
+        if (apply.getOvertimeLocation() == null || apply.getOvertimeLocation().trim().isEmpty()) {
+            throw new RuntimeException("加班地点不能为空");
+        }
+        if (apply.getStartTime() == null) {
+            throw new RuntimeException("加班开始时间不能为空");
+        }
+        if (apply.getEndTime() == null) {
+            throw new RuntimeException("加班结束时间不能为空");
+        }
+    }
+
+    private void validateNotPastTime(OvertimeApply apply) {
+        if (apply.getStartTime() != null && apply.getStartTime().isBefore(LocalDateTime.now())) {
+            throw new RuntimeException("不能申请过去的加班时间");
+        }
+    }
+
+    private void validateNoDuplicateOnSameDay(OvertimeApply apply) {
+        if (apply.getStartTime() == null || apply.getUserId() == null) return;
+        LocalDate day = apply.getStartTime().toLocalDate();
+        int count = overtimeApplyMapper.countActiveByUserAndDate(apply.getUserId(), day);
+        if (count > 0) {
+            throw new IllegalStateException("当天已存在加班申请，不可重复提交");
+        }
+    }
+
+    private void validateHoursLimits(OvertimeApply apply, OvertimeApply before) {
+        BigDecimal thisHours = apply.getOvertimeHours();
+        if (thisHours == null || thisHours.compareTo(BigDecimal.ZERO) <= 0) {
+            throw new RuntimeException("加班时长必须大于0");
+        }
+
+        if (thisHours.compareTo(SINGLE_MAX_HOURS) > 0) {
+            throw new RuntimeException("单次加班时长不能超过 " + SINGLE_MAX_HOURS + " 小时");
+        }
+
+        Integer userId = apply.getUserId();
+        LocalDateTime start = apply.getStartTime();
+        LocalDateTime end = apply.getEndTime();
+        if (userId == null || start == null || end == null) return;
+
+        LocalDate day = start.toLocalDate();
+        LocalDateTime dayStart = day.atStartOfDay();
+        LocalDateTime dayEnd = day.plusDays(1).atStartOfDay();
+        BigDecimal dayTotal = sumApprovedHours(userId, dayStart, dayEnd, before);
+        if (dayTotal.add(thisHours).compareTo(DAY_MAX_HOURS) > 0) {
+            throw new RuntimeException("当日加班总时长将达到 " + dayTotal.add(thisHours)
+                    + " 小时，超过上限 " + DAY_MAX_HOURS + " 小时");
+        }
+
+        LocalDate weekStart = day.with(TemporalAdjusters.previousOrSame(java.time.DayOfWeek.MONDAY));
+        LocalDate weekEnd = weekStart.plusDays(6);
+        BigDecimal weekTotal = BigDecimal.ZERO;
+        for (LocalDate d = weekStart; !d.isAfter(weekEnd); d = d.plusDays(1)) {
+            BigDecimal dayTotalLoop = sumApprovedHours(userId, d.atStartOfDay(), d.plusDays(1).atStartOfDay(), before);
+            weekTotal = weekTotal.add(dayTotalLoop);
+        }
+        if (weekTotal.add(thisHours).compareTo(WEEK_MAX_HOURS) > 0) {
+            throw new RuntimeException("本周加班总时长将达到 " + weekTotal.add(thisHours)
+                    + " 小时，超过上限 " + WEEK_MAX_HOURS + " 小时");
+        }
+
+        LocalDate monthStart = day.with(TemporalAdjusters.firstDayOfMonth());
+        LocalDate monthEnd = day.with(TemporalAdjusters.lastDayOfMonth());
+        BigDecimal monthTotal = BigDecimal.ZERO;
+        for (LocalDate d = monthStart; !d.isAfter(monthEnd); d = d.plusDays(1)) {
+            BigDecimal dayTotalLoop = sumApprovedHours(userId, d.atStartOfDay(), d.plusDays(1).atStartOfDay(), before);
+            monthTotal = monthTotal.add(dayTotalLoop);
+        }
+        if (monthTotal.add(thisHours).compareTo(MONTH_MAX_HOURS) > 0) {
+            throw new RuntimeException("本月加班总时长将达到 " + monthTotal.add(thisHours)
+                    + " 小时，超过上限 " + MONTH_MAX_HOURS + " 小时");
+        }
+    }
+
+    private BigDecimal sumApprovedHours(Integer userId, LocalDateTime startTime, LocalDateTime endTime, OvertimeApply before) {
+        List<OvertimeApply> list = overtimeApplyMapper.selectApprovedByUserAndTimeRange(userId, startTime, endTime);
+        BigDecimal sum = BigDecimal.ZERO;
+        for (OvertimeApply o : list) {
+            if (before != null && before.getId().equals(o.getId())) continue;
+            if (o.getOvertimeHours() != null) {
+                sum = sum.add(o.getOvertimeHours());
+            }
+        }
+        return sum;
     }
 
     private Integer findFirstAuditor(Integer applicantUserId) {
@@ -98,26 +221,6 @@ public class OvertimeApplyServiceImpl implements OvertimeApplyService {
             }
         }
         return null;
-    }
-
-    @Override
-    public void edit(OvertimeApply overtimeApply) {
-        OvertimeApply before = overtimeApplyMapper.selectById(overtimeApply.getId());
-        if (before == null) {
-            throw new RuntimeException("加班申请不存在");
-        }
-        if (!"PENDING".equalsIgnoreCase(before.getAuditStatus())) {
-            throw new RuntimeException("仅待审批状态可编辑");
-        }
-        overtimeApply.setUserId(before.getUserId());
-        overtimeApply.setOvertimeHours(calcOvertimeHours(overtimeApply.getStartTime(), overtimeApply.getEndTime()));
-        validateOvertimeTime(overtimeApply);
-        overtimeApply.setAuditStatus(before.getAuditStatus());
-        overtimeApply.setAuditLevel(before.getAuditLevel());
-        overtimeApply.setCurrentNodeId(before.getCurrentNodeId());
-        overtimeApply.setCurrentAuditorId(before.getCurrentAuditorId());
-        overtimeApplyMapper.update(overtimeApply);
-        triggerRecalcIfStatusChanged(before, overtimeApply);
     }
 
     @Override
@@ -158,7 +261,7 @@ public class OvertimeApplyServiceImpl implements OvertimeApplyService {
         }
     }
 
-    private void recalcRange(Integer userId, java.time.LocalDateTime start, java.time.LocalDateTime end) {
+    private void recalcRange(Integer userId, LocalDateTime start, LocalDateTime end) {
         if (userId == null || start == null || end == null) return;
         LocalDate d1 = start.toLocalDate();
         LocalDate d2 = end.toLocalDate();
@@ -193,11 +296,11 @@ public class OvertimeApplyServiceImpl implements OvertimeApplyService {
         }
     }
 
-    private BigDecimal calcOvertimeHours(java.time.LocalDateTime start, java.time.LocalDateTime end) {
+    private BigDecimal calcOvertimeHours(LocalDateTime start, LocalDateTime end) {
         if (start == null || end == null || !end.isAfter(start)) {
             return BigDecimal.ZERO;
         }
         long minutes = Duration.between(start, end).toMinutes();
-        return BigDecimal.valueOf(minutes).divide(BigDecimal.valueOf(60), 1, RoundingMode.HALF_UP);
+        return BigDecimal.valueOf(minutes).divide(BigDecimal.valueOf(60), 2, RoundingMode.CEILING);
     }
 }

@@ -133,6 +133,10 @@
                 return d.getFullYear() + '年' + (d.getMonth() + 1) + '月' + d.getDate() + '日 · ' + week[d.getDay()];
             },
             nowTime: function () { return hm(new Date(this.nowTick)); },
+            todayMin: function () {
+                var d = new Date(this.nowTick);
+                return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + 'T00:00';
+            },
             currentClock: function () {
                 var d = new Date(this.nowTick);
                 return hm(d) + ':' + pad(d.getSeconds());
@@ -656,7 +660,23 @@
         },
 
         watch: {
-            'form.startTime': function () { this._recalcOvertimeHours(); },
+            'form.startTime': function (val) {
+                if (this.drawer && (this.drawer.type === 'overtime' || this.drawer.type === 'reedit_overtime')) {
+                    var today = new Date();
+                    today.setHours(0, 0, 0, 0);
+                    var picked = new Date(val);
+                    picked.setHours(0, 0, 0, 0);
+                    if (picked.getTime() < today.getTime()) {
+                        var pad = function (n) { return n < 10 ? '0' + n : '' + n; };
+                        var now = new Date();
+                        var newVal = now.getFullYear() + '-' + pad(now.getMonth() + 1) + '-' + pad(now.getDate()) + 'T' + pad(now.getHours()) + ':' + pad(now.getMinutes());
+                        this.form.startTime = newVal;
+                        this.$notify({ type: 'warning', message: '加班日期不能早于今天，已自动调整' });
+                        return;
+                    }
+                }
+                this._recalcOvertimeHours();
+            },
             'form.endTime': function () { this._recalcOvertimeHours(); },
             'form.repairDate': function () {
                 this.form.targetClockTime = '';
@@ -670,9 +690,17 @@
             _recalcOvertimeHours: function () {
                 var f = this.form;
                 if (this.drawer && this.drawer.type === 'overtime' && f.startTime && f.endTime) {
-                    var ms = new Date(f.endTime) - new Date(f.startTime);
+                    var s = new Date(f.startTime);
+                    var e = new Date(f.endTime);
+                    if (e.getTime() <= s.getTime()) {
+                        e.setDate(e.getDate() + 1);
+                        var pad = function (n) { return n < 10 ? '0' + n : '' + n; };
+                        f.endTime = e.getFullYear() + '-' + pad(e.getMonth() + 1) + '-' + pad(e.getDate()) + 'T' + pad(e.getHours()) + ':' + pad(e.getMinutes());
+                        return;
+                    }
+                    var ms = e - s;
                     if (ms > 0) {
-                        f.overtimeHours = Number((ms / 3600000).toFixed(1));
+                        f.overtimeHours = Number((ms / 3600000).toFixed(2));
                     } else {
                         f.overtimeHours = '';
                     }
@@ -1263,7 +1291,7 @@
                     return n.getFullYear() + '-' + pad(n.getMonth() + 1) + '-' + pad(n.getDate());
                 };
                 var map = {
-                    overtime: { title: '新建加班申请', sub: '固定时段 18:00 - 22:00' },
+                    overtime: { title: '新建加班申请', sub: '' },
                     trip: { title: '新建出差申请', sub: '固定时段 08:00 - 20:00' },
                     leave: { title: '新建请假申请', sub: '固定时段 09:00 - 18:00' },
                     repair: { title: '新建补卡申请', sub: '四个时段可选：09:00 / 12:00 / 13:30 / 18:00' },
@@ -1281,8 +1309,8 @@
                 var initExpectDate = '';
                 if (type === 'overtime') {
                     initStartTime = s + 'T18:00';
-                    initEndTime = s + 'T22:00';
-                    initHours = 4;
+                    initEndTime = s + 'T21:00';
+                    initHours = 3;
                 } else if (type === 'trip') {
                     initStartTime = s + 'T08:00';
                     initEndTime = s + 'T20:00';
@@ -1310,6 +1338,15 @@
                     resignType: '主动辞职', applyDate: initApplyDate, expectLeaveDate: initExpectDate
                 };
                 this.drawer = { type: type, title: m.title, sub: m.sub };
+                if (type === 'overtime' || type === 'reedit_overtime' || type === 'trip' || type === 'reedit_trip' || type === 'leave' || type === 'reedit_leave') {
+                    this.$nextTick(function () {
+                        var inputs = document.querySelectorAll('input[type="datetime-local"]');
+                        var today = todayStr() + 'T00:00';
+                        for (var i = 0; i < inputs.length; i++) {
+                            inputs[i].min = today;
+                        }
+                    });
+                }
             },
             openDetail: function (row) {
                 var raw = row.raw || {};

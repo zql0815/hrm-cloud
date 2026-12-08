@@ -723,11 +723,11 @@
                         <template v-if="drawer.type === 'overtime' || drawer.type === 'reedit_overtime'">
                             <div class="field">
                                 <label>开始时间</label>
-                                <input type="datetime-local" v-model="form.startTime">
+                                <input type="datetime-local" v-model="form.startTime" :min="drawer.type === 'overtime' ? todayMin : ''">
                             </div>
                             <div class="field">
                                 <label>结束时间</label>
-                                <input type="datetime-local" v-model="form.endTime">
+                                <input type="datetime-local" v-model="form.endTime" :min="drawer.type === 'overtime' ? todayMin : ''">
                             </div>
                             <div class="field">
                                 <label>加班地点</label>
