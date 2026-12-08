@@ -336,7 +336,7 @@
 
                     <div class="sched-foot" style="margin-top:12px">
                         <div class="sched-next">
-                            <b>出差申请</b>
+                            <b>离职申请</b>
                             <small>在「我的申请」里切换标签发起</small>
                         </div>
                         <span class="spacer"></span>
@@ -374,7 +374,7 @@
                         <tr>
                             <th style="width:34%">标题</th>
                             <th>时间</th>
-                            <th>{{ applyTab === 'overtime' ? '时长' : (applyTab === 'trip' ? '天数' : (applyTab === 'leave' ? '请假天数' : '补卡类型')) }}</th>
+                            <th>{{ applyTab === 'overtime' ? '时长' : (applyTab === 'trip' ? '天数' : (applyTab === 'leave' ? '请假天数' : (applyTab === 'resignation' ? '离职类型' : (applyTab === 'repair' ? '补卡类型' : '—')))) }}</th>
                             <th>状态</th>
                             <th style="width:150px">操作</th>
                         </tr>
@@ -733,8 +733,30 @@
                             </div>
                         </template>
 
+                        <!-- 离职 -->
+                        <template v-else-if="drawer.type === 'resignation' || drawer.type === 'reedit_resignation'">
+                            <div class="field">
+                                <label>离职类型</label>
+                                <select v-model="form.resignType">
+                                    <option value="主动辞职">主动辞职</option>
+                                    <option value="被动辞退">被动辞退</option>
+                                    <option value="合同到期">合同到期</option>
+                                    <option value="个人原因">个人原因</option>
+                                    <option value="其他">其他</option>
+                                </select>
+                            </div>
+                            <div class="field">
+                                <label>申请日期</label>
+                                <input type="date" v-model="form.applyDate">
+                            </div>
+                            <div class="field">
+                                <label>期望离职日期</label>
+                                <input type="date" v-model="form.expectLeaveDate">
+                            </div>
+                        </template>
+
                         <div class="field full">
-                            <label>{{ (drawer.type === 'leave' || drawer.type === 'reedit_leave') ? '请假原因' : ((drawer.type === 'repair' || drawer.type === 'reedit_repair') ? '补卡原因' : ((drawer.type === 'trip' || drawer.type === 'reedit_trip') ? '出差事由' : '加班原因')) }}</label>
+                            <label>{{ (drawer.type === 'leave' || drawer.type === 'reedit_leave') ? '请假原因' : ((drawer.type === 'repair' || drawer.type === 'reedit_repair') ? '补卡原因' : ((drawer.type === 'resignation' || drawer.type === 'reedit_resignation') ? '离职原因' : ((drawer.type === 'trip' || drawer.type === 'reedit_trip') ? '出差事由' : '加班原因'))) }}</label>
                             <textarea v-model="form.reason" placeholder="简要说明事由，便于审批人判断"></textarea>
                         </div>
                     </div>

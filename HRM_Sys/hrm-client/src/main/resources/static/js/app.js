@@ -88,6 +88,7 @@
                 toastSeq: 0,
 
                 applyTab: 'overtime',
+                resignation: [],
 
                 expanded: {},
                 activeDept: null,
@@ -346,7 +347,8 @@
                     { key: 'overtime', name: '加班', count: this.overtime.length },
                     { key: 'trip', name: '出差', count: this.trip.length },
                     { key: 'leave', name: '请假', count: this.leave.length },
-                    { key: 'repair', name: '补卡', count: this.repair.length }
+                    { key: 'repair', name: '补卡', count: this.repair.length },
+                    { key: 'resignation', name: '离职', count: this.resignation.length }
                 ];
             },
             applyTabName: function () {
@@ -358,7 +360,7 @@
                 return this.rowsOf(this.applyTab).map(function (r) { return self.decorateRow(r); });
             },
             allApplyCount: function () {
-                return this.overtime.length + this.trip.length + this.leave.length + this.repair.length;
+                return this.overtime.length + this.trip.length + this.leave.length + this.repair.length + this.resignation.length;
             },
             passedCount: function () {
                 return this.allApplies().filter(function (a) { return a.st.code === 'pass'; }).length;
@@ -381,7 +383,8 @@
                 return [
                     { key: 'overtime', name: '加班申请', desc: '记录工时', mark: '＋', bg: '#E6F7EC', fg: '#1B8A46' },
                     { key: 'leave', name: '请假申请', desc: '事假 / 年假', mark: '休', bg: '#F0EAFC', fg: '#6A42BC' },
-                    { key: 'repair', name: '补卡申请', desc: '漏打补登', mark: '补', bg: '#FDF3E2', fg: '#9C6414' }
+                    { key: 'repair', name: '补卡申请', desc: '漏打补登', mark: '补', bg: '#FDF3E2', fg: '#9C6414' },
+                    { key: 'trip', name: '出差申请', desc: '行程与预算', mark: '差', bg: '#E3F2FD', fg: '#1565C0' }
                 ];
             },
 
@@ -476,7 +479,8 @@
 
         watch: {
             'form.startTime': function () { this._recalcOvertimeHours(); },
-            'form.endTime': function () { this._recalcOvertimeHours(); }
+            'form.endTime': function () { this._recalcOvertimeHours(); },
+            'form.clockType': function () { this._syncRepairClockTime(); }
         },
 
         methods: {
@@ -492,6 +496,15 @@
                     } else {
                         f.overtimeHours = '';
                     }
+                }
+            },
+            _syncRepairClockTime: function () {
+                var f = this.form;
+                if (this.drawer && this.drawer.type === 'repair') {
+                    var now = new Date();
+                    var pad = function (x) { return x < 10 ? '0' + x : '' + x; };
+                    var base = now.getFullYear() + '-' + pad(now.getMonth() + 1) + '-' + pad(now.getDate()) + 'T';
+                    f.targetClockTime = base + (f.clockType === 'OUT' ? '18:00' : '09:00');
                 }
             },
             /* ---------- 通用 ---------- */
@@ -761,6 +774,7 @@
                 API.tripMine(self.userId).then(function (l) { self.trip = l || []; }).catch(function () { });
                 API.leaveMine(self.userId).then(function (l) { self.leave = l || []; }).catch(function () { });
                 API.repairMine(self.userId).then(function (l) { self.repair = l || []; }).catch(function () { });
+                API.resignationMine(self.userId).then(function (l) { self.resignation = l || []; }).catch(function () { });
             },
             loadAttendance: function () {
                 var self = this;
@@ -814,6 +828,7 @@
                 if (type === 'overtime') return this.overtime;
                 if (type === 'trip') return this.trip;
                 if (type === 'leave') return this.leave;
+                if (type === 'resignation') return this.resignation;
                 return this.repair;
             },
             decorateRow: function (raw) {
@@ -855,6 +870,12 @@
                     r.metric = num(raw.workDay) ? num(raw.workDay) + ' 天' : '—';
                     r.extra = raw.leaveType || '未填类型';
                     r.reeditable = st.code === 'pending';
+                } else if (type === 'resignation') {
+                    r.range = raw.expectLeaveDate || '—';
+                    r.metric = raw.resignType || '—';
+                    r.extra = raw.reason || '未填原因';
+                    r.cancelable = st.code === 'pending';
+                    r.reeditable = st.code === 'pending';
                 } else {
                     var t = toDate(raw.targetClockTime);
                     r.range = t ? (fmtDay(t) + ' ' + hm(t)) : '—';
@@ -885,7 +906,7 @@
                             title: raw.title || (type === 'repair' ? '补卡申请' : '未命名申请'),
                             st: st,
                             timeText: d ? (fmtDT(d) + ' · ' + {
-                                overtime: '加班', trip: '出差', leave: '请假', repair: '补卡'
+                                overtime: '加班', trip: '出差', leave: '请假', repair: '补卡', resignation: '离职'
                             }[type]) : '—',
                             at: d ? d.getTime() : 0
                         });
@@ -895,6 +916,7 @@
                 push(this.trip, 'trip');
                 push(this.leave, 'leave');
                 push(this.repair, 'repair');
+                push(this.resignation, 'resignation');
                 out.sort(function (a, b) { return b.at - a.at; });
                 return out;
             },
@@ -903,7 +925,7 @@
                 this.refreshActiveTab();
             },
             refreshActiveTab: function () {
-                var map = { overtime: 'overtime', trip: 'trip', leave: 'leave', repair: 'repair' };
+                var map = { overtime: 'overtime', trip: 'trip', leave: 'leave', repair: 'repair', resignation: 'resignation' };
                 if (!map[this.applyTab]) this.applyTab = 'overtime';
             },
 
@@ -952,21 +974,55 @@
 
             /* ---------- 抽屉 ---------- */
             openCreate: function (type) {
+                var pad = function (x) { return x < 10 ? '0' + x : '' + x; };
+                var todayStr = function () {
+                    var n = new Date();
+                    return n.getFullYear() + '-' + pad(n.getMonth() + 1) + '-' + pad(n.getDate());
+                };
                 var map = {
-                    overtime: { title: '新建加班申请', sub: '填写后提交给直属上级审批' },
-                    trip: { title: '新建出差申请', sub: '填写行程与预估费用' },
-                    leave: { title: '新建请假申请', sub: '请假类型与时段需准确' },
-                    repair: { title: '新建补卡申请', sub: '说明漏打卡的具体时间' }
+                    overtime: { title: '新建加班申请', sub: '固定时段 18:00 - 22:00' },
+                    trip: { title: '新建出差申请', sub: '固定时段 08:00 - 20:00' },
+                    leave: { title: '新建请假申请', sub: '固定时段 09:00 - 18:00' },
+                    repair: { title: '新建补卡申请', sub: '固定时段 上班09:00 / 下班18:00' },
+                    resignation: { title: '新建离职申请', sub: '填写离职类型与最后工作日' }
                 };
                 var m = map[type] || map.overtime;
+                var s = todayStr();
+                var initStartTime = '';
+                var initEndTime = '';
+                var initHours = '';
+                var initDays = '';
+                var initClockTime = '';
+                var initApplyDate = '';
+                var initExpectDate = '';
+                if (type === 'overtime') {
+                    initStartTime = s + 'T18:00';
+                    initEndTime = s + 'T22:00';
+                    initHours = 4;
+                } else if (type === 'trip') {
+                    initStartTime = s + 'T08:00';
+                    initEndTime = s + 'T20:00';
+                    initDays = 1;
+                } else if (type === 'leave') {
+                    initStartTime = s + 'T09:00';
+                    initEndTime = s + 'T18:00';
+                    initDays = 1;
+                } else if (type === 'repair') {
+                    initClockTime = s + 'T09:00';
+                } else if (type === 'resignation') {
+                    initApplyDate = s;
+                    initExpectDate = s;
+                }
                 this.form = {
                     title: '', reason: '',
-                    startTime: '', endTime: '',
-                    overtimeHours: '', overtimeLocation: '',
+                    startTime: initStartTime, endTime: initEndTime,
+                    overtimeHours: initHours, overtimeLocation: '',
                     destination: '', transportType: '高铁',
                     hotelFee: '', transportFee: '',
-                    leaveType: '事假', workDay: '',
-                    clockType: 'IN', targetClockTime: ''
+                    totalDay: initDays, workDay: initDays,
+                    leaveType: '事假',
+                    clockType: 'IN', targetClockTime: initClockTime,
+                    resignType: '主动辞职', applyDate: initApplyDate, expectLeaveDate: initExpectDate
                 };
                 this.drawer = { type: type, title: m.title, sub: m.sub };
             },
@@ -1001,6 +1057,14 @@
                         { k: '请假天数', v: num(raw.workDay) ? num(raw.workDay) + ' 天' : '—' },
                         { k: '请假原因', v: raw.leaveReason || '—' },
                         { k: '提交时间', v: fmtDT(raw.applyTime) }
+                    ];
+                } else if (this.applyTab === 'resignation') {
+                    fields = [
+                        { k: '离职类型', v: raw.resignType || '—' },
+                        { k: '申请日期', v: raw.applyDate || '—' },
+                        { k: '期望离职日期', v: raw.expectLeaveDate || '—' },
+                        { k: '离职原因', v: raw.reason || '—' },
+                        { k: '提交时间', v: fmtDT(raw.createTime) }
                     ];
                 } else {
                     fields = [
@@ -1135,6 +1199,18 @@
                         reason: f.reason
                     };
                     call = API.leaveApply(payload);
+                } else if (type === 'resignation') {
+                    if (!f.expectLeaveDate) { this.toast('请选择期望离职日期', 'err'); return; }
+                    payload = {
+                        userId: Number(this.userId),
+                        title: f.title || (f.resignType + '申请'),
+                        resignType: f.resignType,
+                        applyDate: f.applyDate || new Date().toISOString().slice(0, 10),
+                        expectLeaveDate: f.expectLeaveDate,
+                        reason: f.reason
+                    };
+                    if (this.form.id) payload.id = Number(this.form.id);
+                    call = this.form.id ? API.resignationReedit(payload) : API.resignationApply(payload);
                 } else {
                     if (!f.targetClockTime) { this.toast('请选择需要补打的时间', 'err'); return; }
                     var tct = f.targetClockTime.replace('T', ' ');
@@ -1182,6 +1258,16 @@
                     self.toast(e.message || '撤回失败', 'err');
                 });
             },
+            cancelResignation: function (row) {
+                var self = this;
+                if (!row.id) { this.toast('缺少记录 ID', 'err'); return; }
+                API.resignationDelete(row.id).then(function () {
+                    self.toast('已撤回该离职申请', 'ok');
+                    self.loadApplies();
+                }).catch(function (e) {
+                    self.toast(e.message || '撤回失败', 'err');
+                });
+            },
             openReedit: function (row) {
                 var raw = row.raw || {};
                 var type = this.applyTab;
@@ -1189,7 +1275,8 @@
                     overtime: { title: '重新编辑加班申请', sub: '修改后重新提交审批' },
                     trip: { title: '重新编辑出差申请', sub: '修改后重新提交审批' },
                     leave: { title: '重新编辑请假申请', sub: '修改后重新提交审批' },
-                    repair: { title: '重新编辑补卡申请', sub: '修改后重新提交审批' }
+                    repair: { title: '重新编辑补卡申请', sub: '修改后重新提交审批' },
+                    resignation: { title: '重新编辑离职申请', sub: '修改后重新提交审批' }
                 };
                 var initFmt = function (v) {
                     var d = toDate(v);
@@ -1197,6 +1284,11 @@
                     var s = d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate())
                         + 'T' + pad(d.getHours()) + ':' + pad(d.getMinutes());
                     return s;
+                };
+                var initDate = function (v) {
+                    var d = toDate(v);
+                    if (!d) return '';
+                    return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
                 };
                 this.form = {
                     id: raw.id,
@@ -1213,7 +1305,10 @@
                     leaveType: raw.leaveType || '事假',
                     workDay: raw.workDay || '',
                     clockType: raw.clockType || 'IN',
-                    targetClockTime: initFmt(raw.targetClockTime)
+                    targetClockTime: initFmt(raw.targetClockTime),
+                    resignType: raw.resignType || '主动辞职',
+                    applyDate: initDate(raw.applyDate),
+                    expectLeaveDate: initDate(raw.expectLeaveDate)
                 };
                 this.drawer = {
                     type: 'reedit_' + type,
@@ -1279,6 +1374,18 @@
                         reason: f.reason
                     };
                     call = API.leaveReedit(payload);
+                } else if (type === 'resignation') {
+                    if (!f.expectLeaveDate) { this.toast('请选择期望离职日期', 'err'); return; }
+                    payload = {
+                        id: f.id,
+                        userId: Number(this.userId),
+                        title: f.title || (f.resignType + '申请'),
+                        resignType: f.resignType,
+                        applyDate: f.applyDate || new Date().toISOString().slice(0, 10),
+                        expectLeaveDate: f.expectLeaveDate,
+                        reason: f.reason
+                    };
+                    call = API.resignationReedit(payload);
                 } else {
                     if (!f.targetClockTime) { this.toast('请选择需要补打的时间', 'err'); return; }
                     var tct2 = f.targetClockTime.replace('T', ' ');

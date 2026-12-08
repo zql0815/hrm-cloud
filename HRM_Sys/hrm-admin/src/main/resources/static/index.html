@@ -146,11 +146,12 @@
                 '/system/role': '/pages/sys/role.html',
                 '/system/dept': '/pages/sys/dept.html',
                 '/system/post': '/pages/sys/post.html',
+                '/emp/approval': '/pages/emp/approval.html',
                 '/system/schedule': '/pages/sys/schedule.html',
                 '/system/userSchedule': '/pages/sys/schedule.html',
-                '/emp/approval': '/pages/emp/approval.html',
                 '/emp/attendance': '/pages/emp/attendance.html',
-                '/system/file': '/pages/sys/file.html'
+                '/system/file': '/pages/sys/file.html',
+                '/system/log': '/pages/sys/log.html'
             };
 
             const APPROVAL_TAB_MAP = {
@@ -227,9 +228,11 @@
                 },
                 {
                     id: 'ext-sys', menuName: '组织设置', path: '',
-                    children: [
-                        { id: 'ext-post', menuName: '岗位管理', path: '/system/post' }
-                    ]
+                    children: [{ id: 'ext-post', menuName: '岗位管理', path: '/system/post' }]
+                },
+                {
+                    id: 'ext-monitor', menuName: '系统监控', path: '',
+                    children: [{ id: 'ext-log', menuName: '操作管理', path: '/system/log' }]
                 }
             ];
 

@@ -5,6 +5,9 @@ import com.hrm.common.dto.ResponseResult;
 import com.hrm.common.entity.BusinessTripApply;
 import org.springframework.web.bind.annotation.*;
 
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -18,14 +21,28 @@ public class BusinessTripApplyController {
         this.businessTripApplyService = businessTripApplyService;
     }
 
+    private String validate(BusinessTripApply bta) {
+        LocalDate today = LocalDate.now();
+        LocalDateTime fixedStart = LocalDateTime.of(today, LocalTime.of(8, 0));
+        LocalDateTime fixedEnd = LocalDateTime.of(today, LocalTime.of(20, 0));
+        if (bta.getStartTime() == null || bta.getEndTime() == null) return "请填写出差起止时间";
+        if (!bta.getStartTime().toLocalDate().equals(today)) return "出差申请仅限当天提交，过了凌晨12点便不可再提交";
+        if (!bta.getStartTime().equals(fixedStart) || !bta.getEndTime().equals(fixedEnd)) return "出差时间固定为 08:00 - 20:00";
+        return null;
+    }
+
     @PostMapping("/apply")
     public ResponseResult<Void> apply(@RequestBody BusinessTripApply businessTripApply) {
+        String err = validate(businessTripApply);
+        if (err != null) return ResponseResult.failure(err);
         businessTripApplyService.add(businessTripApply);
         return ResponseResult.success(null);
     }
 
     @PutMapping("/reedit")
     public ResponseResult<Void> edit(@RequestBody BusinessTripApply businessTripApply) {
+        String err = validate(businessTripApply);
+        if (err != null) return ResponseResult.failure(err);
         businessTripApplyService.edit(businessTripApply);
         return ResponseResult.success(null);
     }

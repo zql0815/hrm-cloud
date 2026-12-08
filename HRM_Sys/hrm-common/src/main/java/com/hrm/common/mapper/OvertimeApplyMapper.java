@@ -23,4 +23,7 @@ public interface OvertimeApplyMapper {
 
     List<OvertimeApply> selectApprovedByUserAndDate(@Param("userId") Long userId,
                                                     @Param("date") LocalDate date);
+
+    int countActiveByUserAndDate(@Param("userId") Integer userId,
+                                 @Param("date") LocalDate date);
 }

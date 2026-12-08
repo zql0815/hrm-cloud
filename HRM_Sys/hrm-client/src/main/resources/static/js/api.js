@@ -273,6 +273,19 @@
         return http.put('/clockRepairApply/reedit', apply);
     }
 
+    function resignationMine(userId) {
+        return http.get('/resignationApply/mine', { params: { userId: userId } });
+    }
+    function resignationApply(apply) {
+        return http.post('/resignationApply/apply', apply);
+    }
+    function resignationReedit(apply) {
+        return http.put('/resignationApply/reedit', apply);
+    }
+    function resignationDelete(id) {
+        return http.delete('/resignationApply/' + id);
+    }
+
     window.API = {
         TOKEN_KEY: TOKEN_KEY,
         http: http,
@@ -327,6 +340,10 @@
         repairDetail: repairDetail,
         repairAudit: repairAudit,
         repairReedit: repairReedit,
+        resignationMine: resignationMine,
+        resignationApply: resignationApply,
+        resignationReedit: resignationReedit,
+        resignationDelete: resignationDelete,
         approvalRecords: approvalRecords,
         messageList: messageList,
         messageUnread: messageUnread,

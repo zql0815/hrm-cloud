@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>操作日志</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="stylesheet" href="https://unpkg.com/element-plus/dist/index.css">
+    <style>
+        body { margin: 0; font-family: "Microsoft YaHei", sans-serif; background: #fff; }
+        .page-wrap { padding: 4px; }
+        .search-form { margin-bottom: 16px; }
+        .search-form .el-form-item { margin-bottom: 12px; }
+        .param-pre {
+            background: #f5f7fa;
+            padding: 10px;
+            border-radius: 4px;
+            font-size: 12px;
+            max-height: 300px;
+            overflow-y: auto;
+            white-space: pre-wrap;
+            word-break: break-all;
+            font-family: Consolas, Monaco, monospace;
+        }
+    </style>
+    <link rel="stylesheet" href="/css/admin.css">
+</head>
+<body>
+<div id="app" class="page-wrap">
+    <h2 class="adm-title">操作日志</h2>
+    <p class="adm-sub">系统自动记录每一次接口调用，可按操作人、操作描述、状态、IP、时间范围筛选。</p>
+
+    <div class="toolbar">
+    <el-form :model="searchForm" inline class="search-form">
+        <el-form-item label="操作人">
+            <el-input v-model="searchForm.username" placeholder="用户名" clearable @keyup.enter="loadLogs"></el-input>
+        </el-form-item>
+        <el-form-item label="操作描述">
+            <el-input v-model="searchForm.operation" placeholder="操作内容" clearable @keyup.enter="loadLogs"></el-input>
+        </el-form-item>
+        <el-form-item label="状态">
+            <el-select v-model="searchForm.status" placeholder="全部" clearable style="width:120px">
+                <el-option label="成功" :value="1"></el-option>
+                <el-option label="失败" :value="0"></el-option>
+            </el-select>
+        </el-form-item>
+        <el-form-item label="IP 地址">
+            <el-input v-model="searchForm.ip" placeholder="IP" clearable @keyup.enter="loadLogs"></el-input>
+        </el-form-item>
+        <el-form-item label="开始时间">
+            <el-date-picker v-model="searchForm.startTime" type="datetime" format="YYYY-MM-DD HH:mm:ss" value-format="YYYY-MM-DD HH:mm:ss" placeholder="开始时间"></el-date-picker>
+        </el-form-item>
+        <el-form-item label="结束时间">
+            <el-date-picker v-model="searchForm.endTime" type="datetime" format="YYYY-MM-DD HH:mm:ss" value-format="YYYY-MM-DD HH:mm:ss" placeholder="结束时间"></el-date-picker>
+        </el-form-item>
+        <el-form-item>
+            <el-button type="primary" @click="loadLogs">查询</el-button>
+            <el-button @click="resetSearch">重置</el-button>
+        </el-form-item>
+    </el-form>
+    </div>
+
+    <div class="table-wrap">
+    <el-table :data="logList" v-loading="loading" border stripe>
+        <el-table-column prop="id" label="ID" width="70" align="center"></el-table-column>
+        <el-table-column prop="username" label="操作人" width="120"></el-table-column>
+        <el-table-column prop="operation" label="操作描述" width="160"></el-table-column>
+        <el-table-column label="请求" min-width="280">
+            <template #default="scope">
+                <el-tag size="small" :type="scope.row.requestMethod === 'GET' ? 'success' : scope.row.requestMethod === 'POST' ? 'primary' : scope.row.requestMethod === 'DELETE' ? 'danger' : 'warning'">
+                    {{ scope.row.requestMethod }}
+                </el-tag>
+                <span style="margin-left:6px;color:#606266;word-break:break-all;">{{ scope.row.requestUrl }}</span>
+            </template>
+        </el-table-column>
+        <el-table-column prop="ip" label="IP 地址" width="140"></el-table-column>
+        <el-table-column prop="costTime" label="耗时(ms)" width="100" align="center"></el-table-column>
+        <el-table-column prop="status" label="状态" width="80" align="center">
+            <template #default="scope">
+                <el-tag v-if="scope.row.status === 1" type="success" size="small">成功</el-tag>
+                <el-tag v-else type="danger" size="small">失败</el-tag>
+            </template>
+        </el-table-column>
+        <el-table-column prop="createTime" label="操作时间" width="180"></el-table-column>
+        <el-table-column label="详情" width="120" fixed="right" align="center">
+            <template #default="scope">
+                <el-button type="primary" size="small" link @click="openDetail(scope.row)">查看详情</el-button>
+            </template>
+        </el-table-column>
+    </el-table>
+
+    <div class="pager">
+        <el-pagination
+            v-model:current-page="pageNum"
+            v-model:page-size="pageSize"
+            :page-sizes="[10, 20, 50, 100]"
+            :total="total"
+            layout="total, sizes, prev, pager, next, jumper"
+            background
+            @size-change="loadLogs"
+            @current-change="loadLogs">
+        </el-pagination>
+    </div>
+    </div>
+
+    <el-dialog v-model="dialogVisible" title="操作日志详情" width="640px" destroy-on-close>
+        <el-descriptions :column="1" border>
+            <el-descriptions-item label="日志 ID">{{ currentLog.id }}</el-descriptions-item>
+            <el-descriptions-item label="操作人">{{ currentLog.userId }} / {{ currentLog.username }}</el-descriptions-item>
+            <el-descriptions-item label="操作描述">{{ currentLog.operation }}</el-descriptions-item>
+            <el-descriptions-item label="请求方式">
+                <el-tag size="small" :type="currentLog.requestMethod === 'GET' ? 'success' : currentLog.requestMethod === 'POST' ? 'primary' : currentLog.requestMethod === 'DELETE' ? 'danger' : 'warning'">
+                    {{ currentLog.requestMethod }}
+                </el-tag>
+            </el-descriptions-item>
+            <el-descriptions-item label="请求 URL">{{ currentLog.requestUrl }}</el-descriptions-item>
+            <el-descriptions-item label="IP 地址">{{ currentLog.ip }}</el-descriptions-item>
+            <el-descriptions-item label="耗时">{{ currentLog.costTime }} ms</el-descriptions-item>
+            <el-descriptions-item label="状态">
+                <el-tag v-if="currentLog.status === 1" type="success" size="small">成功</el-tag>
+                <el-tag v-else type="danger" size="small">失败</el-tag>
+            </el-descriptions-item>
+            <el-descriptions-item label="操作时间">{{ currentLog.createTime }}</el-descriptions-item>
+            <el-descriptions-item label="请求参数" v-if="currentLog.requestParam">
+                <div class="param-pre">{{ currentLog.requestParam }}</div>
+            </el-descriptions-item>
+            <el-descriptions-item label="请求参数" v-else>（无）</el-descriptions-item>
+            <el-descriptions-item label="错误信息" v-if="currentLog.errorMsg">
+                <div class="param-pre" style="color:#f56c6c;">{{ currentLog.errorMsg }}</div>
+            </el-descriptions-item>
+        </el-descriptions>
+        <template #footer>
+            <el-button @click="dialogVisible = false">关闭</el-button>
+        </template>
+    </el-dialog>
+</div>
+
+<script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+<script src="https://unpkg.com/element-plus"></script>
+<script src="https://unpkg.com/element-plus/dist/locale/zh-cn.js"></script>
+<script src="https://unpkg.com/axios/dist/axios.min.js"></script>
+<script>
+    const { createApp, ref, reactive, onMounted } = Vue;
+
+    createApp({
+        setup() {
+            const axiosInstance = axios.create({
+                headers: { token: localStorage.getItem('token') || '' }
+            });
+
+            const loading = ref(false);
+            const logList = ref([]);
+            const pageNum = ref(1);
+            const pageSize = ref(10);
+            const total = ref(0);
+            const dialogVisible = ref(false);
+            const currentLog = reactive({});
+
+            const searchForm = reactive({
+                username: '',
+                operation: '',
+                status: null,
+                ip: '',
+                startTime: '',
+                endTime: ''
+            });
+
+            const loadLogs = async () => {
+                loading.value = true;
+                try {
+                    const { data } = await axiosInstance.get('/system/log/list', {
+                        params: {
+                            pageNum: pageNum.value,
+                            pageSize: pageSize.value,
+                            username: searchForm.username || null,
+                            operation: searchForm.operation || null,
+                            status: searchForm.status,
+                            ip: searchForm.ip || null,
+                            startTime: searchForm.startTime || null,
+                            endTime: searchForm.endTime || null
+                        }
+                    });
+                    if (data.code === '200') {
+                        logList.value = data.data.list || [];
+                        total.value = data.data.total || 0;
+                    } else {
+                        ElementPlus.ElMessage.error(data.message || '查询失败');
+                    }
+                } catch (e) {
+                    ElementPlus.ElMessage.error('请求失败');
+                } finally {
+                    loading.value = false;
+                }
+            };
+
+            const resetSearch = () => {
+                searchForm.username = '';
+                searchForm.operation = '';
+                searchForm.status = null;
+                searchForm.ip = '';
+                searchForm.startTime = '';
+                searchForm.endTime = '';
+                pageNum.value = 1;
+                loadLogs();
+            };
+
+            const openDetail = (row) => {
+                Object.assign(currentLog, row);
+                dialogVisible.value = true;
+            };
+
+            onMounted(() => {
+                loadLogs();
+            });
+
+            return {
+                loading, logList, pageNum, pageSize, total,
+                searchForm, dialogVisible, currentLog,
+                loadLogs, resetSearch, openDetail
+            };
+        }
+    }).use(ElementPlus, { locale: ElementPlusLocaleZhCn }).mount('#app');
+</script>
+</body>
+</html>

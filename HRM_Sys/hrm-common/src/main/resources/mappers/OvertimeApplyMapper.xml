@@ -86,4 +86,12 @@
           AND DATE(end_time) &gt;= #{date}
     </select>
 
+    <select id="countActiveByUserAndDate" resultType="int">
+        SELECT COUNT(*) FROM hrm_overtime_apply
+        WHERE user_id = #{userId}
+          AND DATE(start_time) = #{date}
+          AND (audit_status IS NULL OR UPPER(audit_status) != 'REVOKED')
+          AND is_deleted = 0
+    </select>
+
 </mapper>

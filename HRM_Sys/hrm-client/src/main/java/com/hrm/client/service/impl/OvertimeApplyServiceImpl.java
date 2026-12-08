@@ -54,6 +54,13 @@ public class OvertimeApplyServiceImpl implements OvertimeApplyService {
 
     @Override
     public void add(OvertimeApply overtimeApply) {
+        if (overtimeApply.getStartTime() != null && overtimeApply.getUserId() != null) {
+            LocalDate today = overtimeApply.getStartTime().toLocalDate();
+            int count = overtimeApplyMapper.countActiveByUserAndDate(overtimeApply.getUserId(), today);
+            if (count > 0) {
+                throw new IllegalStateException("当天已存在加班申请，不可重复提交");
+            }
+        }
         overtimeApply.setOvertimeHours(calcOvertimeHours(overtimeApply.getStartTime(), overtimeApply.getEndTime()));
         validateOvertimeTime(overtimeApply);
         overtimeApply.setAuditStatus("PENDING");
