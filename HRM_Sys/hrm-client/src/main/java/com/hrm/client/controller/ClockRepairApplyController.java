@@ -3,9 +3,13 @@ package com.hrm.client.controller;
 import com.hrm.client.service.ClockRepairApplyService;
 import com.hrm.common.dto.ResponseResult;
 import com.hrm.common.entity.AttendanceClockLog;
+import com.hrm.common.entity.BusinessTripApply;
 import com.hrm.common.entity.ClockRepairApply;
+import com.hrm.common.entity.LeaveApply;
 import com.hrm.common.mapper.AttendanceClockLogMapper;
+import com.hrm.common.mapper.BusinessTripApplyMapper;
 import com.hrm.common.mapper.ClockRepairApplyMapper;
+import com.hrm.common.mapper.LeaveApplyMapper;
 import org.springframework.web.bind.annotation.*;
 
 import java.time.LocalDate;
@@ -25,13 +29,19 @@ public class ClockRepairApplyController {
     private final ClockRepairApplyService clockRepairApplyService;
     private final ClockRepairApplyMapper clockRepairApplyMapper;
     private final AttendanceClockLogMapper attendanceClockLogMapper;
+    private final LeaveApplyMapper leaveApplyMapper;
+    private final BusinessTripApplyMapper businessTripApplyMapper;
 
     public ClockRepairApplyController(ClockRepairApplyService clockRepairApplyService,
                                       ClockRepairApplyMapper clockRepairApplyMapper,
-                                      AttendanceClockLogMapper attendanceClockLogMapper) {
+                                      AttendanceClockLogMapper attendanceClockLogMapper,
+                                      LeaveApplyMapper leaveApplyMapper,
+                                      BusinessTripApplyMapper businessTripApplyMapper) {
         this.clockRepairApplyService = clockRepairApplyService;
         this.clockRepairApplyMapper = clockRepairApplyMapper;
         this.attendanceClockLogMapper = attendanceClockLogMapper;
+        this.leaveApplyMapper = leaveApplyMapper;
+        this.businessTripApplyMapper = businessTripApplyMapper;
     }
 
     private String validate(ClockRepairApply cra) {
@@ -71,6 +81,15 @@ public class ClockRepairApplyController {
         }
 
         if (cra.getUserId() != null) {
+            LeaveApply leave = leaveApplyMapper.selectApprovedByUserAndDate(cra.getUserId(), targetDate);
+            if (leave != null) {
+                return targetDate + " 当天为已通过的请假状态（" + leave.getLeaveType() + "），无需补卡";
+            }
+            BusinessTripApply trip = businessTripApplyMapper.selectApprovedByUserAndDate(cra.getUserId(), targetDate);
+            if (trip != null) {
+                return targetDate + " 当天为已通过的出差状态，无需补卡";
+            }
+
             LocalDateTime dayStart = targetDate.atStartOfDay();
             LocalDateTime dayEnd = targetDate.atTime(LocalTime.MAX);
             List<AttendanceClockLog> logs = attendanceClockLogMapper.selectByUserAndDate(cra.getUserId(), dayStart, dayEnd);
