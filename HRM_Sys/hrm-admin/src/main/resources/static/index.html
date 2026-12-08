@@ -122,8 +122,51 @@
 
     createApp({
         setup() {
-            const username = ref('');
-            const roleKey = ref('');
+            let urlToken = null;
+            const hashStr = window.location.hash;
+            const qryStr = window.location.search;
+            if (hashStr.includes('#token=')) {
+                urlToken = decodeURIComponent(hashStr.substring(hashStr.indexOf('#token=') + 7));
+            }
+            if (!urlToken && qryStr.includes('token=')) {
+                urlToken = new URLSearchParams(qryStr).get('token');
+            }
+
+            if (urlToken) {
+                sessionStorage.removeItem('token');
+                sessionStorage.removeItem('username');
+                sessionStorage.removeItem('roleKey');
+                sessionStorage.removeItem('userId');
+                sessionStorage.removeItem('avatar');
+            }
+
+            let initUsername = '';
+            let initRoleKey = '';
+            let initUserId = '';
+
+            if (urlToken) {
+                try {
+                    const parts = urlToken.split('.');
+                    let b64 = parts[1].replace(/-/g, '+').replace(/_/g, '/');
+                    while (b64.length % 4 !== 0) b64 += '=';
+                    const payload = JSON.parse(decodeURIComponent(escape(atob(b64))));
+                    initUsername = payload.username || '';
+                    initRoleKey = payload.roleKey || '';
+                    initUserId = payload.userId || '';
+                } catch (e) {}
+
+                sessionStorage.setItem('token', urlToken);
+                sessionStorage.setItem('username', initUsername);
+                sessionStorage.setItem('roleKey', initRoleKey);
+                sessionStorage.setItem('userId', initUserId);
+            }
+
+            initUsername = initUsername || sessionStorage.getItem('username') || '';
+            initRoleKey = initRoleKey || sessionStorage.getItem('roleKey') || '';
+            initUserId = initUserId || sessionStorage.getItem('userId') || '';
+
+            const username = ref(initUsername);
+            const roleKey = ref(initRoleKey);
             const avatar = ref('');
             const menuTree = ref([]);
             const collapsed = ref(false);
@@ -135,7 +178,7 @@
 
             const axiosInstance = axios.create();
             axiosInstance.interceptors.request.use(config => {
-                config.headers.token = localStorage.getItem('token') || '';
+                config.headers.token = sessionStorage.getItem('token') || '';
                 return config;
             });
 
@@ -317,13 +360,13 @@
                 try {
                     const { data } = await axios.post('/system/user/avatar', fd, {
                         headers: {
-                            token: localStorage.getItem('token'),
+                            token: sessionStorage.getItem('token'),
                             'Content-Type': 'multipart/form-data'
                         }
                     });
                     if (data.code === '200') {
                         avatar.value = data.data;
-                        localStorage.setItem('avatar', data.data);
+                        sessionStorage.setItem('avatar', data.data);
                         ElementPlus.ElMessage.success('头像已更新');
                     } else {
                         ElementPlus.ElMessage.error(data.message || '上传失败');
@@ -336,34 +379,22 @@
             };
 
             const logout = async () => {
-                localStorage.removeItem('token');
-                localStorage.removeItem('username');
-                localStorage.removeItem('roleKey');
-                localStorage.removeItem('avatar');
+                sessionStorage.removeItem('token');
+                sessionStorage.removeItem('username');
+                sessionStorage.removeItem('roleKey');
+                sessionStorage.removeItem('avatar');
                 window.location.href = '/pages/login.html';
             };
 
             onMounted(() => {
-                // 从URL参数中获取token、username、roleKey
-                const params = new URLSearchParams(window.location.search);
-                const urlToken = params.get('token');
-                const urlUsername = params.get('username');
-                const urlRoleKey = params.get('roleKey');
-                if (urlToken) {
-                    localStorage.setItem('token', urlToken);
-                    if (urlUsername) localStorage.setItem('username', urlUsername);
-                    if (urlRoleKey) localStorage.setItem('roleKey', urlRoleKey);
-                    window.history.replaceState({}, '', window.location.pathname);
-                }
-
-                const token = localStorage.getItem('token');
+                const token = sessionStorage.getItem('token');
                 if (!token) {
                     window.location.href = '/pages/login.html';
                     return;
                 }
-                username.value = localStorage.getItem('username') || '管理员';
-                roleKey.value = localStorage.getItem('roleKey') || '';
-                avatar.value = localStorage.getItem('avatar') || '';
+                username.value = sessionStorage.getItem('username') || '管理员';
+                roleKey.value = sessionStorage.getItem('roleKey') || '';
+                avatar.value = sessionStorage.getItem('avatar') || '';
                 loadMenuTree();
             });
 

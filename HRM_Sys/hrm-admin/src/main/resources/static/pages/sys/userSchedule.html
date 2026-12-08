@@ -200,7 +200,7 @@
     createApp({
         setup() {
             const axiosInstance = axios.create({
-                headers: { token: localStorage.getItem('token') || '' }
+                headers: { token: sessionStorage.getItem('token') || '' }
             });
 
             const activeTab = ref('list');

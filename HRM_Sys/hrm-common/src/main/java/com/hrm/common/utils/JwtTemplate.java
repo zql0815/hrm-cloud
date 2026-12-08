@@ -6,6 +6,7 @@ import cn.hutool.jwt.JWTValidator;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 import java.util.Map;
+import java.util.UUID;
 
 @Component
 public class JwtTemplate {
@@ -26,6 +27,9 @@ public class JwtTemplate {
     public String createTokenBySeconds(Map<String, Object> payload, int seconds) {
         Long exp = System.currentTimeMillis() / 1000 + seconds;
         payload.put("exp", exp);
+        payload.put("iat", System.currentTimeMillis() / 1000);
+        payload.put("jti", UUID.randomUUID().toString().replace("-", ""));
+
         return JWTUtil.createToken(payload, secret.getBytes());
     }
 

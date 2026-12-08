@@ -2,7 +2,7 @@
    HRM 员工门户 · 接口层
    所有请求均按 hrm-client（端口 8080）现有 Controller 约定：
    - 统一响应 { code, message, data }，成功 code = "200"
-   - 鉴权通过请求头 token 传递（登录后写入 localStorage）
+   - 鉴权通过请求头 token 传递（登录后写入 sessionStorage）
    - code 以 8 开头代表登录态失效，跳转登录页
    ===================================================================== */
 (function () {
@@ -16,7 +16,7 @@
     });
 
     http.interceptors.request.use(function (cfg) {
-        var token = localStorage.getItem(TOKEN_KEY);
+        var token = sessionStorage.getItem(TOKEN_KEY);
         if (token) cfg.headers.token = token;
         return cfg;
     }, function (err) {
@@ -42,10 +42,10 @@
                     sessionStorage.setItem('hrm_auth_msg', body.message || '登录状态已失效，请重新登录');
                 } catch (e) { /* ignore */ }
                 setTimeout(function () {
-                    localStorage.removeItem(TOKEN_KEY);
-                    localStorage.removeItem('username');
-                    localStorage.removeItem('realName');
-                    localStorage.removeItem('userId');
+                    sessionStorage.removeItem(TOKEN_KEY);
+                    sessionStorage.removeItem('username');
+                    sessionStorage.removeItem('realName');
+                    sessionStorage.removeItem('userId');
                     location.href = '/pages/login.html';
                 }, 1200);
             }

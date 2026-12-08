@@ -413,7 +413,7 @@
     createApp({
         setup() {
             const axiosInstance = axios.create({
-                headers: { token: localStorage.getItem('token') || '' }
+                headers: { token: sessionStorage.getItem('token') || '' }
             });
             const get = (url, params) => axiosInstance.get(url, { params }).then(r => r.data);
             const post = (url, body) => axiosInstance.post(url, body).then(r => r.data);

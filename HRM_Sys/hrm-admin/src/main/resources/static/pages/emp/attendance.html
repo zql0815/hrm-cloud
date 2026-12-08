@@ -209,7 +209,7 @@ var ElementPlusLocaleZhCn = {"name":"zh-cn","el":{"datepicker":{"now":"此刻","
         setup() {
             const http = axios.create({
                 timeout: 15000,
-                headers: { token: localStorage.getItem('token') || '' }
+                headers: { token: sessionStorage.getItem('token') || '' }
             });
             http.interceptors.response.use(
                 function(r) { return r.data && r.data.code === '200' ? r.data.data : Promise.reject(new Error(r.data && r.data.message || '请求失败')); },

@@ -151,7 +151,7 @@ public class SysUserServiceImpl implements SysUserService {
         }
 
         String roleKeysStr = String.join(",", roleKeys);
-        Map<String, Object> payload = new HashMap<>();
+        Map<String, Object> payload = new LinkedHashMap<>();
         payload.put("userId", sysUser.getId());
         payload.put("username", sysUser.getUsername());
         payload.put("roleKey", roleKeysStr);

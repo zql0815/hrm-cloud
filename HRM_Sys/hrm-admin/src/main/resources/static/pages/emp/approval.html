@@ -611,12 +611,12 @@
     }
 
     const currentUserId = (() => {
-        const payload = decodeJwtPayload(localStorage.getItem('token'));
+        const payload = decodeJwtPayload(sessionStorage.getItem('token'));
         return payload ? Number(payload.userId) : null;
     })();
 
     const currentUserRoles = (() => {
-        const payload = decodeJwtPayload(localStorage.getItem('token'));
+        const payload = decodeJwtPayload(sessionStorage.getItem('token'));
         if (!payload) return [];
         if (typeof payload.roleKey === 'string') return payload.roleKey.split(',').map(s => s.trim().toLowerCase()).filter(Boolean);
         if (Array.isArray(payload.roleList)) return payload.roleList.map(r => (r.roleKey || '').toLowerCase()).filter(Boolean);
@@ -632,7 +632,7 @@
     createApp({
         setup() {
             const axiosInstance = axios.create({
-                headers: { token: localStorage.getItem('token') || '' }
+                headers: { token: sessionStorage.getItem('token') || '' }
             });
 
             const _defaultTab = (() => {

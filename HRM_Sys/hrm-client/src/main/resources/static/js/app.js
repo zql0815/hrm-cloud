@@ -77,12 +77,7 @@
                 monthSummary: {},
                 attOpen: false,
 
-                calMonth: (function () {
-                    var d = new Date();
-                    return d.getFullYear() + '-' + pad(d.getMonth() + 1);
-                })(),
-                calRecords: [],
-                calLoading: false,
+
 
                 nowTick: Date.now(),
 
@@ -209,6 +204,24 @@
             monthLabel: function () {
                 var d = new Date(this.nowTick);
                 return d.getFullYear() + ' 年 ' + (d.getMonth() + 1) + ' 月';
+            },
+
+            /* ---------- 工作日历（只读） ---------- */
+            calLabel: function () {
+                if (!this.calMonth) return '';
+                var p = this.calMonth.split('-');
+                return p[0] + ' 年 ' + Number(p[1]) + ' 月';
+            },
+            calSummary: function () {
+                var s = { work: 0, rest: 0, holiday: 0, adjust: 0 };
+                this.calCells.forEach(function (c) {
+                    if (c.empty) return;
+                    if (c.type === 1) s.work++;
+                    else if (c.type === 0) s.rest++;
+                    else if (c.type === 2) s.holiday++;
+                    else if (c.type === 3) s.adjust++;
+                });
+                return s;
             },
             attendDays: function () {
                 return this.monthDays.filter(function (d) { return d.workHours > 0; }).length;
@@ -817,6 +830,7 @@
                 this.page = page;
                 try { location.hash = '#/' + page; } catch (e) { /* ignore */ }
                 if (page === 'apply') this.refreshActiveTab();
+                if (page === 'calendar') this.loadCalendar();
                 window.scrollTo({ top: 0, behavior: 'smooth' });
             },
             closeAskLater: function () {
@@ -843,7 +857,7 @@
 
             /* ---------- 启动 ---------- */
             boot: function () {
-                var token = localStorage.getItem(API.TOKEN_KEY || 'token');
+                var token = sessionStorage.getItem(API.TOKEN_KEY || 'token');
                 if (!token) { this.toLogin(); return; }
                 if (API.tokenExpired && API.tokenExpired(token)) {
                     this.toast('登录已过期，正在跳转…', 'err');
@@ -851,16 +865,16 @@
                     return;
                 }
                 var payload = API.decodeToken(token) || {};
-                this.userId = payload.userId || localStorage.getItem('userId');
+                this.userId = payload.userId || sessionStorage.getItem('userId');
                 if (!this.userId) { this.toLogin(); return; }
 
                 var hash = (location.hash || '').replace('#/', '').replace('#', '');
-                if (['home', 'apply', 'attendance', 'org', 'profile'].indexOf(hash) >= 0) this.page = hash;
+                if (['home', 'apply', 'attendance', 'calendar', 'org', 'profile'].indexOf(hash) >= 0) this.page = hash;
 
                 this.me = {
                     id: this.userId,
-                    realName: localStorage.getItem('realName') || payload.realName || '',
-                    username: localStorage.getItem('username') || payload.username || ''
+                    realName: sessionStorage.getItem('realName') || payload.realName || '',
+                    username: sessionStorage.getItem('username') || payload.username || ''
                 };
 
                 this.loadOrg();
@@ -868,6 +882,7 @@
                 this.loadAttendance();
                 this.loadCalendar();
                 this.loadMessages();
+                if (this.page === 'calendar') this.loadCalendar();
                 this.connectSSE();
 
                 var self = this;
@@ -902,9 +917,9 @@
                 return API.userDetail(this.userId).then(function (data) {
                     if (data) {
                         self.me = data;
-                        if (data.realName) localStorage.setItem('realName', data.realName);
-                        if (data.username) localStorage.setItem('username', data.username);
-                        if (data.avatar) localStorage.setItem('avatar', data.avatar);
+                        if (data.realName) sessionStorage.setItem('realName', data.realName);
+                        if (data.username) sessionStorage.setItem('username', data.username);
+                        if (data.avatar) sessionStorage.setItem('avatar', data.avatar);
                     }
                 }).catch(function () { /* 静默：保留本地缓存的基本信息 */ });
             },
@@ -1015,6 +1030,28 @@
                 var d = new Date(y, m - 1 + delta, 1);
                 this.calMonth = d.getFullYear() + '-' + pad(d.getMonth() + 1);
                 this.loadCalendar();
+            },
+
+            /* ---------- 工作日历（只读） ---------- */
+
+            shiftCalendar: function (delta) {
+                var p = this.calMonth.split('-');
+                var y = Number(p[0]), m = Number(p[1]) + delta;
+                if (m < 1) { m = 12; y--; }
+                if (m > 12) { m = 1; y++; }
+                this.calMonth = y + '-' + pad(m);
+                this.loadCalendar();
+            },
+            calendarThisMonth: function () {
+                var n = new Date();
+                this.calMonth = n.getFullYear() + '-' + pad(n.getMonth() + 1);
+                this.loadCalendar();
+            },
+            calTypeText: function (t) {
+                return { 0: '休息日', 1: '工作日', 2: '法定节假日', 3: '调休工作日' }[t] || '—';
+            },
+            calTypeTone: function (t) {
+                return { 0: 'gray', 1: 'green', 2: 'amber', 3: 'purple' }[t] || 'gray';
             },
 
             /* ---------- 申请行格式化 ---------- */
@@ -1682,10 +1719,10 @@
                 var self = this;
                 if (self.msgEventSource) { try { self.msgEventSource.close(); } catch (e) {} self.msgEventSource = null; }
                 API.logout().catch(function () { }).finally(function () {
-                    localStorage.removeItem('token');
-                    localStorage.removeItem('userId');
-                    localStorage.removeItem('username');
-                    localStorage.removeItem('realName');
+                    sessionStorage.removeItem('token');
+                    sessionStorage.removeItem('userId');
+                    sessionStorage.removeItem('username');
+                    sessionStorage.removeItem('realName');
                     location.href = '/pages/login.html';
                 });
             },

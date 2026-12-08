@@ -139,13 +139,21 @@
                 msg.value = { type: '', text: '' };
                 if (!form.username || !form.password) return fail('请输入用户名和密码');
 
+                const savedUser = localStorage.getItem('remember_username');
+                const savedPass = localStorage.getItem('remember_password');
+                sessionStorage.clear();
+                if (savedUser) localStorage.setItem('remember_username', savedUser);
+                if (savedPass) localStorage.setItem('remember_password', savedPass);
+
                 loading.value = true;
-                axios.post('/auth/login', { username: form.username.trim(), password: form.password }).then(res => {
+                axios.post('/auth/login', { username: form.username.trim(), password: form.password, remember: !!form.remember }).then(res => {
                     const data = res.data;
                     if (String(data.code) === '200') {
                         const vo = data.data;
-                        localStorage.setItem(API.TOKEN_KEY, vo.token);
-                        localStorage.setItem('username', vo.username || '');
+                        sessionStorage.setItem(API.TOKEN_KEY, vo.token);
+                        sessionStorage.setItem('username', vo.username || '');
+                        sessionStorage.setItem('roleKey', vo.roleKey || '');
+                        if (vo.userId) sessionStorage.setItem('userId', String(vo.userId));
 
                         if (form.remember) {
                             localStorage.setItem('remember_username', form.username.trim());
@@ -160,10 +168,8 @@
 
                         let redirectUrl;
                         if (isAdminSide) {
-                            redirectUrl = 'http://localhost:8081/index.html'
-                                + '?token=' + encodeURIComponent(vo.token)
-                                + '&username=' + encodeURIComponent(vo.username || '')
-                                + '&roleKey=' + encodeURIComponent(vo.roleKey || '');
+                            redirectUrl = 'http://localhost:8081/index.html?v=' + Date.now()
+                                + '#token=' + encodeURIComponent(vo.token);
                         } else {
                             redirectUrl = '/index.html';
                         }
