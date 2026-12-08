@@ -10,12 +10,14 @@ import com.hrm.common.entity.SysRole;
 import com.hrm.common.entity.SysSchedule;
 import com.hrm.common.entity.SysUser;
 import com.hrm.common.entity.SysUserSchedule;
+import com.hrm.common.entity.SysWorkCalendar;
 import com.hrm.common.mapper.OvertimeApplyMapper;
 import com.hrm.common.mapper.SysDeptMapper;
 import com.hrm.common.mapper.SysRoleMapper;
 import com.hrm.common.mapper.SysScheduleMapper;
 import com.hrm.common.mapper.SysUserMapper;
 import com.hrm.common.mapper.SysUserRoleMapper;
+import com.hrm.common.mapper.SysWorkCalendarMapper;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
@@ -43,6 +45,7 @@ public class OvertimeApplyServiceImpl implements OvertimeApplyService {
     private final SysUserRoleMapper userRoleMapper;
     private final SysUserScheduleService userScheduleService;
     private final SysScheduleMapper scheduleMapper;
+    private final SysWorkCalendarMapper workCalendarMapper;
 
     public OvertimeApplyServiceImpl(OvertimeApplyMapper overtimeApplyMapper,
                                     AttendanceService attendanceService,
@@ -51,7 +54,8 @@ public class OvertimeApplyServiceImpl implements OvertimeApplyService {
                                     SysRoleMapper roleMapper,
                                     SysUserRoleMapper userRoleMapper,
                                     SysUserScheduleService userScheduleService,
-                                    SysScheduleMapper scheduleMapper) {
+                                    SysScheduleMapper scheduleMapper,
+                                    SysWorkCalendarMapper workCalendarMapper) {
         this.overtimeApplyMapper = overtimeApplyMapper;
         this.attendanceService = attendanceService;
         this.userMapper = userMapper;
@@ -60,6 +64,7 @@ public class OvertimeApplyServiceImpl implements OvertimeApplyService {
         this.userRoleMapper = userRoleMapper;
         this.userScheduleService = userScheduleService;
         this.scheduleMapper = scheduleMapper;
+        this.workCalendarMapper = workCalendarMapper;
     }
 
     @Override
@@ -67,6 +72,8 @@ public class OvertimeApplyServiceImpl implements OvertimeApplyService {
         overtimeApply.setOvertimeHours(calcOvertimeHours(overtimeApply.getStartTime(), overtimeApply.getEndTime()));
 
         validateRequiredFields(overtimeApply);
+        validateWithinOneWeek(overtimeApply);
+        validateWorkDay(overtimeApply);
         validateNotPastTime(overtimeApply);
         validateHoursLimits(overtimeApply, null);
         validateOvertimeTime(overtimeApply);
@@ -94,6 +101,8 @@ public class OvertimeApplyServiceImpl implements OvertimeApplyService {
         overtimeApply.setOvertimeHours(calcOvertimeHours(overtimeApply.getStartTime(), overtimeApply.getEndTime()));
 
         validateRequiredFields(overtimeApply);
+        validateWithinOneWeek(overtimeApply);
+        validateWorkDay(overtimeApply);
         validateNotPastTime(overtimeApply);
         validateHoursLimits(overtimeApply, before);
         validateOvertimeTime(overtimeApply);
@@ -124,6 +133,57 @@ public class OvertimeApplyServiceImpl implements OvertimeApplyService {
     private void validateNotPastTime(OvertimeApply apply) {
         if (apply.getStartTime() != null && apply.getStartTime().isBefore(LocalDateTime.now())) {
             throw new RuntimeException("不能申请过去的加班时间");
+        }
+    }
+
+    private void validateWithinOneWeek(OvertimeApply apply) {
+        if (apply.getStartTime() == null) return;
+        LocalDate day = apply.getStartTime().toLocalDate();
+        LocalDate today = LocalDate.now();
+        LocalDate weekStart = today.with(TemporalAdjusters.previousOrSame(java.time.DayOfWeek.MONDAY));
+        LocalDate weekEnd = weekStart.plusDays(6);
+        if (day.isBefore(weekStart)) {
+            throw new RuntimeException("加班仅限本周内申请");
+        }
+        if (day.isAfter(weekEnd)) {
+            throw new RuntimeException("加班仅限本周内申请");
+        }
+    }
+
+    private void validateWorkDay(OvertimeApply apply) {
+        if (apply.getStartTime() == null || apply.getUserId() == null) return;
+        LocalDate day = apply.getStartTime().toLocalDate();
+        Integer userId = apply.getUserId();
+
+        int dow = day.getDayOfWeek().getValue();
+        if (dow == 1) {
+            throw new RuntimeException("周一不可加班，仅允许周二至周五加班");
+        }
+        if (dow == 6 || dow == 7) {
+            throw new RuntimeException("双休日不可加班");
+        }
+
+        Long deptId = null;
+        SysUser user = userMapper.selectById(userId);
+        if (user != null && user.getDeptId() != null) {
+            deptId = user.getDeptId();
+        }
+
+        SysWorkCalendar cal = workCalendarMapper.selectEffectiveByDate(day, deptId);
+        if (cal == null) return;
+
+        int type = cal.getType() != null ? cal.getType() : 1;
+        String remark = cal.getRemark() != null ? cal.getRemark() : "";
+        switch (type) {
+            case 0:
+                throw new RuntimeException("休息日(" + remark + ")不可加班");
+            case 2:
+                throw new RuntimeException("法定节假日(" + remark + ")不可加班");
+            case 1:
+            case 3:
+                return;
+            default:
+                return;
         }
     }
 

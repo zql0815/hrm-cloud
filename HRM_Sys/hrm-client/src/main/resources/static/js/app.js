@@ -662,16 +662,25 @@
         watch: {
             'form.startTime': function (val) {
                 if (this.drawer && (this.drawer.type === 'overtime' || this.drawer.type === 'reedit_overtime')) {
-                    var today = new Date();
-                    today.setHours(0, 0, 0, 0);
+                    var pad = function (n) { return n < 10 ? '0' + n : '' + n; };
+                    var now = new Date();
+                    var today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
                     var picked = new Date(val);
                     picked.setHours(0, 0, 0, 0);
                     if (picked.getTime() < today.getTime()) {
-                        var pad = function (n) { return n < 10 ? '0' + n : '' + n; };
-                        var now = new Date();
                         var newVal = now.getFullYear() + '-' + pad(now.getMonth() + 1) + '-' + pad(now.getDate()) + 'T' + pad(now.getHours()) + ':' + pad(now.getMinutes());
                         this.form.startTime = newVal;
                         this.$notify({ type: 'warning', message: '加班日期不能早于今天，已自动调整' });
+                        return;
+                    }
+                    var pDow = picked.getDay();
+                    if (pDow === 0 || pDow === 1 || pDow === 6) {
+                        var fixDay = new Date(picked);
+                        if (pDow === 0) fixDay.setDate(picked.getDate() + 1);
+                        else if (pDow === 6) fixDay.setDate(picked.getDate() + 2);
+                        var fixVal = fixDay.getFullYear() + '-' + pad(fixDay.getMonth() + 1) + '-' + pad(fixDay.getDate()) + 'T18:00';
+                        this.form.startTime = fixVal;
+                        this.$notify({ type: 'warning', message: '仅周二至周五可加班，已自动调整日期' });
                         return;
                     }
                 }
@@ -1344,6 +1353,18 @@
                         var today = todayStr() + 'T00:00';
                         for (var i = 0; i < inputs.length; i++) {
                             inputs[i].min = today;
+                            if (type === 'overtime' || type === 'reedit_overtime') {
+                                var now = new Date();
+                                var dow = now.getDay();
+                                var monday = new Date(now);
+                                monday.setDate(now.getDate() - (dow === 0 ? 6 : dow - 1));
+                                var friday = new Date(monday);
+                                friday.setDate(monday.getDate() + 4);
+                                var weekMin = monday.getFullYear() + '-' + pad(monday.getMonth() + 1) + '-' + pad(monday.getDate()) + 'T00:00';
+                                var weekMax = friday.getFullYear() + '-' + pad(friday.getMonth() + 1) + '-' + pad(friday.getDate()) + 'T23:59';
+                                inputs[i].min = weekMin;
+                                inputs[i].max = weekMax;
+                            }
                         }
                     });
                 }
