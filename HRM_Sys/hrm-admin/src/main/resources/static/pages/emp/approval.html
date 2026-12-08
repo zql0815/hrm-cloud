@@ -50,6 +50,7 @@
         .ad-type-trip { background: #e6faf0; color: #059669; }
         .ad-type-clock { background: #fef3c7; color: #b45309; }
         .ad-type-leave { background: #ede9fe; color: #7c3aed; }
+        .ad-type-resign { background: #fee2e2; color: #dc2626; }
         .ad-id { color: #909399; font-size: 13px; font-family: Menlo, Consolas, monospace; }
 
         .ad-info-grid {
@@ -314,7 +315,50 @@
         </el-tab-pane>
 
         <el-tab-pane label="离职申请" name="resign">
-            <el-empty description="离职后端接口尚未开放"></el-empty>
+            <div class="toolbar">
+                <el-select v-model="statusFilter" placeholder="全部状态" clearable style="width:140px">
+                    <el-option label="待审批" value="pending"></el-option>
+                    <el-option label="已通过" value="approved"></el-option>
+                    <el-option label="已驳回" value="rejected"></el-option>
+                </el-select>
+                <el-input v-model="keyword" placeholder="搜索标题 / 申请人" clearable style="width:220px"></el-input>
+                <el-button @click="loadResignation">刷新</el-button>
+                <span class="muted" style="margin-left:auto;font-size:12px">共 {{ rowsOf('resign').length }} 条</span>
+            </div>
+            <div class="table-wrap">
+            <el-table :data="rowsOf('resign')" v-loading="loading.resign" border stripe>
+                <el-table-column prop="title" label="申请标题" min-width="180">
+                    <template #default="{ row }">{{ row.title || '离职申请' }}</template>
+                </el-table-column>
+                <el-table-column label="申请人" width="120">
+                    <template #default="{ row }">{{ nameOf(row.userId) }}</template>
+                </el-table-column>
+                <el-table-column label="离职类型" width="120" align="center">
+                    <template #default="{ row }">
+                        <el-tag size="small" type="info">{{ resignTypeLabel(row.resignType) }}</el-tag>
+                    </template>
+                </el-table-column>
+                <el-table-column label="申请离职日期" width="140">
+                    <template #default="{ row }">{{ dt(row.applyDate) }}</template>
+                </el-table-column>
+                <el-table-column label="期望离职日期" width="140">
+                    <template #default="{ row }">{{ dt(row.expectLeaveDate) }}</template>
+                </el-table-column>
+                <el-table-column label="状态" width="110" align="center">
+                    <template #default="{ row }">
+                        <el-tag size="small" :type="statusOf(row.auditStatus).type">{{ statusOf(row.auditStatus).text }}</el-tag>
+                    </template>
+                </el-table-column>
+                <el-table-column label="当前审批人" width="120">
+                    <template #default="{ row }">{{ row.currentAuditorId ? nameOf(row.currentAuditorId) : '—' }}</template>
+                </el-table-column>
+                <el-table-column label="操作" width="90" align="center" fixed="right">
+                    <template #default="{ row }">
+                        <el-button link type="primary" @click="showDetail('resign', row)">查看</el-button>
+                    </template>
+                </el-table-column>
+            </el-table>
+            </div>
         </el-tab-pane>
 
     </el-tabs>
@@ -333,6 +377,14 @@
                         {{ detailRow.clockType === 'IN' ? '上班' : detailRow.clockType === 'OUT' ? '下班' : (detailRow.clockType || '—') }}
                     </el-tag>
                 </el-descriptions-item>
+            </template>
+            <template v-else-if="detailType === 'resign'">
+                <el-descriptions-item label="离职类型">
+                    <el-tag size="small" type="info">{{ resignTypeLabel(detailRow.resignType) }}</el-tag>
+                </el-descriptions-item>
+                <el-descriptions-item label="申请离职日期">{{ dt(detailRow.applyDate) }}</el-descriptions-item>
+                <el-descriptions-item label="期望离职日期">{{ dt(detailRow.expectLeaveDate) }}</el-descriptions-item>
+                <el-descriptions-item label="工作交接人">{{ detailRow.handoverPersonId ? nameOf(detailRow.handoverPersonId) : '—' }}</el-descriptions-item>
             </template>
             <template v-else-if="detailType === 'leave'">
                 <el-descriptions-item label="请假类型">
@@ -410,8 +462,8 @@
 
         <div class="ad-card">
             <div class="ad-card-top">
-                <div class="ad-type-badge" :class="detailType === 'trip' ? 'ad-type-trip' : (detailType === 'clock' ? 'ad-type-clock' : (detailType === 'leave' ? 'ad-type-leave' : 'ad-type-overtime'))">
-                    {{ detailType === 'trip' ? '出差申请' : (detailType === 'clock' ? '补卡申请' : (detailType === 'leave' ? '请假申请' : '加班申请')) }}
+                <div class="ad-type-badge" :class="auditTypeBadgeClass()">
+                    {{ auditTypeLabel() }}
                 </div>
                 <span class="ad-id">#{{ detailRow.id }}</span>
                 <el-tag size="small" type="warning" effect="dark" round>待审批</el-tag>
@@ -433,6 +485,28 @@
                 </div>
                 <div class="ad-info-item ad-info-full">
                     <div class="ad-info-label">补卡原因</div>
+                    <div class="ad-info-value reason">{{ detailRow.reason || '—' }}</div>
+                </div>
+            </div>
+            <div class="ad-info-grid" v-else-if="detailType === 'resign'">
+                <div class="ad-info-item">
+                    <div class="ad-info-label">申请人</div>
+                    <div class="ad-info-value">{{ nameOf(detailRow.userId) }}</div>
+                </div>
+                <div class="ad-info-item">
+                    <div class="ad-info-label">离职类型</div>
+                    <div class="ad-info-value highlight">{{ resignTypeLabel(detailRow.resignType) }}</div>
+                </div>
+                <div class="ad-info-item">
+                    <div class="ad-info-label">申请离职日期</div>
+                    <div class="ad-info-value">{{ dt(detailRow.applyDate) }}</div>
+                </div>
+                <div class="ad-info-item">
+                    <div class="ad-info-label">期望离职日期</div>
+                    <div class="ad-info-value">{{ dt(detailRow.expectLeaveDate) }}</div>
+                </div>
+                <div class="ad-info-item ad-info-full">
+                    <div class="ad-info-label">离职原因</div>
                     <div class="ad-info-value reason">{{ detailRow.reason || '—' }}</div>
                 </div>
             </div>
@@ -565,13 +639,13 @@
             const _defaultTab = (() => {
                 const params = new URLSearchParams(window.location.search);
                 const t = params.get('tab');
-                return ['overtime', 'trip', 'clock', 'leave'].includes(t) ? t : 'overtime';
+                return ['overtime', 'trip', 'clock', 'leave', 'resign'].includes(t) ? t : 'overtime';
             })();
             const activeTab = ref(_defaultTab);
             const statusFilter = ref('');
             const keyword = ref('');
-            const loading = reactive({ overtime: false, trip: false, clock: false, leave: false });
-            const data = reactive({ overtime: [], trip: [], clock: [], leave: [] });
+            const loading = reactive({ overtime: false, trip: false, clock: false, leave: false, resign: false });
+            const data = reactive({ overtime: [], trip: [], clock: [], leave: [], resign: [] });
             const userMap = ref({});
 
             const detailVisible = ref(false);
@@ -614,6 +688,20 @@
                 FUNERAL: '丧假', COMPENSATORY: '调休', OTHER: '其他'
             }[t] || t || '—');
 
+            const resignTypeLabel = (t) => ({
+                INITIATIVE: '主动离职', PASSIVE: '被动离职',
+                CONTRACT_EXPIRE: '合同到期', OTHER: '其他'
+            }[t] || t || '—');
+
+            const auditTypeLabel = () => {
+                const map = { overtime: '加班申请', trip: '出差申请', clock: '补卡申请', leave: '请假申请', resign: '离职申请' };
+                return map[detailType.value] || '申请';
+            };
+            const auditTypeBadgeClass = () => {
+                const map = { overtime: 'ad-type-overtime', trip: 'ad-type-trip', clock: 'ad-type-clock', leave: 'ad-type-leave', resign: 'ad-type-resign' };
+                return map[detailType.value] || 'ad-type-overtime';
+            };
+
             const nameOf = (userId) => {
                 if (userId == null) return '—';
                 const u = userMap.value[String(userId)];
@@ -649,7 +737,7 @@
             };
 
             const counts = computed(() => {
-                const all = _scopeListForNormalUser([...data.overtime, ...data.trip, ...data.clock, ...data.leave]);
+                const all = _scopeListForNormalUser([...data.overtime, ...data.trip, ...data.clock, ...data.leave, ...data.resign]);
                 const c = { pending: 0, approved: 0, rejected: 0, cancelled: 0, withdrawn: 0, total: all.length };
                 all.forEach(r => {
                     const k = statusOf(r.auditStatus).key;
@@ -740,23 +828,36 @@
                 }
             };
 
+            const loadResignation = async () => {
+                loading.resign = true;
+                try {
+                    const { data: res } = await axiosInstance.get('/admin/resignation/list');
+                    data.resign = (res.code === '200' && Array.isArray(res.data)) ? res.data : [];
+                } catch (e) {
+                    data.resign = [];
+                } finally {
+                    loading.resign = false;
+                }
+            };
+
             const onTabChange = (name) => {
                 if (name === 'overtime' && !data.overtime.length) loadOvertime();
                 if (name === 'trip' && !data.trip.length) loadTrips();
                 if (name === 'clock' && !data.clock.length) loadClockRepair();
                 if (name === 'leave' && !data.leave.length) loadLeave();
+                if (name === 'resign' && !data.resign.length) loadResignation();
             };
 
             const showDetail = async (type, row) => {
                 detailType.value = type;
                 detailRow.value = row;
-                const titles = { overtime: '加班申请详情', trip: '出差申请详情', clock: '补卡申请详情', leave: '请假申请详情' };
+                const titles = { overtime: '加班申请详情', trip: '出差申请详情', clock: '补卡申请详情', leave: '请假申请详情', resign: '离职申请详情' };
                 detailTitle.value = (titles[type] || '申请详情') + ' #' + row.id;
                 detailRecords.value = [];
                 auditRemark.value = '';
                 auditVisible.value = false;
                 try {
-                    const applyTypeMap = { overtime: 'OVERTIME', trip: 'TRIP', clock: 'CLOCK_REPAIR', leave: 'LEAVE' };
+                    const applyTypeMap = { overtime: 'OVERTIME', trip: 'TRIP', clock: 'CLOCK_REPAIR', leave: 'LEAVE', resign: 'RESIGNATION' };
                     const { data: res } = await axiosInstance.get('/approval/records', {
                         params: { applyType: applyTypeMap[type] || 'OVERTIME', applyId: row.id }
                     });
@@ -784,7 +885,7 @@
 
                 try {
                     const api = action === 'approve' ? '/approval/approve' : '/approval/reject';
-                    const applyTypeMap = { trip: 'TRIP', clock: 'CLOCK_REPAIR', leave: 'LEAVE' };
+                    const applyTypeMap = { trip: 'TRIP', clock: 'CLOCK_REPAIR', leave: 'LEAVE', resign: 'RESIGNATION' };
                     const applyType = applyTypeMap[detailType.value] || 'OVERTIME';
                     const body = {
                         applyType: applyType,
@@ -803,6 +904,7 @@
                         if (detailType.value === 'trip') await loadTrips();
                         else if (detailType.value === 'clock') await loadClockRepair();
                         else if (detailType.value === 'leave') await loadLeave();
+                        else if (detailType.value === 'resign') await loadResignation();
                         else await loadOvertime();
                     } else {
                         ElementPlus.ElMessage.error(res.message || '审批失败');
@@ -822,6 +924,7 @@
                 if (activeTab.value === 'trip') loadTrips();
                 else if (activeTab.value === 'clock') loadClockRepair();
                 else if (activeTab.value === 'leave') loadLeave();
+                else if (activeTab.value === 'resign') loadResignation();
                 else loadOvertime();
             });
 
@@ -831,9 +934,9 @@
                 detailIsPending, isCurrentUserAuditor,
                 auditVisible, auditRemark, auditForward, auditLoading,
                 isAdminHighest, currentUserRoleLabel,
-                leaveTypeLabel,
+                leaveTypeLabel, resignTypeLabel, auditTypeLabel, auditTypeBadgeClass,
                 statusOf, dt, nameOf, rowsOf, counts, actionLabelOf, timelineTypeOf,
-                loadOvertime, loadTrips, loadClockRepair, loadLeave, onTabChange,
+                loadOvertime, loadTrips, loadClockRepair, loadLeave, loadResignation, onTabChange,
                 showDetail, openAudit, submitAudit
             };
         }

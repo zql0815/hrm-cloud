@@ -28,6 +28,7 @@ public class AdminApprovalController {
     private final BusinessTripApplyMapper tripMapper;
     private final ClockRepairApplyMapper clockMapper;
     private final LeaveApplyMapper leaveMapper;
+    private final ResignationApplyMapper resignationMapper;
     private final ApprovalFlowRecordMapper recordMapper;
     private final SysUserRoleMapper userRoleMapper;
     private final SysRoleMapper roleMapper;
@@ -39,6 +40,7 @@ public class AdminApprovalController {
                                    BusinessTripApplyMapper tripMapper,
                                    ClockRepairApplyMapper clockMapper,
                                    LeaveApplyMapper leaveMapper,
+                                   ResignationApplyMapper resignationMapper,
                                    ApprovalFlowRecordMapper recordMapper,
                                    SysUserRoleMapper userRoleMapper,
                                    SysRoleMapper roleMapper,
@@ -49,6 +51,7 @@ public class AdminApprovalController {
         this.tripMapper = tripMapper;
         this.clockMapper = clockMapper;
         this.leaveMapper = leaveMapper;
+        this.resignationMapper = resignationMapper;
         this.recordMapper = recordMapper;
         this.userRoleMapper = userRoleMapper;
         this.roleMapper = roleMapper;
@@ -153,6 +156,7 @@ public class AdminApprovalController {
             case "TRIP": return "出差";
             case "LEAVE": return "请假";
             case "CLOCK_REPAIR": return "补卡";
+            case "RESIGNATION": return "离职";
             default: return "申请";
         }
     }
@@ -389,6 +393,16 @@ public class AdminApprovalController {
                 leaveMapper.update(l);
                 break;
             }
+            case "RESIGNATION": {
+                ResignationApply r = new ResignationApply();
+                r.setId(h.id);
+                r.setAuditStatus(status);
+                r.setCurrentAuditorId(currentAuditorId);
+                r.setCurrentNodeId(currentNodeId);
+                r.setAuditLevel(auditLevel);
+                resignationMapper.update(r);
+                break;
+            }
         }
     }
 
@@ -447,6 +461,18 @@ public class AdminApprovalController {
                 h.auditLevel = l.getAuditLevel();
                 h.startTime = l.getStartTime();
                 h.endTime = l.getEndTime();
+                return h;
+            }
+            case "RESIGNATION": {
+                ResignationApply r = resignationMapper.selectById(applyId);
+                if (r == null) return null;
+                ApplyHolder h = new ApplyHolder();
+                h.type = "RESIGNATION";
+                h.id = applyId;
+                h.userId = r.getUserId();
+                h.auditStatus = r.getAuditStatus();
+                h.currentAuditorId = r.getCurrentAuditorId();
+                h.auditLevel = r.getAuditLevel();
                 return h;
             }
             default: return null;
