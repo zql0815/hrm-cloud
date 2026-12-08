@@ -8,5 +8,5 @@ public interface SysUserScheduleService {
 
     void add(SysUserSchedule sysUserSchedule);
 
-    SysUserSchedule selectByUserAndDate(Long userId, LocalDate date);
+    SysUserSchedule selectByUserAndDate(Integer userId, LocalDate date);
 }

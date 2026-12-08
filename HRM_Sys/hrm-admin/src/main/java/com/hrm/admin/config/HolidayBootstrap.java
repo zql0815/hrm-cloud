@@ -23,15 +23,24 @@ public class HolidayBootstrap implements CommandLineRunner {
     @Override
     public void run(String... args) {
         int year = LocalDate.now().getYear();
+        loadYear(year);
+        loadYear(year + 1);
+    }
+
+    private void loadYear(int year) {
         List<HolidayPreset.Entry> entries = HolidayPreset.getYear(year);
         if (entries.isEmpty()) {
             log.info("[HolidayBootstrap] No preset for year {}", year);
             return;
         }
-        int inserted = 0, updated = 0;
+        int inserted = 0, updated = 0, skipped = 0;
         for (HolidayPreset.Entry e : entries) {
             SysWorkCalendar existing = mapper.selectByDateAndDept(e.date, e.deptId);
             if (existing != null) {
+                if (existing.getType() == HolidayPreset.TYPE_ADJUST_WORK) {
+                    skipped++;
+                    continue;
+                }
                 existing.setType(e.type);
                 existing.setRemark(e.remark);
                 mapper.update(existing);
@@ -46,6 +55,7 @@ public class HolidayBootstrap implements CommandLineRunner {
                 inserted++;
             }
         }
-        log.info("[HolidayBootstrap] {} holidays loaded: inserted={}, updated={}, total={}", year, inserted, updated, entries.size());
+        log.info("[HolidayBootstrap] {} holidays loaded: inserted={}, updated={}, skipped(madeup)={}, total={}",
+                year, inserted, updated, skipped, entries.size());
     }
 }

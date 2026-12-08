@@ -146,6 +146,8 @@
                 '/system/role': '/pages/sys/role.html',
                 '/system/dept': '/pages/sys/dept.html',
                 '/system/post': '/pages/sys/post.html',
+                '/system/schedule': '/pages/sys/schedule.html',
+                '/system/userSchedule': '/pages/sys/schedule.html',
                 '/emp/approval': '/pages/emp/approval.html',
                 '/emp/attendance': '/pages/emp/attendance.html',
                 '/system/file': '/pages/sys/file.html'
@@ -217,8 +219,17 @@
                     ]
                 },
                 {
+                    id: 'ext-schedule', menuName: '排班管理', path: '',
+                    children: [
+                        { id: 'ext-schedule-tpl', menuName: '排班模板', path: '/system/schedule' },
+                        { id: 'ext-user-schedule', menuName: '人员排班', path: '/system/userSchedule' }
+                    ]
+                },
+                {
                     id: 'ext-sys', menuName: '组织设置', path: '',
-                    children: [{ id: 'ext-post', menuName: '岗位管理', path: '/system/post' }]
+                    children: [
+                        { id: 'ext-post', menuName: '岗位管理', path: '/system/post' }
+                    ]
                 }
             ];
 
@@ -230,13 +241,30 @@
                     if (m.children) walk(m.children);
                 });
                 walk(out);
+                const findMenuByName = (arr, name) => {
+                    for (const m of arr) {
+                        if (m.menuName === name) return m;
+                        if (m.children) {
+                            const found = findMenuByName(m.children, name);
+                            if (found) return found;
+                        }
+                    }
+                    return null;
+                };
                 EXT_MENUS.forEach(ext => {
                     if (!ext.children) {
                         if (!paths.has(ext.path)) out.unshift(ext);
                         return;
                     }
                     const missing = ext.children.filter(c => !paths.has(c.path));
-                    if (missing.length) out.push({ ...ext, children: missing });
+                    if (!missing.length) return;
+                    const existingParent = findMenuByName(out, ext.menuName);
+                    if (existingParent) {
+                        if (!existingParent.children) existingParent.children = [];
+                        existingParent.children.push(...missing);
+                    } else {
+                        out.push({ ...ext, children: missing });
+                    }
                 });
                 return out;
             };

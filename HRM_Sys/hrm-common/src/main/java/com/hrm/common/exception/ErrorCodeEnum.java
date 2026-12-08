@@ -33,7 +33,14 @@ public enum ErrorCodeEnum {
     POST_NAME_EXISTS_IN_DEPT("514", "该部门下已存在同名岗位"),
     POST_HAS_USER("515", "岗位已有员工，无法删除"),
 
-    FILE_NOT_FOUND("516", "文件不存在");
+    FILE_NOT_FOUND("516", "文件不存在"),
+
+    SCHEDULE_NOT_FOUND("517", "排班模板不存在"),
+    SCHEDULE_NAME_EXISTS("518", "排班模板名称已存在"),
+    SCHEDULE_IN_USE("519", "该排班模板已被员工使用，无法删除"),
+
+    USER_SCHEDULE_CONFLICT("520", "排班时间区间冲突"),
+    USER_SCHEDULE_NOT_FOUND("521", "员工排班记录不存在");
 
     private String code;
     private String msg;

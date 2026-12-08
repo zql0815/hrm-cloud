@@ -40,7 +40,7 @@ public class AttendanceClockLogServiceImpl implements AttendanceClockLogService 
         }
 
         LocalDate date = log.getClockTime().toLocalDate();
-        SysUserSchedule userSchedule = sysUserScheduleService.selectByUserAndDate(log.getUserId(), date);
+        SysUserSchedule userSchedule = sysUserScheduleService.selectByUserAndDate(log.getUserId().intValue(), date);
         SysSchedule schedule = null;
         if (userSchedule != null) {
             schedule = sysScheduleService.selectById(userSchedule.getScheduleId());
@@ -142,7 +142,7 @@ public class AttendanceClockLogServiceImpl implements AttendanceClockLogService 
     }
 
     private void recalculateAttendance(Long userId, LocalDate date) {
-        SysUserSchedule userSchedule = sysUserScheduleService.selectByUserAndDate(userId, date);
+        SysUserSchedule userSchedule = sysUserScheduleService.selectByUserAndDate(userId.intValue(), date);
         if (userSchedule == null) {
             Attendance exist = attendanceService.getByUserAndDate(userId, date);
             if (exist != null && !"休息".equals(exist.getStatus())) {

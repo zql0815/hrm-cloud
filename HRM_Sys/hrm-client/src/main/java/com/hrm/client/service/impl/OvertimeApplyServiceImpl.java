@@ -189,7 +189,7 @@ public class OvertimeApplyServiceImpl implements OvertimeApplyService {
         LocalDate startDate = apply.getStartTime().toLocalDate();
         LocalTime startTime = apply.getStartTime().toLocalTime();
 
-        SysUserSchedule us = userScheduleService.selectByUserAndDate(apply.getUserId().longValue(), startDate);
+        SysUserSchedule us = userScheduleService.selectByUserAndDate(apply.getUserId(), startDate);
         if (us == null || us.getScheduleId() == null) return;
 
         SysSchedule schedule = scheduleMapper.selectById(us.getScheduleId());

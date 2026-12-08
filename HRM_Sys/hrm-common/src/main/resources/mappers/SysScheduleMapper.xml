@@ -3,12 +3,90 @@
         "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.hrm.common.mapper.SysScheduleMapper">
 
-    <select id="selectById" resultType="com.hrm.common.entity.SysSchedule">
-        SELECT * FROM sys_schedule WHERE id = #{id} AND is_deleted = 0
+    <resultMap id="BaseResultMap" type="com.hrm.common.entity.SysSchedule">
+        <id     column="id"               property="id"/>
+        <result column="schedule_name"     property="scheduleName"/>
+        <result column="start_time"       property="startTime"/>
+        <result column="end_time"         property="endTime"/>
+        <result column="lunch_start"      property="lunchStart"/>
+        <result column="lunch_end"        property="lunchEnd"/>
+        <result column="late_tolerance"   property="lateTolerance"/>
+        <result column="early_tolerance"  property="earlyTolerance"/>
+        <result column="need_clock"       property="needClock"/>
+        <result column="clock_times"      property="clockTimes"/>
+        <result column="create_time"      property="createTime"/>
+        <result column="update_time"      property="updateTime"/>
+        <result column="is_deleted"       property="isDeleted"/>
+    </resultMap>
+
+    <sql id="BaseColumn">
+        id, schedule_name, start_time, end_time, lunch_start, lunch_end,
+        late_tolerance, early_tolerance, need_clock, clock_times,
+        create_time, update_time, is_deleted
+    </sql>
+
+    <select id="selectById" resultMap="BaseResultMap">
+        SELECT <include refid="BaseColumn"/> FROM sys_schedule WHERE id = #{id} AND is_deleted = 0
     </select>
 
-    <select id="selectAll" resultType="com.hrm.common.entity.SysSchedule">
-        SELECT * FROM sys_schedule WHERE is_deleted = 0
+    <select id="selectAll" resultMap="BaseResultMap">
+        SELECT <include refid="BaseColumn"/> FROM sys_schedule WHERE is_deleted = 0 ORDER BY id ASC
+    </select>
+
+    <select id="selectList" resultMap="BaseResultMap">
+        SELECT <include refid="BaseColumn"/> FROM sys_schedule
+        <where>
+            is_deleted = 0
+            <if test="scheduleName != null and scheduleName != ''">
+                AND schedule_name LIKE CONCAT('%', #{scheduleName}, '%')
+            </if>
+        </where>
+        ORDER BY id ASC
+    </select>
+
+    <select id="selectByName" resultMap="BaseResultMap">
+        SELECT * FROM sys_schedule WHERE schedule_name = #{scheduleName} AND is_deleted = 0 LIMIT 1
+    </select>
+
+    <select id="selectByNameExcludeSelf" resultMap="BaseResultMap">
+        SELECT * FROM sys_schedule
+        WHERE schedule_name = #{scheduleName} AND is_deleted = 0 AND id != #{excludeId} LIMIT 1
+    </select>
+
+    <insert id="insert" parameterType="com.hrm.common.entity.SysSchedule" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO sys_schedule
+        (schedule_name, start_time, end_time, lunch_start, lunch_end,
+         late_tolerance, early_tolerance, need_clock, clock_times,
+         create_time, update_time, is_deleted)
+        VALUES
+        (#{scheduleName}, #{startTime}, #{endTime}, #{lunchStart}, #{lunchEnd},
+         #{lateTolerance}, #{earlyTolerance}, #{needClock}, #{clockTimes},
+         NOW(), NOW(), 0)
+    </insert>
+
+    <update id="update" parameterType="com.hrm.common.entity.SysSchedule">
+        UPDATE sys_schedule
+        <set>
+            <if test="scheduleName != null">schedule_name = #{scheduleName},</if>
+            <if test="startTime != null">start_time = #{startTime},</if>
+            <if test="endTime != null">end_time = #{endTime},</if>
+            <if test="lunchStart != null">lunch_start = #{lunchStart},</if>
+            <if test="lunchEnd != null">lunch_end = #{lunchEnd},</if>
+            <if test="lateTolerance != null">late_tolerance = #{lateTolerance},</if>
+            <if test="earlyTolerance != null">early_tolerance = #{earlyTolerance},</if>
+            <if test="needClock != null">need_clock = #{needClock},</if>
+            <if test="clockTimes != null">clock_times = #{clockTimes},</if>
+            update_time = NOW()
+        </set>
+        WHERE id = #{id}
+    </update>
+
+    <update id="softDeleteById">
+        UPDATE sys_schedule SET is_deleted = 1, update_time = NOW() WHERE id = #{id}
+    </update>
+
+    <select id="countUserScheduleByScheduleId" resultType="int">
+        SELECT COUNT(*) FROM sys_user_schedule WHERE schedule_id = #{scheduleId}
     </select>
 
 </mapper>

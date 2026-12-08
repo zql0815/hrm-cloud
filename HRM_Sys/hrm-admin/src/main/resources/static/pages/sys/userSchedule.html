@@ -1,0 +1,465 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>人员排班管理</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="stylesheet" href="https://unpkg.com/element-plus/dist/index.css">
+    <style>
+        body { margin: 0; font-family: "Microsoft YaHei", sans-serif; background: #fff; }
+        .page-wrap { padding: 4px; }
+        .toolbar { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 12px; flex-wrap: wrap; gap: 12px; }
+        .search-form { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+        .search-form .el-form-item { margin-bottom: 0; margin-right: 0; }
+        .table-wrap { margin-top: 12px; }
+        .pager { margin-top: 16px; display: flex; justify-content: flex-end; }
+        .cal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+        .cal-year-month { font-size: 18px; font-weight: bold; }
+        .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; }
+        .cal-day-label { text-align: center; font-weight: bold; padding: 8px 0; background: #f5f7fa; color: #606266; font-size: 13px; }
+        .cal-day-cell { min-height: 50px; border: 1px solid #ebeef5; padding: 4px; background: #fff; font-size: 12px; }
+        .cal-day-cell.other-month { background: #fafafa; color: #c0c4cc; }
+        .cal-day-cell.today { border: 2px solid #409eff; }
+        .cal-day-num { font-weight: bold; margin-bottom: 2px; }
+        .shift-tag { display: inline-block; padding: 1px 5px; border-radius: 3px; font-size: 11px; margin: 1px 0; cursor: pointer; }
+        .sc-0 { background: #ecf5ff; color: #409eff; border: 1px solid #b3d8ff; }
+        .sc-1 { background: #f0f9eb; color: #67c23a; border: 1px solid #c2e7b0; }
+        .sc-2 { background: #fdf6ec; color: #e6a23c; border: 1px solid #f5dab1; }
+        .sc-3 { background: #fef0f0; color: #f56c6c; border: 1px solid #fbc4c4; }
+        .sc-4 { background: #f4f4f5; color: #909399; border: 1px solid #d3d4d6; }
+    </style>
+    <link rel="stylesheet" href="/css/admin.css">
+</head>
+<body>
+<div id="app" class="page-wrap">
+    <h2 class="adm-title">人员排班管理</h2>
+    <p class="adm-sub">为员工分配班次，支持单人排班和按部门/岗位批量排班。排完直接生效。</p>
+
+    <el-tabs v-model="activeTab">
+        <el-tab-pane label="排班列表" name="list">
+            <div class="toolbar">
+                <el-form :model="searchForm" inline class="search-form">
+                    <el-form-item label="员工ID">
+                        <el-input-number v-model="searchForm.userId" :min="0" controls-position="right" placeholder="员工ID" @change="loadList" style="width:140px"></el-input-number>
+                    </el-form-item>
+                    <el-form-item label="部门">
+                        <el-select v-model="searchForm.deptId" placeholder="全部" clearable @change="loadList" style="width:180px">
+                            <el-option v-for="d in deptList" :key="d.id" :label="d.deptName" :value="d.id"></el-option>
+                        </el-select>
+                    </el-form-item>
+                    <el-form-item label="班次">
+                        <el-select v-model="searchForm.scheduleId" placeholder="全部" clearable @change="loadList" style="width:180px">
+                            <el-option v-for="s in scheduleOptions" :key="s.id" :label="s.scheduleName" :value="s.id"></el-option>
+                        </el-select>
+                    </el-form-item>
+                    <el-form-item>
+                        <el-button type="primary" @click="loadList">查询</el-button>
+                        <el-button @click="resetSearch">重置</el-button>
+                    </el-form-item>
+                </el-form>
+                <div>
+                    <el-button type="primary" @click="openSingleDialog">+ 单人排班</el-button>
+                    <el-button type="success" @click="openBatchDialog">⚡ 批量排班</el-button>
+                </div>
+            </div>
+
+            <div class="table-wrap">
+            <el-table :data="list" v-loading="loading" border stripe>
+                <el-table-column prop="id" label="ID" width="70" align="center"></el-table-column>
+                <el-table-column label="员工ID" width="100" align="center">{{ row.userId }}</el-table-column>
+                <el-table-column label="班次" width="200">
+                    <template #default="scope">
+                        <el-tag v-if="scope.row.scheduleId" size="small">{{ getScheduleName(scope.row.scheduleId) }}</el-tag>
+                        <span v-else>-</span>
+                    </template>
+                </el-table-column>
+                <el-table-column prop="effectiveDate" label="生效日期" width="130"></el-table-column>
+                <el-table-column label="失效日期" width="130">
+                    <template #default="scope">{{ scope.row.expireDate || '长期有效' }}</template>
+                </el-table-column>
+                <el-table-column prop="createTime" label="创建时间" width="170"></el-table-column>
+                <el-table-column label="操作" width="160" fixed="right" align="center">
+                    <template #default="scope">
+                        <el-button type="primary" size="small" link @click="openEditDialog(scope.row)">编辑</el-button>
+                        <el-button type="danger" size="small" link @click="handleDelete(scope.row)">删除</el-button>
+                    </template>
+                </el-table-column>
+            </el-table>
+
+            <div class="pager">
+                <el-pagination v-model:current-page="pageNum" v-model:page-size="pageSize"
+                    :page-sizes="[10, 20, 50]" :total="total"
+                    layout="total, sizes, prev, pager, next, jumper" background
+                    @size-change="loadList" @current-change="loadList">
+                </el-pagination>
+            </div>
+            </div>
+        </el-tab-pane>
+
+        <el-tab-pane label="日历视图" name="calendar">
+            <div class="cal-header">
+                <div>
+                    <el-select v-model="calFilter.userId" placeholder="选择员工" clearable style="width:220px;margin-right:10px" filterable>
+                        <el-option v-for="u in userOptions" :key="u.id" :label="u.realName + ' (' + u.id + ')'" :value="u.id"></el-option>
+                    </el-select>
+                    <el-button type="primary" size="small" @click="loadCalendar">刷新</el-button>
+                </div>
+                <div style="display:flex;align-items:center;gap:10px">
+                    <el-button size="small" @click="prevMonth">‹ 上月</el-button>
+                    <span class="cal-year-month">{{ calYear }}年{{ calMonth }}月</span>
+                    <el-button size="small" @click="nextMonth">下月 ›</el-button>
+                </div>
+            </div>
+
+            <div class="cal-grid">
+                <div class="cal-day-label" v-for="w in weekDays" :key="w">{{ w }}</div>
+                <div v-for="(cell, idx) in calendarCells" :key="idx"
+                    class="cal-day-cell"
+                    :class="{ 'other-month': !cell.currentMonth, 'today': cell.isToday }">
+                    <div class="cal-day-num">{{ cell.day }}</div>
+                    <template v-if="cell.schedules && cell.schedules.length">
+                        <span v-for="s in cell.schedules" :key="s.id"
+                            class="shift-tag" :class="'sc-' + (colorOf(s.scheduleId))"
+                            :title="getScheduleName(s.scheduleId)"
+                            @click="openEditDialog(s)">{{ getScheduleName(s.scheduleId) }}</span>
+                    </template>
+                </div>
+            </div>
+        </el-tab-pane>
+    </el-tabs>
+
+    <el-dialog v-model="singleDialogVisible" :title="singleDialogTitle" width="480px" destroy-on-close>
+        <el-form :model="form" :rules="singleFormRules" ref="singleFormRef" label-width="100px">
+            <el-form-item label="员工" prop="userId">
+                <el-select v-model="form.userId" placeholder="请选择员工" filterable style="width:100%">
+                    <el-option v-for="u in userOptions" :key="u.id" :label="u.realName + ' (' + u.id + ')'" :value="u.id"></el-option>
+                </el-select>
+            </el-form-item>
+            <el-form-item label="班次" prop="scheduleId">
+                <el-select v-model="form.scheduleId" placeholder="请选择班次" style="width:100%">
+                    <el-option v-for="s in scheduleOptions" :key="s.id" :label="s.scheduleName" :value="s.id"></el-option>
+                </el-select>
+            </el-form-item>
+            <el-form-item label="生效日期" prop="effectiveDate">
+                <el-date-picker v-model="form.effectiveDate" type="date" value-format="YYYY-MM-DD" placeholder="选择日期" style="width:100%"></el-date-picker>
+            </el-form-item>
+            <el-form-item label="失效日期">
+                <el-date-picker v-model="form.expireDate" type="date" value-format="YYYY-MM-DD" placeholder="不填=长期有效" style="width:100%"></el-date-picker>
+            </el-form-item>
+        </el-form>
+        <template #footer>
+            <el-button @click="singleDialogVisible = false">取消</el-button>
+            <el-button type="primary" :loading="submitLoading" @click="submitSingle">确定</el-button>
+        </template>
+    </el-dialog>
+
+    <el-dialog v-model="batchDialogVisible" title="批量排班" width="560px" destroy-on-close>
+        <el-form :model="batchForm" :rules="batchFormRules" ref="batchFormRef" label-width="110px">
+            <el-form-item label="班次" prop="scheduleId">
+                <el-select v-model="batchForm.scheduleId" placeholder="请选择班次" style="width:100%">
+                    <el-option v-for="s in scheduleOptions" :key="s.id" :label="s.scheduleName" :value="s.id"></el-option>
+                </el-select>
+            </el-form-item>
+            <el-form-item label="生效日期" prop="effectiveDate">
+                <el-date-picker v-model="batchForm.effectiveDate" type="date" value-format="YYYY-MM-DD" placeholder="选择日期" style="width:100%"></el-date-picker>
+            </el-form-item>
+            <el-form-item label="失效日期">
+                <el-date-picker v-model="batchForm.expireDate" type="date" value-format="YYYY-MM-DD" placeholder="不填=长期有效" style="width:100%"></el-date-picker>
+            </el-form-item>
+            <el-divider content-position="left">选择范围（可叠加）</el-divider>
+            <el-form-item label="指定员工">
+                <el-select v-model="batchForm.userIds" multiple filterable placeholder="可选，勾选具体员工" style="width:100%">
+                    <el-option v-for="u in userOptions" :key="u.id" :label="u.realName + ' (' + u.id + ')'" :value="u.id"></el-option>
+                </el-select>
+            </el-form-item>
+            <el-form-item label="按部门">
+                <el-select v-model="batchForm.deptId" placeholder="可选，选择部门" clearable style="width:100%">
+                    <el-option v-for="d in deptList" :key="d.id" :label="d.deptName" :value="d.id"></el-option>
+                </el-select>
+            </el-form-item>
+            <el-form-item label="按岗位">
+                <el-select v-model="batchForm.postId" placeholder="可选，选择岗位" clearable style="width:100%">
+                    <el-option v-for="p in postList" :key="p.id" :label="p.postName" :value="p.id"></el-option>
+                </el-select>
+            </el-form-item>
+        </el-form>
+        <template #footer>
+            <el-button @click="batchDialogVisible = false">取消</el-button>
+            <el-button type="primary" :loading="submitLoading" @click="submitBatch">确定批量分配</el-button>
+        </template>
+    </el-dialog>
+</div>
+
+<script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+<script src="https://unpkg.com/element-plus"></script>
+<script src="https://unpkg.com/axios/dist/axios.min.js"></script>
+<script>
+    const { createApp, ref, reactive, computed, onMounted, nextTick, watch } = Vue;
+    const WEEK_DAYS = ['日', '一', '二', '三', '四', '五', '六'];
+
+    createApp({
+        setup() {
+            const axiosInstance = axios.create({
+                headers: { token: localStorage.getItem('token') || '' }
+            });
+
+            const activeTab = ref('list');
+            const loading = ref(false);
+            const list = ref([]);
+            const pageNum = ref(1);
+            const pageSize = ref(10);
+            const total = ref(0);
+
+            const searchForm = reactive({ userId: null, deptId: null, scheduleId: null });
+
+            const scheduleOptions = ref([]);
+            const userOptions = ref([]);
+            const deptList = ref([]);
+            const postList = ref([]);
+            const scheduleNameMap = ref({});
+
+            const singleDialogVisible = ref(false);
+            const batchDialogVisible = ref(false);
+            const singleDialogTitle = ref('单人排班');
+            const submitLoading = ref(false);
+            const singleFormRef = ref(null);
+            const batchFormRef = ref(null);
+
+            const form = reactive({ id: null, userId: null, scheduleId: null, effectiveDate: '', expireDate: '' });
+            const batchForm = reactive({ scheduleId: null, effectiveDate: '', expireDate: '', userIds: [], deptId: null, postId: null });
+
+            const singleFormRules = {
+                userId: [{ required: true, message: '请选择员工', trigger: 'change' }],
+                scheduleId: [{ required: true, message: '请选择班次', trigger: 'change' }],
+                effectiveDate: [{ required: true, message: '请选择生效日期', trigger: 'change' }]
+            };
+            const batchFormRules = {
+                scheduleId: [{ required: true, message: '请选择班次', trigger: 'change' }],
+                effectiveDate: [{ required: true, message: '请选择生效日期', trigger: 'change' }]
+            };
+
+            const loadScheduleOptions = async () => {
+                try {
+                    const { data } = await axiosInstance.get('/system/schedule/all');
+                    if (data.code === '200') {
+                        scheduleOptions.value = data.data || [];
+                        const map = {};
+                        scheduleOptions.value.forEach(s => { map[s.id] = s.scheduleName; });
+                        scheduleNameMap.value = map;
+                    }
+                } catch (e) {}
+            };
+
+            const loadUserOptions = async () => {
+                try {
+                    const { data } = await axiosInstance.get('/system/user/list', { params: { pageNum: 1, pageSize: 500 } });
+                    if (data.code === '200') userOptions.value = data.data.list || [];
+                } catch (e) {}
+            };
+
+            const loadDeptList = async () => {
+                try {
+                    const { data } = await axiosInstance.get('/system/dept/list');
+                    if (data.code === '200') deptList.value = data.data || [];
+                } catch (e) {}
+            };
+
+            const loadPostList = async () => {
+                try {
+                    const { data } = await axiosInstance.get('/system/post/list');
+                    if (data.code === '200') postList.value = data.data || [];
+                } catch (e) {}
+            };
+
+            const loadList = async () => {
+                loading.value = true;
+                try {
+                    const { data } = await axiosInstance.get('/system/userSchedule/list', {
+                        params: {
+                            pageNum: pageNum.value, pageSize: pageSize.value,
+                            userId: searchForm.userId, deptId: searchForm.deptId, scheduleId: searchForm.scheduleId
+                        }
+                    });
+                    if (data.code === '200') {
+                        list.value = data.data.list || [];
+                        total.value = data.data.total || 0;
+                    } else {
+                        ElementPlus.ElMessage.error(data.message || '查询失败');
+                    }
+                } catch (e) {
+                    ElementPlus.ElMessage.error('请求失败');
+                } finally { loading.value = false; }
+            };
+
+            const resetSearch = () => {
+                Object.assign(searchForm, { userId: null, deptId: null, scheduleId: null });
+                pageNum.value = 1;
+                loadList();
+            };
+
+            const getScheduleName = (id) => scheduleNameMap.value[id] || '班次#' + id;
+            const colorOf = (id) => {
+                const ids = scheduleOptions.value.map(s => s.id);
+                const idx = ids.indexOf(id);
+                return idx >= 0 ? idx % 5 : 4;
+            };
+
+            const openSingleDialog = () => {
+                singleDialogTitle.value = '单人排班';
+                Object.assign(form, { id: null, userId: null, scheduleId: null, effectiveDate: '', expireDate: '' });
+                singleDialogVisible.value = true;
+                nextTick(() => singleFormRef.value?.clearValidate());
+            };
+
+            const openEditDialog = async (row) => {
+                try {
+                    const { data } = await axiosInstance.get('/system/userSchedule/' + row.id);
+                    if (data.code === '200') {
+                        const s = data.data;
+                        Object.assign(form, { id: s.id, userId: s.userId, scheduleId: s.scheduleId, effectiveDate: s.effectiveDate, expireDate: s.expireDate || '' });
+                        singleDialogTitle.value = '编辑排班';
+                        singleDialogVisible.value = true;
+                        nextTick(() => singleFormRef.value?.clearValidate());
+                    }
+                } catch (e) { ElementPlus.ElMessage.error('获取详情失败'); }
+            };
+
+            const submitSingle = async () => {
+                if (!singleFormRef.value) return;
+                await singleFormRef.value.validate(async (valid) => {
+                    if (!valid) return;
+                    submitLoading.value = true;
+                    try {
+                        const payload = { ...form };
+                        const url = payload.id ? '/system/userSchedule' : '/system/userSchedule';
+                        const method = payload.id ? 'put' : 'post';
+                        const { data } = await axiosInstance[method](url, payload);
+                        if (data.code === '200') {
+                            ElementPlus.ElMessage.success(payload.id ? '修改成功' : '排班成功');
+                            singleDialogVisible.value = false;
+                            activeTab.value === 'list' ? loadList() : loadCalendar();
+                        } else {
+                            ElementPlus.ElMessage.error(data.message || '操作失败');
+                        }
+                    } catch (e) { ElementPlus.ElMessage.error('请求失败'); }
+                    finally { submitLoading.value = false; }
+                });
+            };
+
+            const openBatchDialog = () => {
+                Object.assign(batchForm, { scheduleId: null, effectiveDate: '', expireDate: '', userIds: [], deptId: null, postId: null });
+                batchDialogVisible.value = true;
+                nextTick(() => batchFormRef.value?.clearValidate());
+            };
+
+            const submitBatch = async () => {
+                if (!batchFormRef.value) return;
+                await batchFormRef.value.validate(async (valid) => {
+                    if (!valid) return;
+                    submitLoading.value = true;
+                    try {
+                        const payload = { ...batchForm };
+                        if (payload.expireDate === '') payload.expireDate = null;
+                        const { data } = await axiosInstance.post('/system/userSchedule/batch', payload);
+                        if (data.code === '200') {
+                            ElementPlus.ElMessage.success('批量排班成功');
+                            batchDialogVisible.value = false;
+                            loadList();
+                        } else {
+                            ElementPlus.ElMessage.error(data.message || '批量排班失败');
+                        }
+                    } catch (e) { ElementPlus.ElMessage.error('请求失败'); }
+                    finally { submitLoading.value = false; }
+                });
+            };
+
+            const handleDelete = (row) => {
+                ElementPlus.ElMessageBox.confirm('确定要删除该排班记录吗？', '删除确认',
+                    { confirmButtonText: '确定删除', cancelButtonText: '取消', type: 'warning' })
+                .then(async () => {
+                    try {
+                        const { data } = await axiosInstance.delete('/system/userSchedule/' + row.id);
+                        if (data.code === '200') {
+                            ElementPlus.ElMessage.success('删除成功');
+                            activeTab.value === 'list' ? loadList() : loadCalendar();
+                        } else {
+                            ElementPlus.ElMessage.error(data.message || '删除失败');
+                        }
+                    } catch (e) { ElementPlus.ElMessage.error('请求失败'); }
+                }).catch(() => {});
+            };
+
+            const weekDays = WEEK_DAYS;
+            const now = new Date();
+            const calYear = ref(now.getFullYear());
+            const calMonth = ref(now.getMonth() + 1);
+            const calFilter = reactive({ userId: null });
+            const calData = ref([]);
+
+            const calendarCells = computed(() => {
+                const y = calYear.value, m = calMonth.value;
+                const firstDay = new Date(y, m - 1, 1);
+                const lastDay = new Date(y, m, 0);
+                const startOffset = firstDay.getDay();
+                const totalDays = lastDay.getDate();
+                const prevLast = new Date(y, m - 1, 0).getDate();
+                const cells = [];
+                const todayStr = now.toISOString().slice(0, 10);
+                for (let i = startOffset - 1; i >= 0; i--) {
+                    cells.push({ day: prevLast - i, currentMonth: false, isToday: false, schedules: [] });
+                }
+                for (let d = 1; d <= totalDays; d++) {
+                    const dateStr = `${y}-${String(m).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+                    const schedules = calData.value.filter(s => {
+                        const eff = s.effectiveDate;
+                        const exp = s.expireDate || '2099-12-31';
+                        return eff <= dateStr && exp >= dateStr;
+                    });
+                    cells.push({ day: d, currentMonth: true, isToday: dateStr === todayStr, schedules });
+                }
+                const total = cells.length;
+                const fill = total % 7 === 0 ? 0 : 7 - (total % 7);
+                for (let i = 1; i <= fill; i++) cells.push({ day: i, currentMonth: false, isToday: false, schedules: [] });
+                return cells;
+            });
+
+            const prevMonth = () => { if (calMonth.value === 1) { calMonth.value = 12; calYear.value--; } else calMonth.value--; loadCalendar(); };
+            const nextMonth = () => { if (calMonth.value === 12) { calMonth.value = 1; calYear.value++; } else calMonth.value++; loadCalendar(); };
+
+            const loadCalendar = async () => {
+                if (!calFilter.userId) { calData.value = []; return; }
+                try {
+                    const start = `${calYear.value}-${String(calMonth.value).padStart(2,'0')}-01`;
+                    let em = calMonth.value + 1, ey = calYear.value;
+                    if (em > 12) { em = 1; ey++; }
+                    const end = `${ey}-${String(em).padStart(2,'0')}-01`;
+                    const { data } = await axiosInstance.get('/system/userSchedule/range', {
+                        params: { userId: calFilter.userId, startDate: start, endDate: end }
+                    });
+                    if (data.code === '200') calData.value = data.data || [];
+                } catch (e) { ElementPlus.ElMessage.error('加载日历数据失败'); }
+            };
+
+            watch(() => activeTab.value, (v) => { if (v === 'list') loadList(); });
+
+            onMounted(async () => {
+                await Promise.all([loadScheduleOptions(), loadUserOptions(), loadDeptList(), loadPostList()]);
+                loadList();
+            });
+
+            return {
+                activeTab, loading, list, pageNum, pageSize, total, searchForm,
+                scheduleOptions, userOptions, deptList, postList,
+                singleDialogVisible, batchDialogVisible, singleDialogTitle, submitLoading,
+                singleFormRef, batchFormRef, form, batchForm, singleFormRules, batchFormRules,
+                weekDays, calYear, calMonth, calFilter, calendarCells,
+                loadList, resetSearch, getScheduleName,
+                openSingleDialog, openEditDialog, submitSingle,
+                openBatchDialog, submitBatch, handleDelete,
+                prevMonth, nextMonth, loadCalendar
+            };
+        }
+    }).use(ElementPlus).mount('#app');
+</script>
+</body>
+</html>

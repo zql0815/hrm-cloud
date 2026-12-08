@@ -85,12 +85,12 @@ public class SysUserServiceImpl implements SysUserService {
         sysUser.setFormalDate(LocalDate.now().plusMonths(3));
         sysUserMapper.insert(sysUser);
 
-        Long userId = Long.valueOf(sysUser.getId());
+        Integer userId = sysUser.getId();
 
         SysRole empRole = sysRoleMapper.selectByRoleKey(GlobalConstant.ROLE_KEY_EMP);
         if (empRole != null) {
             SysUserRole userRole = new SysUserRole();
-            userRole.setUserId(userId);
+            userRole.setUserId(Long.valueOf(userId));
             userRole.setRoleId(empRole.getId());
             sysUserRoleMapper.insert(userRole);
         }

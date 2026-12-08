@@ -67,7 +67,7 @@ public class AttendanceServiceImpl implements AttendanceService {
             }
         }
 
-        SysUserSchedule userSched = sysUserScheduleMapper.selectByUserAndDate(userId, date);
+        SysUserSchedule userSched = sysUserScheduleMapper.selectByUserAndDate(userId.intValue(), date);
         if (userSched == null) {
             attendanceMapper.deleteByUserAndDate(userId, date);
             return;
