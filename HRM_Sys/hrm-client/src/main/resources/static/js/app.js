@@ -1559,7 +1559,7 @@
                         userId: Number(this.userId),
                         title: f.title || (f.resignType + '申请'),
                         resignType: f.resignType,
-                        applyDate: f.applyDate || new Date().toISOString().slice(0, 10),
+                        applyDate: f.applyDate || ymd(new Date()),
                         expectLeaveDate: f.expectLeaveDate,
                         reason: f.reason
                     };
@@ -1736,7 +1736,7 @@
                         userId: Number(this.userId),
                         title: f.title || (f.resignType + '申请'),
                         resignType: f.resignType,
-                        applyDate: f.applyDate || new Date().toISOString().slice(0, 10),
+                        applyDate: f.applyDate || ymd(new Date()),
                         expectLeaveDate: f.expectLeaveDate,
                         reason: f.reason
                     };
