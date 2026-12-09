@@ -517,15 +517,20 @@
                 const scopeName = Number(scope.value) === 0
                     ? '全公司'
                     : ((deptOptions.value.find(d => Number(d.id) === Number(scope.value)) || {}).deptName || '本部门');
-                const tip = pubStatus.value.published
-                    ? '当前员工端生效的是 ' + (pubStatus.value.publishTime || '上一次') + ' 的版本，重新发布会覆盖它。'
-                    : '本月还没有发布过，员工端暂时看不到这些调整。';
+                const head = '「' + scopeName + '」' + yearText.value + ' 年 ' + monthText.value + ' 月排班：' +
+                    s.work + ' 个工作日、' + s.rest + ' 个休息日、' + s.holiday + ' 个法定节假日、' + s.adjust + ' 个调休上班。';
+                const lastTime = pubStatus.value.publishTime || '上一次';
+                let msg;
+                if (!pubStatus.value.published) {
+                    msg = '即将发布' + head + '本月还没发布过，员工端暂时看不到这些调整。';
+                } else if (pubStatus.value.dirty) {
+                    msg = '即将发布' + head + '员工端现在生效的是 ' + lastTime + ' 的版本，发布后会被覆盖。';
+                } else {
+                    msg = head + '这份排班和 ' + lastTime + ' 已发布的版本完全一致，没有需要发布的变化。';
+                }
                 try {
-                    await ElementPlus.ElMessageBox.confirm(
-                        '即将发布「' + scopeName + '」' + yearText.value + ' 年 ' + monthText.value + ' 月排班：' +
-                        s.work + ' 个工作日、' + s.rest + ' 个休息日、' + s.holiday + ' 个法定节假日、' + s.adjust + ' 个调休上班。' + tip,
-                        '发布排班',
-                        { confirmButtonText: '确认发布', cancelButtonText: '再改改' }
+                    await ElementPlus.ElMessageBox.confirm(msg, '发布排班',
+                        { confirmButtonText: pubStatus.value.published && !pubStatus.value.dirty ? '仍然发布' : '确认发布', cancelButtonText: '再改改' }
                     );
                 } catch (e) { return; }
                 publishing.value = true;
@@ -534,7 +539,8 @@
                         params: { yearMonth: calMonth.value, deptId: scope.value }
                     });
                     await load();
-                    ElementPlus.ElMessage.success('已发布，' + (r && r.days != null ? r.days + ' 天排班已生效' : '员工端已更新'));
+                    const t = r && r.publishTime ? r.publishTime.slice(5) : '';
+                    ElementPlus.ElMessage.success('已发布' + (t ? ' · ' + t : '') + '，员工端已同步');
                 } catch (e) {
                     ElementPlus.ElMessage.error(e.message || '发布失败');
                 } finally {
