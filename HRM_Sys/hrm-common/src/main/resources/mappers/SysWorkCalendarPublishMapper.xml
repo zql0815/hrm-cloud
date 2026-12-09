@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.hrm.common.mapper.SysWorkCalendarPublishMapper">
+
+    <resultMap id="publishMap" type="com.hrm.common.entity.SysWorkCalendarPublish">
+        <id column="id" property="id"/>
+        <result column="calendar_month" property="calendarMonth"/>
+        <result column="dept_id" property="deptId"/>
+        <result column="snapshot" property="snapshot"/>
+        <result column="publish_by" property="publishBy"/>
+        <result column="publish_time" property="publishTime"/>
+    </resultMap>
+
+    <select id="selectByMonthAndDept" resultMap="publishMap">
+        SELECT id, calendar_month, dept_id, snapshot, publish_by, publish_time
+        FROM sys_work_calendar_publish
+        WHERE calendar_month = #{calendarMonth}
+          AND dept_id = #{deptId}
+        LIMIT 1
+    </select>
+
+    <insert id="insert" parameterType="com.hrm.common.entity.SysWorkCalendarPublish"
+            useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO sys_work_calendar_publish (calendar_month, dept_id, snapshot, publish_by, publish_time)
+        VALUES (#{calendarMonth}, #{deptId}, #{snapshot}, #{publishBy}, NOW())
+    </insert>
+
+    <update id="update" parameterType="com.hrm.common.entity.SysWorkCalendarPublish">
+        UPDATE sys_work_calendar_publish
+        SET snapshot     = #{snapshot},
+            publish_by   = #{publishBy},
+            publish_time = NOW()
+        WHERE calendar_month = #{calendarMonth}
+          AND dept_id = #{deptId}
+    </update>
+
+</mapper>

@@ -1,13 +1,13 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="zh-CN">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>HRM · 员工门户</title>
-    <link rel="stylesheet" href="/css/portal.css?v=20261207f">
+    <link rel="stylesheet" href="/css/portal.css?v=20261209j">
     <script src="/vendor/vue.global.prod.js"></script>
     <script src="/vendor/axios.min.js"></script>
-    <script src="/js/api.js?v=20261207f"></script>
+    <script src="/js/api.js?v=20261209j"></script>
 </head>
 <body>
 <div id="app" v-cloak :class="{ introing: introIng }">
@@ -458,7 +458,7 @@
 
                     <div class="att-body">
                         <!-- 四个数字：本月有考勤才显示 -->
-                        <div class="att-kpi" v-if="monthDays.length">
+                        <div class="att-kpi" v-if="monthDays.length && isCurMonth">
                             <div class="att-kpi-item">
                                 <div class="att-kpi-val">{{ attendDays }}<small>天</small></div>
                                 <div class="att-kpi-label">出勤</div>
@@ -518,7 +518,7 @@
                         </div>
 
                         <!-- 异常清单 -->
-                        <div class="att-alert" v-if="monthDays.length">
+                        <div class="att-alert" v-if="monthDays.length && isCurMonth">
                             <div class="att-alert-cap">本月异常</div>
                             <div v-if="attAlerts.length">
                                 <div class="att-alert-item" v-for="(a, i) in attAlerts" :key="'aa' + i">
@@ -532,7 +532,7 @@
                         </div>
 
                         <!-- 折叠明细 -->
-                        <div class="att-fold" v-if="monthDays.length">
+                        <div class="att-fold" v-if="monthDays.length && isCurMonth">
                             <button class="att-fold-btn" @click="attOpen = !attOpen">
                                 <span>{{ attOpen ? '收起明细' : '展开全部 ' + monthDays.length + ' 条记录' }}</span>
                                 <svg viewBox="0 0 24 24" :class="{ up: attOpen }">
@@ -926,8 +926,33 @@
     <div class="toast-wrap">
         <div v-for="(t, i) in toasts" :key="'t' + i" class="toast" :class="t.kind">{{ t.msg }}</div>
     </div>
+
+    <!-- ==================== 公告弹窗 ==================== -->
+    <div class="notice-popup-mask" v-if="noticePopup" @click.self="noticePopup = null">
+        <div class="notice-popup">
+            <div class="notice-popup-head">
+                <div class="notice-popup-badge">
+                    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l18-5v12L3 14v-3z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/></svg>
+                </div>
+                <div class="notice-popup-info">
+                    <div class="notice-popup-tag">{{ noticePopup.tag || '系统公告' }}</div>
+                    <div class="notice-popup-title">{{ noticePopup.title }}</div>
+                </div>
+                <button class="notice-popup-close" @click="noticePopup = null">
+                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                </button>
+            </div>
+            <div class="notice-popup-body">
+                <div class="notice-popup-content">{{ noticePopup.content }}</div>
+            </div>
+            <div class="notice-popup-foot">
+                <button class="notice-popup-btn-cancel" @click="noticePopup = null">稍后查看</button>
+                <button class="notice-popup-btn-ok" @click="noticePopup = null">我已阅读</button>
+            </div>
+        </div>
+    </div>
 </div>
 
-<script src="/js/app.js?v=20261207f"></script>
+<script src="/js/app.js?v=20261209j"></script>
 </body>
 </html>

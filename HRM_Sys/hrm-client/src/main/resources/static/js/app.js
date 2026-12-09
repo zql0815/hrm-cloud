@@ -77,7 +77,12 @@
                 monthSummary: {},
                 attOpen: false,
 
-
+                calMonth: (function () {
+                    var d = new Date();
+                    return d.getFullYear() + '-' + pad(d.getMonth() + 1);
+                })(),
+                calRecords: [],
+                calLoading: false,
 
                 nowTick: Date.now(),
 
@@ -332,6 +337,10 @@
                     });
                 }
                 return cells;
+            },
+            isCurMonth: function () {
+                var now = new Date(this.nowTick);
+                return this.calMonth === (now.getFullYear() + '-' + pad(now.getMonth() + 1));
             },
             calStats: function () {
                 var work = 0, rest = 0, holiday = 0;
@@ -1566,7 +1575,7 @@
                         userId: Number(this.userId),
                         title: f.title || (f.resignType + '申请'),
                         resignType: f.resignType,
-                        applyDate: f.applyDate || new Date().toISOString().slice(0, 10),
+                        applyDate: f.applyDate || ymd(new Date()),
                         expectLeaveDate: f.expectLeaveDate,
                         reason: f.reason
                     };
@@ -1743,7 +1752,7 @@
                         userId: Number(this.userId),
                         title: f.title || (f.resignType + '申请'),
                         resignType: f.resignType,
-                        applyDate: f.applyDate || new Date().toISOString().slice(0, 10),
+                        applyDate: f.applyDate || ymd(new Date()),
                         expectLeaveDate: f.expectLeaveDate,
                         reason: f.reason
                     };
@@ -1827,11 +1836,16 @@
                         console.log('[SSE notify] raw data:', ev.data, 'parsed:', data);
                         self.msgUnread = data.unread != null ? data.unread : (self.msgUnread + 1);
                         if (data.bizType === 'NOTICE' || data.popup) {
+                            var rawTitle = data.title || '系统公告';
+                            var tag = '系统公告';
+                            var titleOnly = rawTitle;
+                            var m = rawTitle.match(/^(.+?)[：:]/);
+                            if (m) { tag = m[1].trim(); titleOnly = rawTitle.substring(m[0].length).trim(); }
                             self.noticePopup = {
-                                title: data.title || '系统公告',
+                                tag: tag,
+                                title: titleOnly,
                                 content: data.content || ''
                             };
-                            console.log('[SSE] 弹窗已设置:', self.noticePopup);
                         } else {
                             self.toast(data.title || '您有一条新消息', 'ok');
                         }
