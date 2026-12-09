@@ -868,6 +868,22 @@
                 this.userId = payload.userId || sessionStorage.getItem('userId');
                 if (!this.userId) { this.toLogin(); return; }
 
+                // 管理角色（admin/hr/leader）不允许进入员工门户
+                var roleKey = payload.roleKey || sessionStorage.getItem('roleKey') || '';
+                var roleArr = String(roleKey).split(',').map(function (r) { return r.trim().toLowerCase(); });
+                var isAdminSide = roleArr.some(function (r) { return ['admin', 'hr', 'leader'].indexOf(r) >= 0; });
+                if (isAdminSide) {
+                    try {
+                        sessionStorage.removeItem('token');
+                        sessionStorage.removeItem('userId');
+                        sessionStorage.removeItem('username');
+                        sessionStorage.removeItem('realName');
+                        sessionStorage.removeItem('roleKey');
+                    } catch (e) { /* ignore */ }
+                    this.toLogin();
+                    return;
+                }
+
                 var hash = (location.hash || '').replace('#/', '').replace('#', '');
                 if (['home', 'apply', 'attendance', 'calendar', 'org', 'profile'].indexOf(hash) >= 0) this.page = hash;
 
@@ -1723,7 +1739,7 @@
                     sessionStorage.removeItem('userId');
                     sessionStorage.removeItem('username');
                     sessionStorage.removeItem('realName');
-                    location.href = '/pages/login.html';
+                    location.href = '/pages/login.html?switch=1';
                 });
             },
 

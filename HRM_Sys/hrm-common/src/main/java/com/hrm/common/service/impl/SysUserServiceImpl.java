@@ -141,15 +141,6 @@ public class SysUserServiceImpl implements SysUserService {
                 .map(SysRole::getRoleKey)
                 .collect(Collectors.toList());
 
-        boolean hasAdminSideRole = roleKeys.stream().anyMatch(k ->
-                k.equalsIgnoreCase(GlobalConstant.ROLE_KEY_ADMIN)
-                        || k.equalsIgnoreCase(GlobalConstant.ROLE_KEY_HR)
-                        || k.equalsIgnoreCase(GlobalConstant.ROLE_KEY_LEADER));
-
-        if (GlobalConstant.CLIENT_TYPE_ADMIN.equals(clientType)) {
-            AssertUtil.throwTf(!hasAdminSideRole, ErrorCodeEnum.ROLE_DENIED);
-        }
-
         String roleKeysStr = String.join(",", roleKeys);
         Map<String, Object> payload = new LinkedHashMap<>();
         payload.put("userId", sysUser.getId());
@@ -161,7 +152,14 @@ public class SysUserServiceImpl implements SysUserService {
         int tokenSeconds = remember ? 3 * 24 * 3600 : 24 * 3600;
         String token = jwtTemplate.createTokenBySeconds(payload, tokenSeconds);
 
-        return new LoginVO(token, Long.valueOf(sysUser.getId()), sysUser.getUsername(), sysUser.getRealName(), roleKeysStr, sysUser.getAvatar());
+        LoginVO vo = new LoginVO();
+        vo.setToken(token);
+        vo.setUserId(Long.valueOf(sysUser.getId()));
+        vo.setUsername(sysUser.getUsername());
+        vo.setRealName(sysUser.getRealName());
+        vo.setRoleKey(roleKeysStr);
+        vo.setAvatar(sysUser.getAvatar());
+        return vo;
     }
 
     @Override

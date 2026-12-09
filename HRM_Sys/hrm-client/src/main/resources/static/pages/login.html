@@ -6,9 +6,10 @@
     <title>登录 · HRM 员工门户</title>
     <link rel="stylesheet" href="/css/portal.css">
     <link rel="stylesheet" href="/css/auth.css">
-    <script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
-    <script src="https://unpkg.com/axios@1.6.8/dist/axios.min.js"></script>
+    <script src="/vendor/vue.global.prod.js"></script>
+    <script src="/vendor/axios.min.js"></script>
     <script src="/js/api.js"></script>
+    <script src="/js/sitecfg.js"></script>
 </head>
 <body>
 <div id="app" class="auth" v-cloak>
@@ -32,13 +33,18 @@
             <span class="badge">SIGN IN</span>
         </div>
 
-        <h1>员工登录</h1>
-        <p class="lead">使用你的员工账号登录，系统将根据角色自动跳转到对应工作台。</p>
+        <h1>统一登录</h1>
+        <p class="lead">输入账号密码，系统将根据角色自动进入对应工作台。</p>
 
         <div class="auth-msg error" v-if="msg.text && msg.type === 'error'">{{ msg.text }}</div>
         <div class="auth-msg ok" v-if="msg.text && msg.type === 'ok'">{{ msg.text }}</div>
 
-        <form @submit.prevent="doLogin">
+        <div class="auth-msg ok" v-if="autoLogging">
+            已记住账号 <b>{{ form.username }}</b>，正在自动登录…
+            <a href="javascript:;" @click="switchAccount" style="margin-left:6px;text-decoration:underline;">切换账号</a>
+        </div>
+
+        <form v-if="!autoLogging" @submit.prevent="doLogin">
             <div class="field-block">
                 <label>登录账号</label>
                 <input class="inp" v-model="form.username" placeholder="请输入用户名" autocomplete="username" @keyup.enter="doLogin">
@@ -65,7 +71,7 @@
         </div>
 
         <div class="auth-tip">
-            登录接口：POST /auth/login（字段 username / password）<br>
+            {{ apiHint }}<br>
             根据 roleKey 自动分端：admin/hr/leader → 管理后台 · emp → 员工门户
         </div>
     </div>
@@ -75,8 +81,7 @@
             <div class="aside-eyebrow"><i></i> HRM PORTAL</div>
             <h2>登录后即可进入<br><span>你的工作台</span>。</h2>
             <p class="aside-desc">
-                员工角色默认进入员工门户，可查看个人考勤、提交加班 / 出差 / 请假 / 补卡申请。
-                管理员、HR、部门负责人将自动跳转至管理后台。
+                系统根据账号角色自动分端：管理员、HR、部门负责人进入管理后台，员工进入员工门户，可查看考勤并提交各类申请。
             </p>
 
             <div class="aside-list">
@@ -120,10 +125,49 @@
 <script>
     const { createApp, ref, reactive, onMounted, onUnmounted } = Vue;
 
+    // ===== 登录记忆：本地存储里不放明文密码，也不放 token =====
+    const MEM_KEY = 'hrm_cred';          // 本地存储只留这一条，值是编码后的串，看不出账号密码
+    const Codec = {
+        k: 'hrm#2026#key',
+        enc(s) {
+            let out = '';
+            for (let i = 0; i < s.length; i++) {
+                out += String.fromCharCode(s.charCodeAt(i) ^ this.k.charCodeAt(i % this.k.length));
+            }
+            return btoa(unescape(encodeURIComponent(out)));
+        },
+        dec(s) {
+            try {
+                const raw = decodeURIComponent(escape(atob(s)));
+                let out = '';
+                for (let i = 0; i < raw.length; i++) {
+                    out += String.fromCharCode(raw.charCodeAt(i) ^ this.k.charCodeAt(i % this.k.length));
+                }
+                return out;
+            } catch (e) { return ''; }
+        }
+    };
+    const saveCred = (u, p) => localStorage.setItem(MEM_KEY, Codec.enc(u + '\u0001' + p));
+    const loadCred = () => {
+        const v = localStorage.getItem(MEM_KEY);
+        if (!v) return { u: '', p: '' };
+        const t = Codec.dec(v);
+        const i = t.indexOf('\u0001');
+        return i < 0 ? { u: '', p: '' } : { u: t.slice(0, i), p: t.slice(i + 1) };
+    };
+    const clearCred = () => localStorage.removeItem(MEM_KEY);
+
+    // 清掉旧版本遗留在本地存储里的登录态和明文密码（token 只应该待在会话存储里）
+    ['token', 'username', 'roleKey', 'userId', 'avatar', 'realName',
+        'remember_username', 'remember_password',
+        'remember_admin_username', 'remember_admin_password'
+    ].forEach(k => { try { localStorage.removeItem(k); } catch (e) { } });
+
     createApp({
         setup() {
-            const savedUsername = localStorage.getItem('remember_username') || '';
-            const savedPassword = localStorage.getItem('remember_password') || '';
+            const saved = loadCred();
+            const savedUsername = saved.u;
+            const savedPassword = saved.p;
 
             const form = reactive({
                 username: savedUsername,
@@ -132,23 +176,67 @@
             });
             const loading = ref(false);
             const msg = ref({ type: '', text: '' });
+            const autoLogging = ref(false);
+            const apiHint = ref('登录接口：管理端 POST ' + (window.HRM ? HRM.adminBase : '') +
+                '/system/user/login · 员工端 POST /auth/login');
 
             const fail = (text) => { msg.value = { type: 'error', text }; };
 
+            const switchAccount = () => {
+                clearCred();
+                form.username = '';
+                form.password = '';
+                form.remember = false;
+                autoLogging.value = false;
+                loading.value = false;
+                msg.value = { type: '', text: '' };
+            };
+
             const doLogin = () => {
                 msg.value = { type: '', text: '' };
-                if (!form.username || !form.password) return fail('请输入用户名和密码');
+                if (!form.username || !form.password) {
+                    autoLogging.value = false;
+                    return fail('请输入用户名和密码');
+                }
 
-                const savedUser = localStorage.getItem('remember_username');
-                const savedPass = localStorage.getItem('remember_password');
                 sessionStorage.clear();
-                if (savedUser) localStorage.setItem('remember_username', savedUser);
-                if (savedPass) localStorage.setItem('remember_password', savedPass);
 
                 loading.value = true;
-                axios.post('/auth/login', { username: form.username.trim(), password: form.password, remember: !!form.remember }).then(res => {
+
+                const payload = { username: form.username.trim(), password: form.password, remember: !!form.remember };
+                const isAdminSide = (roleKey) => (roleKey || '').split(',').map(r => r.trim().toLowerCase())
+                    .some(r => ['admin', 'hr', 'leader'].includes(r));
+
+                // 1) 先尝试管理端登录，成功且为管理角色则凭票据进入管理后台
+                axios.post(HRM.adminBase + '/system/user/login', payload).then(res => {
                     const data = res.data;
-                    if (String(data.code) === '200') {
+                    if (String(data.code) === '200' && data.data && isAdminSide(data.data.roleKey)) {
+                        const vo = data.data;
+                        if (form.remember) {
+                            saveCred(payload.username, payload.password);
+                        } else {
+                            clearCred();
+                        }
+                        // 地址栏只带一次性票据，不带登录 token
+                        msg.value = { type: 'ok', text: '登录成功，即将进入管理后台…' };
+                        setTimeout(() => {
+                            location.href = HRM.adminBase + '/index.html?ticket=' + encodeURIComponent(vo.ticket || '');
+                        }, 800);
+                        return;
+                    }
+                    // 2) 不是管理角色，再走员工端登录
+                    return loginEmployee(payload);
+                }).catch(() => loginEmployee(payload));
+
+                function loginEmployee(body) {
+                    return axios.post('/auth/login', body).then(res => {
+                        const data = res.data;
+                        if (String(data.code) !== '200') {
+                            autoLogging.value = false;
+                            fail(data.message || '登录失败');
+                            return;
+                        }
+
                         const vo = data.data;
                         sessionStorage.setItem(API.TOKEN_KEY, vo.token);
                         sessionStorage.setItem('username', vo.username || '');
@@ -156,37 +244,48 @@
                         if (vo.userId) sessionStorage.setItem('userId', String(vo.userId));
 
                         if (form.remember) {
-                            localStorage.setItem('remember_username', form.username.trim());
-                            localStorage.setItem('remember_password', form.password);
+                            saveCred(body.username, body.password);
                         } else {
-                            localStorage.removeItem('remember_username');
-                            localStorage.removeItem('remember_password');
+                            clearCred();
                         }
 
-                        const roles = (vo.roleKey || '').split(',').map(r => r.trim().toLowerCase());
-                        const isAdminSide = roles.some(r => ['admin', 'hr', 'leader'].includes(r));
-
-                        let redirectUrl;
-                        if (isAdminSide) {
-                            redirectUrl = 'http://localhost:8081/index.html?v=' + Date.now()
-                                + '#token=' + encodeURIComponent(vo.token);
-                        } else {
-                            redirectUrl = '/index.html';
-                        }
-
-                        msg.value = { type: 'ok', text: isAdminSide ? '登录成功，即将进入管理后台…' : '登录成功，即将进入员工门户…' };
-                        setTimeout(() => { location.href = redirectUrl; }, 800);
-                    } else {
-                        fail(data.message || '登录失败');
-                    }
-                }).catch(() => {
-                    fail('请求失败，请检查后台服务是否启动');
-                }).finally(() => {
-                    loading.value = false;
-                });
+                        msg.value = { type: 'ok', text: '登录成功，即将进入员工门户…' };
+                        setTimeout(() => { location.href = '/index.html'; }, 800);
+                    }).catch(() => {
+                        autoLogging.value = false;
+                        fail('请求失败，请检查后台服务是否启动');
+                    }).finally(() => {
+                        loading.value = false;
+                    });
+                }
             };
 
-            return { form, loading, msg, doLogin };
+            // 勾选过「记住我」：进入页面直接自动登录，无需再输账号密码
+            // 退出登录后地址带 ?switch=1，此时不自动登录，方便换另一个账号
+            onMounted(() => {
+                const forceSwitch = location.search.indexOf('switch=1') >= 0;
+                const cred = loadCred();
+                const u = cred.u;
+                const p = cred.p;
+                if (forceSwitch) {
+                    form.username = u;
+                    form.password = p;
+                    form.remember = !!(u && p);
+                    return;
+                }
+                if (u && p) {
+                    form.username = u;
+                    form.password = p;
+                    form.remember = true;
+                    autoLogging.value = true;
+                    // 留 2 秒给用户点「切换账号」，否则登录页会一闪而过
+                    setTimeout(() => {
+                        if (autoLogging.value) doLogin();
+                    }, 2000);
+                }
+            });
+
+            return { form, loading, msg, autoLogging, apiHint, doLogin, switchAccount };
         }
     }).mount('#app');
 </script>

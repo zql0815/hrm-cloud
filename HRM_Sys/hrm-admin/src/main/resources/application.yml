@@ -13,6 +13,13 @@ spring:
     url: jdbc:mysql://192.168.201.115/hr_manage?useUnicode=true&characterEncoding=utf-8&useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true
     username: root
     password: 123456
+  # 开发阶段关掉静态资源强缓存，避免改了页面浏览器还拿旧文件
+  web:
+    resources:
+      cache:
+        period: 0
+        cachecontrol:
+          no-cache: true
 
 # 瀹炰綋涓?Mapper 閮藉湪閫氱敤妯″潡閲?
 mybatis:

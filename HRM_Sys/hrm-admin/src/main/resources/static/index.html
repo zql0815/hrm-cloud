@@ -1,10 +1,12 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
+    <script src="/js/authstore.js"></script>
+    <script src="/js/guard.js"></script>
     <meta charset="UTF-8">
     <title>HRM 管理端</title>
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <link rel="stylesheet" href="https://unpkg.com/element-plus/dist/index.css">
+    <link rel="stylesheet" href="/vendor/element-plus.css">
     <link rel="stylesheet" href="/css/admin.css">
 </head>
 <body>
@@ -113,10 +115,11 @@
     </div>
 </div>
 
-<script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
-<script src="https://unpkg.com/element-plus"></script>
-<script src="https://unpkg.com/@element-plus/icons-vue"></script>
-<script src="https://unpkg.com/axios/dist/axios.min.js"></script>
+
+<script src="/vendor/vue.global.js"></script>
+<script src="/vendor/element-plus.js"></script>
+<script src="/vendor/icons-vue.js"></script>
+<script src="/vendor/axios.min.js"></script>
 <script>
     const { createApp, ref, computed, onMounted } = Vue;
 
@@ -133,11 +136,11 @@
             }
 
             if (urlToken) {
-                sessionStorage.removeItem('token');
-                sessionStorage.removeItem('username');
-                sessionStorage.removeItem('roleKey');
-                sessionStorage.removeItem('userId');
-                sessionStorage.removeItem('avatar');
+                AuthStore.removeItem('token');
+                AuthStore.removeItem('username');
+                AuthStore.removeItem('roleKey');
+                AuthStore.removeItem('userId');
+                AuthStore.removeItem('avatar');
             }
 
             let initUsername = '';
@@ -155,15 +158,15 @@
                     initUserId = payload.userId || '';
                 } catch (e) {}
 
-                sessionStorage.setItem('token', urlToken);
-                sessionStorage.setItem('username', initUsername);
-                sessionStorage.setItem('roleKey', initRoleKey);
-                sessionStorage.setItem('userId', initUserId);
+                AuthStore.setItem('token', urlToken);
+                AuthStore.setItem('username', initUsername);
+                AuthStore.setItem('roleKey', initRoleKey);
+                AuthStore.setItem('userId', initUserId);
             }
 
-            initUsername = initUsername || sessionStorage.getItem('username') || '';
-            initRoleKey = initRoleKey || sessionStorage.getItem('roleKey') || '';
-            initUserId = initUserId || sessionStorage.getItem('userId') || '';
+            initUsername = initUsername || AuthStore.getItem('username') || '';
+            initRoleKey = initRoleKey || AuthStore.getItem('roleKey') || '';
+            initUserId = initUserId || AuthStore.getItem('userId') || '';
 
             const username = ref(initUsername);
             const roleKey = ref(initRoleKey);
@@ -178,9 +181,21 @@
 
             const axiosInstance = axios.create();
             axiosInstance.interceptors.request.use(config => {
-                config.headers.token = sessionStorage.getItem('token') || '';
+                config.headers.token = AuthStore.getItem('token') || '';
                 return config;
             });
+            axiosInstance.interceptors.response.use(res => {
+                const body = res.data;
+                if (body && String(body.code) === '404') {
+                    AuthStore.removeItem('token');
+                    AuthStore.removeItem('username');
+                    AuthStore.removeItem('roleKey');
+                    AuthStore.removeItem('userId');
+                    AuthStore.removeItem('avatar');
+                    window.location.href = '/pages/login.html';
+                }
+                return res;
+            }, () => {});
 
             const pageMap = {
                 '/emp/dashboard': '/pages/emp/dashboard.html',
@@ -237,7 +252,7 @@
 
             const hasVisibleChildren = (menu) => !!(menu.children && menu.children.length);
 
-            const currentPageSrc = computed(() => {
+            const rawPageSrc = computed(() => {
                 const byPath = guessPage(activeMenu.value) || pageMap[activeMenu.value];
                 if (byPath) return byPath;
                 const menu = findMenuByName(menuTree.value, activeMenu.value);
@@ -250,6 +265,14 @@
                     if (name.includes('补卡')) return '/pages/emp/approval.html?tab=clock';
                 }
                 return '';
+            });
+
+            // 改子页面后浏览器老拿缓存，给 iframe 地址统一加个版本号
+            const APP_VER = 'v=20261209';
+            const currentPageSrc = computed(() => {
+                const u = rawPageSrc.value;
+                if (!u) return '';
+                return u + (u.indexOf('?') >= 0 ? '&' : '?') + APP_VER;
             });
 
             // 数据库菜单未必包含这几个入口，补齐固定项，保证业务可进入
@@ -360,13 +383,13 @@
                 try {
                     const { data } = await axios.post('/system/user/avatar', fd, {
                         headers: {
-                            token: sessionStorage.getItem('token'),
+                            token: AuthStore.getItem('token'),
                             'Content-Type': 'multipart/form-data'
                         }
                     });
                     if (data.code === '200') {
                         avatar.value = data.data;
-                        sessionStorage.setItem('avatar', data.data);
+                        AuthStore.setItem('avatar', data.data);
                         ElementPlus.ElMessage.success('头像已更新');
                     } else {
                         ElementPlus.ElMessage.error(data.message || '上传失败');
@@ -379,24 +402,69 @@
             };
 
             const logout = async () => {
-                sessionStorage.removeItem('token');
-                sessionStorage.removeItem('username');
-                sessionStorage.removeItem('roleKey');
-                sessionStorage.removeItem('avatar');
-                window.location.href = '/pages/login.html';
+                AuthStore.removeItem('token');
+                AuthStore.removeItem('username');
+                AuthStore.removeItem('roleKey');
+                AuthStore.removeItem('avatar');
+                window.location.href = '/pages/login.html?switch=1';
             };
 
-            onMounted(() => {
-                const token = sessionStorage.getItem('token');
+            onMounted(async () => {
+                // 新标签页：本标签还没登录，但本地存储里有上一次的登录态，先接过来
+                AuthStore.adoptMirror();
+                // 优先凭一次性票据换取登录态（跨端口免二次登录，地址栏不携带 token）
+                const ticket = new URLSearchParams(window.location.search).get('ticket');
+                if (ticket) {
+                    try {
+                        const resp = await axiosInstance.get('/system/user/ticket?ticket=' + encodeURIComponent(ticket));
+                        const body = resp.data;
+                        if (String(body.code) === '200' && body.data) {
+                            const vo = body.data;
+                            AuthStore.setItem('token', vo.token);
+                            AuthStore.setItem('username', vo.username || '');
+                            AuthStore.setItem('roleKey', vo.roleKey || '');
+                            if (vo.userId) AuthStore.setItem('userId', String(vo.userId));
+                            if (vo.avatar) AuthStore.setItem('avatar', vo.avatar);
+                            // 票据用完，清掉地址栏参数
+                            history.replaceState(null, window.location.pathname, '/index.html');
+                        } else {
+                            window.location.href = '/pages/login.html';
+                            return;
+                        }
+                    } catch (e) {
+                        window.location.href = '/pages/login.html';
+                        return;
+                    }
+                }
+
+                const token = AuthStore.getItem('token');
                 if (!token) {
                     window.location.href = '/pages/login.html';
                     return;
                 }
-                username.value = sessionStorage.getItem('username') || '管理员';
-                roleKey.value = sessionStorage.getItem('roleKey') || '';
-                avatar.value = sessionStorage.getItem('avatar') || '';
+
+                // 校验角色：仅 admin/hr/leader 可进入管理端，员工身份踢回登录页
+                const currentRole = AuthStore.getItem('roleKey') || '';
+                const roles = currentRole.split(',').map(r => r.trim().toLowerCase());
+                const isAdminSide = roles.some(r => ['admin', 'hr', 'leader'].includes(r));
+                if (!isAdminSide) {
+                    AuthStore.removeItem('token');
+                    AuthStore.removeItem('username');
+                    AuthStore.removeItem('roleKey');
+                    AuthStore.removeItem('userId');
+                    AuthStore.removeItem('avatar');
+                    window.location.href = '/pages/login.html';
+                    return;
+                }
+
+                username.value = AuthStore.getItem('username') || '管理员';
+                roleKey.value = currentRole;
+                avatar.value = AuthStore.getItem('avatar') || '';
                 loadMenuTree();
             });
+
+            // 注意：登录态由 AuthStore 管理（主存放在 sessionStorage），
+            // 每个标签页各自独立，所以这里不监听跨标签同步，避免一个标签换账号把另一个标签顶掉
 
             return {
                 username, roleKey, avatar, avatarUrl, fileInput, menuTree, collapsed,

@@ -1,10 +1,12 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
+    <script src="/js/authstore.js"></script>
+    <script src="/js/guard.js"></script>
     <meta charset="UTF-8">
     <title>概览</title>
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <link rel="stylesheet" href="https://unpkg.com/element-plus/dist/index.css">
+    <link rel="stylesheet" href="/vendor/element-plus.css">
     <link rel="stylesheet" href="/css/admin.css">
 </head>
 <body>
@@ -130,17 +132,18 @@
     </div>
 </div>
 
-<script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
-<script src="https://unpkg.com/element-plus"></script>
-<script src="https://unpkg.com/element-plus/dist/locale/zh-cn.js"></script>
-<script src="https://unpkg.com/axios/dist/axios.min.js"></script>
+
+<script src="/vendor/vue.global.js"></script>
+<script src="/vendor/element-plus.js"></script>
+<script src="/vendor/element-plus-zh-cn.js"></script>
+<script src="/vendor/axios.min.js"></script>
 <script>
     const { createApp, ref, reactive, computed, onMounted } = Vue;
 
     createApp({
         setup() {
             const axiosInstance = axios.create({
-                headers: { token: sessionStorage.getItem('token') || '' }
+                headers: { token: AuthStore.getItem('token') || '' }
             });
 
             const users = ref([]);
@@ -234,13 +237,13 @@
                 } catch (e) { depts.value = []; }
 
                 try {
-                    const { data } = await axiosInstance.get('/overtime/all/list');
+                    const { data } = await axiosInstance.get('/admin/overtime/list');
                     if (data.code === '200' && Array.isArray(data.data)) overtime.value = data.data;
                 } catch (e) { overtime.value = []; }
 
                 try {
-                    const { data } = await axiosInstance.get('/trip/all/list', { params: { pageNum: 1, pageSize: 500 } });
-                    if (data.code === '200' && data.data) trips.value = data.data.list || [];
+                    const { data } = await axiosInstance.get('/admin/trip/list');
+                    if (data.code === '200' && Array.isArray(data.data)) trips.value = data.data;
                     else trips.value = null;
                 } catch (e) { trips.value = null; }
             };

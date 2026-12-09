@@ -1391,6 +1391,72 @@ img { max-width: 100%; }
 .slide-r-enter-active, .slide-r-leave-active { transition: transform .28s ease; }
 .slide-r-enter-from, .slide-r-leave-to { transform: translateX(100%); }
 
+/* ===================== 工作日历（只读） ===================== */
+.btn-sm {
+    height: 28px;
+    padding: 0 11px;
+    border-radius: var(--r-pill);
+    font-size: 11.5px;
+    font-weight: 500;
+    background: #fff;
+    color: var(--ink);
+    box-shadow: inset 0 0 0 1px var(--line-2);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    transition: background .18s ease;
+}
+.btn-sm:hover { background: var(--card-2); }
+
+.cal-bar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 4px 0 14px;
+    flex-wrap: wrap;
+}
+.cal-bar .spacer { flex: 1; }
+.cal-title { font-size: 14px; font-weight: 650; letter-spacing: -.01em; }
+.cal-legend { display: inline-flex; align-items: center; gap: 12px; font-size: 11px; color: var(--ink-3); }
+.cal-legend .dot { display: inline-block; width: 10px; height: 10px; border-radius: 3px; }
+.cal-legend .d0 { background: #F1F1EE; box-shadow: inset 0 0 0 1px #E1E1DD; }
+.cal-legend .d1 { background: var(--green-bg); box-shadow: inset 0 0 0 1px #CDEBD9; }
+.cal-legend .d2 { background: var(--amber-bg); box-shadow: inset 0 0 0 1px #F0DDBE; }
+.cal-legend .d3 { background: var(--purple-bg); box-shadow: inset 0 0 0 1px #DED3F4; }
+
+.cal-week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 10px; margin-bottom: 8px; }
+.cal-week div { text-align: center; font-size: 11.5px; color: var(--ink-3); }
+
+.cal-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 10px; }
+.cal-cell {
+    min-height: 82px;
+    border-radius: 12px;
+    background: var(--card-2);
+    padding: 9px 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    transition: transform .18s ease, box-shadow .18s ease;
+}
+.cal-cell.empty { background: transparent; }
+.cal-cell:hover:not(.empty) { transform: translateY(-2px); box-shadow: 0 6px 18px rgba(0, 0, 0, .06); }
+.cal-cell .cal-day { font-size: 15px; font-weight: 650; color: var(--ink); font-variant-numeric: tabular-nums; }
+.cal-cell.today { box-shadow: inset 0 0 0 2px #35D07E; }
+.cal-cell.today .cal-day { color: #1B8A46; }
+.cal-cell.weekend { background: #F7F7F5; }
+.cal-cell.ct0 { background: #F1F1EE; }
+.cal-cell.ct1 { background: #EAF8F0; }
+.cal-cell.ct2 { background: #FDF5E7; }
+.cal-cell.ct3 { background: #F3EEFC; }
+.cal-cell .cal-rmk { font-size: 10.5px; color: var(--ink-3); line-height: 1.35; overflow: hidden; text-overflow: ellipsis; }
+.cal-cell .pill { height: 20px; padding: 0 7px; font-size: 10px; align-self: flex-start; }
+.cal-cell .pill:hover { transform: none; }
+@media (max-width: 720px) {
+    .cal-grid, .cal-week { gap: 6px; }
+    .cal-cell { min-height: 62px; padding: 6px; }
+    .cal-cell .cal-rmk { display: none; }
+}
+
 /* =====================================================================
    考勤页 · KPI + 月历热力图 + 异常清单
    ===================================================================== */

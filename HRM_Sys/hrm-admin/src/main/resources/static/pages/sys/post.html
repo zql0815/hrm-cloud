@@ -1,10 +1,12 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
+    <script src="/js/authstore.js"></script>
+    <script src="/js/guard.js"></script>
     <meta charset="UTF-8">
     <title>岗位管理</title>
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <link rel="stylesheet" href="https://unpkg.com/element-plus/dist/index.css">
+    <link rel="stylesheet" href="/vendor/element-plus.css">
     <style>
         body { margin: 0; font-family: "Microsoft YaHei", sans-serif; background: #fff; }
         .page-wrap { padding: 4px; }
@@ -150,17 +152,18 @@
     </el-dialog>
 </div>
 
-<script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
-<script src="https://unpkg.com/element-plus"></script>
-<script src="https://unpkg.com/element-plus/dist/locale/zh-cn.js"></script>
-<script src="https://unpkg.com/axios/dist/axios.min.js"></script>
+
+<script src="/vendor/vue.global.js"></script>
+<script src="/vendor/element-plus.js"></script>
+<script src="/vendor/element-plus-zh-cn.js"></script>
+<script src="/vendor/axios.min.js"></script>
 <script>
     const { createApp, ref, reactive, onMounted, nextTick } = Vue;
 
     createApp({
         setup() {
             const axiosInstance = axios.create({
-                headers: { token: sessionStorage.getItem('token') || '' }
+                headers: { token: AuthStore.getItem('token') || '' }
             });
 
             const loading = ref(false);

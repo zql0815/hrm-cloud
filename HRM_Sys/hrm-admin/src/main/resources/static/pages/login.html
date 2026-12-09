@@ -2,24 +2,16 @@
 <html lang="zh-CN">
 <head>
     <meta charset="UTF-8">
-    <title>HRM 管理员端 - 登录跳转中</title>
-    <meta http-equiv="refresh" content="0; url=http://localhost:8080/pages/login.html">
-    <style>
-        body { margin: 0; height: 100vh; display: flex; align-items: center; justify-content: center;
-               background: #f5f7fa; font-family: "Microsoft YaHei", sans-serif; }
-        .box { text-align: center; color: #606266; }
-        .box h2 { margin-bottom: 16px; color: #303133; }
-        .box a { color: #4b6bf5; text-decoration: none; }
-    </style>
-</head>
-<body>
-    <div class="box">
-        <h2>正在跳转到统一登录页...</h2>
-        <p>如果没有自动跳转，请点击 <a href="http://localhost:8080/pages/login.html">这里</a></p>
-    </div>
-<!--    登录跳转脚本 -->
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>正在跳转到统一登录…</title>
+    <script src="/js/sitecfg.js"></script>
     <script>
-        window.location.replace('http://localhost:8080/pages/login.html');
+        // 全站只保留一个登录页（8080），这里直接跳过去，避免出现第二个登录入口
+        // 带上 switch=1 时不自动登录，方便换账号
+        location.replace(HRM.clientBase + '/pages/login.html' + (location.search.indexOf('switch=1') >= 0 ? '?switch=1' : ''));
     </script>
+</head>
+<body style="font-family:'Microsoft YaHei',Arial,sans-serif;padding:40px;color:#666;">
+    正在跳转到统一登录页…
 </body>
 </html>
