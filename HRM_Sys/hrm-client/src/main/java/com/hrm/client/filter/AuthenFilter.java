@@ -30,7 +30,8 @@ public class AuthenFilter implements jakarta.servlet.Filter {
             "/system/user/add",
             "/system/dept/all/list",
             "/system/post/all/list",
-            "/message/sse", "/message/internal/notify",
+            "/message/sse", "/message/internal/notify", "/message/internal/broadcast",
+            "/notice/published",
             ".html", ".js", ".css",
             ".jpg", ".jpeg", ".png", ".gif", ".bmp", ".ico", ".svg"
     };

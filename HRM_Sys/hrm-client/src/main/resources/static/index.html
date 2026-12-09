@@ -1,13 +1,13 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="zh-CN">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>HRM · 员工门户</title>
-    <link rel="stylesheet" href="/css/portal.css?v=20261207f">
+    <link rel="stylesheet" href="/css/portal.css?v=20261209g">
     <script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
     <script src="https://unpkg.com/axios@1.6.8/dist/axios.min.js"></script>
-    <script src="/js/api.js?v=20261207f"></script>
+    <script src="/js/api.js?v=20261209g"></script>
 </head>
 <body>
 <div id="app" v-cloak :class="{ introing: introIng }">
@@ -874,7 +874,10 @@
                         共 {{ messages.length }} 条 · 未读 <b>{{ msgUnread }}</b> 条
                     </div>
                 </div>
-                <button class="drawer-close" @click="msgDrawer = false">×</button>
+                <div class="drawer-head-actions">
+                    <button v-if="messages.length > 0" class="msg-clear-btn" @click="clearAllMessages">清空全部</button>
+                    <button class="drawer-close" @click="msgDrawer = false">×</button>
+                </div>
             </div>
             <div class="drawer-body msg-body">
                 <div v-if="messages.length === 0" class="msg-empty">
@@ -904,6 +907,9 @@
                         <div class="msg-content">{{ m.content }}</div>
                         <div class="msg-time">{{ m.createTime ? fmtDT(m.createTime) : '' }}</div>
                     </div>
+                    <button class="msg-del-btn" @click="deleteMessage(m, $event)" title="删除">
+                        <svg viewBox="0 0 24 24" width="14" height="14"><path d="M6 7h12M10 7V4h4v3M9 7l1 13h4l1-13" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                    </button>
                 </div>
             </div>
         </aside>
@@ -926,8 +932,25 @@
     <div class="toast-wrap">
         <div v-for="(t, i) in toasts" :key="'t' + i" class="toast" :class="t.kind">{{ t.msg }}</div>
     </div>
+
+    <!-- ==================== 公告弹窗 ==================== -->
+    <div class="notice-popup-mask" v-if="noticePopup" @click.self="noticePopup = null">
+        <div class="notice-popup">
+            <div class="notice-popup-head">
+                <span class="notice-popup-icon">📢</span>
+                <div class="notice-popup-title">{{ noticePopup.title }}</div>
+                <button class="notice-popup-close" @click="noticePopup = null">×</button>
+            </div>
+            <div class="notice-popup-body">{{ noticePopup.content }}</div>
+            <div class="notice-popup-foot">
+                <button class="notice-popup-btn" @click="noticePopup = null">我知道了</button>
+            </div>
+        </div>
+    </div>
 </div>
 
-<script src="/js/app.js?v=20261207f"></script>
+<script src="/js/app.js?v=20261209h"></script>
 </body>
 </html>
+
+

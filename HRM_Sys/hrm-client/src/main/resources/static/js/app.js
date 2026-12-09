@@ -107,7 +107,8 @@
                 messages: [],
                 msgDrawer: false,
                 msgUnread: 0,
-                msgEventSource: null
+                msgEventSource: null,
+                noticePopup: null
             };
         },
 
@@ -1807,8 +1808,17 @@
                     es.addEventListener('notify', function (ev) {
                         var data = {};
                         try { data = JSON.parse(ev.data); } catch (e) { data = { title: ev.data }; }
+                        console.log('[SSE notify] raw data:', ev.data, 'parsed:', data);
                         self.msgUnread = data.unread != null ? data.unread : (self.msgUnread + 1);
-                        self.toast(data.title || '您有一条新消息', 'ok');
+                        if (data.bizType === 'NOTICE' || data.popup) {
+                            self.noticePopup = {
+                                title: data.title || '系统公告',
+                                content: data.content || ''
+                            };
+                            console.log('[SSE] 弹窗已设置:', self.noticePopup);
+                        } else {
+                            self.toast(data.title || '您有一条新消息', 'ok');
+                        }
                         self.loadMessages();
                         self.loadApplies();
                     });
@@ -1848,6 +1858,25 @@
                     this.msgDrawer = false;
                     this.go('apply');
                 }
+            },
+
+            deleteMessage: function (msg, ev) {
+                if (ev) ev.stopPropagation();
+                var self = this;
+                API.messageDelete(msg.id).then(function () {
+                    self.messages = self.messages.filter(function (m) { return m.id !== msg.id; });
+                    if (!msg.isRead) self.msgUnread = Math.max(0, self.msgUnread - 1);
+                    self.toast('已删除', 'ok');
+                }).catch(function () { self.toast('删除失败', 'err'); });
+            },
+
+            clearAllMessages: function () {
+                var self = this;
+                API.messageDeleteAll(this.userId).then(function () {
+                    self.messages = [];
+                    self.msgUnread = 0;
+                    self.toast('已清空全部消息', 'ok');
+                }).catch(function () { self.toast('清空失败', 'err'); });
             }
         },
 

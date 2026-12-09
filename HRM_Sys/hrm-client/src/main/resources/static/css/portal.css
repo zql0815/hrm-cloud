@@ -1377,6 +1377,35 @@ img { max-width: 100%; }
 .ico-system { background: linear-gradient(135deg, #4299e1, #3182ce); }
 .ico-remind { background: linear-gradient(135deg, #ed8936, #dd6b20); }
 
+.drawer-head-actions { display: flex; align-items: center; gap: 8px; }
+.msg-clear-btn {
+    padding: 4px 12px;
+    border: 1px solid #e0e0e0;
+    border-radius: 14px;
+    background: #fff;
+    color: #666;
+    font-size: 12px;
+    cursor: pointer;
+    transition: all .15s;
+}
+.msg-clear-btn:hover { border-color: #ff4757; color: #ff4757; }
+
+.msg-del-btn {
+    opacity: 0;
+    flex-shrink: 0;
+    align-self: center;
+    width: 28px; height: 28px;
+    border: none;
+    background: transparent;
+    border-radius: 6px;
+    cursor: pointer;
+    color: #bbb;
+    display: flex; align-items: center; justify-content: center;
+    transition: opacity .15s, background .15s, color .15s;
+}
+.msg-item:hover .msg-del-btn { opacity: 1; }
+.msg-del-btn:hover { background: #ffeaea; color: #ff4757; }
+
 .msg-main { flex: 1; min-width: 0; }
 .msg-title { font-size: 13px; color: #2d3748; line-height: 1.4; }
 .msg-title.bold { font-weight: 600; }
@@ -1704,3 +1733,93 @@ img { max-width: 100%; }
     margin-top: 2px;
 }
 .repair-slot-btn.active .slot-time { color: rgba(255,255,255,.7); }
+
+.notice-popup-mask {
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,.5);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 99999;
+    animation: np-fade .25s ease;
+}
+@keyframes np-fade {
+    from { opacity: 0; }
+    to   { opacity: 1; }
+}
+.notice-popup {
+    width: 480px;
+    max-width: 92vw;
+    max-height: 80vh;
+    background: #fff;
+    border-radius: 14px;
+    box-shadow: 0 20px 60px rgba(0,0,0,.25);
+    overflow: hidden;
+    animation: np-pop .3s cubic-bezier(.34,1.56,.64,1);
+}
+@keyframes np-pop {
+    from { transform: scale(.85) translateY(20px); opacity: 0; }
+    to   { transform: scale(1) translateY(0); opacity: 1; }
+}
+.notice-popup-head {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 18px 22px 14px;
+    background: linear-gradient(135deg, #ff7e5f, #feb47b);
+    color: #fff;
+}
+.notice-popup-icon {
+    font-size: 24px;
+}
+.notice-popup-title {
+    flex: 1;
+    font-size: 17px;
+    font-weight: 600;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.notice-popup-close {
+    width: 28px; height: 28px;
+    border-radius: 50%;
+    border: none;
+    background: rgba(255,255,255,.25);
+    color: #fff;
+    font-size: 18px;
+    line-height: 26px;
+    cursor: pointer;
+    transition: background .15s;
+}
+.notice-popup-close:hover { background: rgba(255,255,255,.4); }
+.notice-popup-body {
+    padding: 22px;
+    font-size: 14px;
+    color: #333;
+    line-height: 1.8;
+    max-height: 320px;
+    overflow-y: auto;
+    white-space: pre-wrap;
+    word-break: break-word;
+}
+.notice-popup-foot {
+    padding: 12px 22px 20px;
+    text-align: right;
+}
+.notice-popup-btn {
+    padding: 8px 28px;
+    border: none;
+    border-radius: 22px;
+    background: linear-gradient(135deg, #ff7e5f, #feb47b);
+    color: #fff;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: transform .15s, box-shadow .15s;
+    box-shadow: 0 4px 12px rgba(255,126,95,.35);
+}
+.notice-popup-btn:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 6px 18px rgba(255,126,95,.45);
+}
