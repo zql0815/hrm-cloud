@@ -46,7 +46,7 @@ pagehelper:
   reasonable: true
 
 jwt:
-  secret: hrm-software-2401
+  secret: ${JWT_SECRET:hrm-2026-d7ad3bc9161d4e40}
   expiration: 24
 
 knife4j:
