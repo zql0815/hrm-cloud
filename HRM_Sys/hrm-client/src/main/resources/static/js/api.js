@@ -289,6 +289,9 @@
     function repairReedit(apply) {
         return http.put('/clockRepairApply/reedit', apply);
     }
+    function repairCancel(id) {
+        return http.post('/clockRepairApply/cancel/' + id);
+    }
 
     function resignationMine(userId) {
         return http.get('/resignationApply/mine', { params: { userId: userId } });
@@ -360,6 +363,7 @@
         repairDetail: repairDetail,
         repairAudit: repairAudit,
         repairReedit: repairReedit,
+        repairCancel: repairCancel,
         resignationMine: resignationMine,
         resignationApply: resignationApply,
         resignationReedit: resignationReedit,

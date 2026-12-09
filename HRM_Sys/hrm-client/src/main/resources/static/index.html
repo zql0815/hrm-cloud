@@ -400,6 +400,8 @@
                                         style="margin-left:6px" @click="cancelLeave(row)">撤回</button>
                                 <button class="pill" v-if="row.cancelable && applyTab === 'resignation'"
                                         style="margin-left:6px" @click="cancelResignation(row)">撤回</button>
+                                <button class="pill" v-if="row.cancelable && applyTab === 'repair'"
+                                        style="margin-left:6px" @click="cancelRepair(row)">撤回</button>
                             </td>
                         </tr>
                         </tbody>

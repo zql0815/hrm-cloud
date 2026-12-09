@@ -1164,6 +1164,7 @@
                     r.range = fmtDT(raw.startTime) + ' → ' + fmtDT(raw.endTime);
                     r.metric = num(raw.totalDay) ? num(raw.totalDay) + ' 天' : '—';
                     r.extra = raw.leaveType || '未填类型';
+                    r.cancelable = st.code === 'pending';
                     r.reeditable = st.code === 'pending';
                 } else if (type === 'resignation') {
                     r.range = raw.expectLeaveDate || '—';
@@ -1176,6 +1177,7 @@
                     r.range = t ? (fmtDay(t) + ' ' + hm(t)) : '—';
                     r.metric = raw.clockType === 'OUT' ? '下班补卡' : '上班补卡';
                     r.extra = raw.reason || '未填原因';
+                    r.cancelable = st.code === 'pending';
                     r.reeditable = st.code === 'pending';
                 }
 
@@ -1747,6 +1749,14 @@
                 if (!row.id) { this.toast('缺少记录 ID', 'err'); return; }
                 API.leaveCancel(row.id).then(function () {
                     self.toast('已撤回该请假申请', 'ok');
+                    self.loadApplies();
+                }).catch(function (e) { self.toast(e.message || '撤回失败', 'err'); });
+            },
+            cancelRepair: function (row) {
+                var self = this;
+                if (!row.id) { this.toast('缺少记录 ID', 'err'); return; }
+                API.repairCancel(row.id).then(function () {
+                    self.toast('已撤回该补卡申请', 'ok');
                     self.loadApplies();
                 }).catch(function (e) { self.toast(e.message || '撤回失败', 'err'); });
             },
