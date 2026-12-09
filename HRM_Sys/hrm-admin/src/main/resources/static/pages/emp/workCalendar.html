@@ -11,9 +11,9 @@
         .page-wrap { padding: 4px 0 24px; max-width: 780px; margin: 0 auto; }
 
         /* ---------- 顶部 ---------- */
-        .wc-top { display: flex; align-items: flex-end; gap: 12px; flex-wrap: wrap; margin-bottom: 18px; }
+        .wc-top { display: flex; align-items: flex-end; gap: 10px; flex-wrap: wrap; margin-bottom: 18px; }
         .wc-h { font-size: 16px; font-weight: 650; margin: 0 0 3px; letter-spacing: -.01em; color: #1A1D22; }
-        .wc-hs { font-size: 11.5px; color: #A0A5AC; }
+        .wc-hs { font-size: 11.5px; color: #A0A5AC; white-space: nowrap; }
         .wc-sp { flex: 1; min-width: 8px; }
 
         .wc-month { display: flex; align-items: center; gap: 1px; }
@@ -36,6 +36,15 @@
         }
         .wc-q:hover { border-color: #C9CCD1; }
         .wc-q.on { background: #F3F4F5; border-color: #E4E5E8; color: #1A1D22; font-weight: 600; }
+
+        .wc-pub {
+            height: 30px; padding: 0 16px; margin-left: 4px;
+            border: 0; border-radius: 8px; background: #1B1E22; color: #fff;
+            font-size: 12px; font-weight: 600; letter-spacing: .02em;
+            cursor: pointer; transition: background .15s;
+        }
+        .wc-pub:hover { background: #34383E; }
+        .wc-pub-state { font-size: 11px; color: #A8ADB4; margin-left: 8px; }
 
         /* ---------- 日历卡 ---------- */
         .wc-card {
@@ -159,7 +168,7 @@
     <div class="wc-top">
         <div>
             <h2 class="wc-h">工作日历</h2>
-            <div class="wc-hs">全公司共用一张日历 · 法定节假日与周末默认休息，休息日不打卡、不计迟到</div>
+            <div class="wc-hs">法定节假日与周末默认休息 · 休息日不打卡</div>
         </div>
         <div class="wc-sp"></div>
 
@@ -170,6 +179,8 @@
         </div>
         <button class="wc-q" :class="{ on: isThisMonth }" @click="gotoMonth(0)">本月</button>
         <button class="wc-q" @click="gotoMonth(1)">下月</button>
+        <span class="wc-pub-state" v-if="pubAt" :title="pubAt + ' 发布'">{{ pubAt.slice(0, 5) }} 已发布</span>
+        <button class="wc-pub" @click="publish">发布</button>
     </div>
 
     <div class="wc-card">
@@ -292,6 +303,12 @@
             const yearText = computed(() => calMonth.value.slice(0, 4));
             const monthText = computed(() => String(Number(calMonth.value.slice(5, 7))));
             const isThisMonth = computed(() => calMonth.value === thisMonth);
+
+            /* 发布记录（按月份存在本机） */
+            let pubStore = {};
+            try { pubStore = JSON.parse(localStorage.getItem('hrm_cal_pub') || '{}'); } catch (e) { pubStore = {}; }
+            const pubMap = ref(pubStore);
+            const pubAt = computed(() => pubMap.value[calMonth.value] || '');
 
             function deptName(id) {
                 const d = deptOptions.value.find(x => x.id === id);
@@ -471,6 +488,32 @@
                 }
             }
 
+            /* 发布：把本月排班确认出去（数据改完即生效，这里做一次发布确认与留痕） */
+            async function publish() {
+                const s = stat.value;
+                const scopeName = Number(scope.value) === 0
+                    ? '全公司'
+                    : ((deptOptions.value.find(d => Number(d.id) === Number(scope.value)) || {}).deptName || '本部门');
+                try {
+                    await ElementPlus.ElMessageBox.confirm(
+                        '即将发布「' + scopeName + '」' + yearText.value + ' 年 ' + monthText.value + ' 月排班：' +
+                        s.work + ' 个工作日、' + s.rest + ' 个休息日、' + s.holiday + ' 个法定节假日、' + s.adjust + ' 个调休上班。' +
+                        '发布后员工在门户「我的考勤」按此执行。',
+                        '发布排班',
+                        { confirmButtonText: '确认发布', cancelButtonText: '再改改' }
+                    );
+                } catch (e) { return; }
+                await load();
+                const t = new Date();
+                const p2 = n => String(n).padStart(2, '0');
+                const txt = p2(t.getMonth() + 1) + '-' + p2(t.getDate()) + ' ' + p2(t.getHours()) + ':' + p2(t.getMinutes());
+                const next = Object.assign({}, pubMap.value);
+                next[calMonth.value] = txt;
+                pubMap.value = next;
+                try { localStorage.setItem('hrm_cal_pub', JSON.stringify(next)); } catch (e) { }
+                ElementPlus.ElMessage.success('已发布，员工端即时可见');
+            }
+
             onMounted(async () => {
                 await initScope();
                 await load();
@@ -482,7 +525,8 @@
                 cells, stat,
                 shift, gotoMonth, onScopeChange,
                 editVisible, saving, editing, form, options, editDateText, curRemark,
-                canRestore, canSave, openEdit, save, restore
+                canRestore, canSave, openEdit, save, restore,
+                pubAt, publish
             };
         }
     }).use(ElementPlus).mount('#app');
