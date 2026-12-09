@@ -13,6 +13,11 @@
     try { root.style.visibility = 'hidden'; } catch (e) { }
 
     function goLogin() {
+        // 被嵌在管理端外壳的 iframe 里时，直接把最外层窗口送去登录页，
+        // 避免登录页出现在右侧内容区
+        if (window.top !== window.self) {
+            try { window.top.location.replace('/pages/login.html'); return; } catch (e) { }
+        }
         location.replace('/pages/login.html');
     }
 

@@ -108,7 +108,8 @@
             </header>
 
             <div class="adm-content">
-                <iframe class="adm-frame" v-if="currentPageSrc" :src="currentPageSrc" :key="activeMenu"></iframe>
+                <iframe class="adm-frame" v-if="tokenReady && currentPageSrc" :src="currentPageSrc" :key="activeMenu"></iframe>
+                <div class="adm-empty" v-else-if="!tokenReady">正在进入工作台…</div>
                 <div class="adm-empty" v-else>从左侧选择功能菜单</div>
             </div>
         </div>
@@ -174,6 +175,9 @@
             const menuTree = ref([]);
             const collapsed = ref(false);
             const activeMenu = ref('/emp/dashboard');
+            // 带票据进来时 token 要等异步兑换，没拿到之前不能渲染 iframe，
+            // 否则子页面 guard 读到空 token 会把登录页塞进右侧内容区
+            const tokenReady = ref(!/[?&]ticket=/.test(window.location.search));
             const currentMenu = ref('');
             const fileInput = ref(null);
 
@@ -431,6 +435,8 @@
                             if (vo.avatar) AuthStore.setItem('avatar', vo.avatar);
                             // 票据用完，清掉地址栏参数
                             history.replaceState(null, window.location.pathname, '/index.html');
+                            // token 落地后才放行 iframe
+                            tokenReady.value = true;
                         } else {
                             window.location.href = '/pages/login.html';
                             return;
@@ -472,7 +478,7 @@
 
             return {
                 username, roleKey, avatar, avatarUrl, fileInput, menuTree, collapsed,
-                activeMenu, currentMenu, currentPageSrc,
+                activeMenu, currentMenu, currentPageSrc, tokenReady,
                 handleMenuSelect, goHome, onAvatarChange, logout, hasVisibleChildren
             };
         }
