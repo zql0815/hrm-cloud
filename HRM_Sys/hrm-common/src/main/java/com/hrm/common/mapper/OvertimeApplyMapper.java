@@ -5,6 +5,7 @@ import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 
 @Mapper
@@ -26,4 +27,8 @@ public interface OvertimeApplyMapper {
 
     int countActiveByUserAndDate(@Param("userId") Integer userId,
                                  @Param("date") LocalDate date);
+
+    List<OvertimeApply> selectApprovedByUserAndTimeRange(@Param("userId") Integer userId,
+                                                         @Param("startTime") LocalDateTime startTime,
+                                                         @Param("endTime") LocalDateTime endTime);
 }

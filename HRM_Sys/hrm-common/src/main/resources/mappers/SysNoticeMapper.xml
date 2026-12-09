@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.hrm.common.mapper.SysNoticeMapper">
+
+    <resultMap id="NoticeResultMap" type="com.hrm.common.entity.SysNotice">
+        <id property="id" column="id"/>
+        <result property="title" column="title"/>
+        <result property="content" column="content"/>
+        <result property="noticeType" column="notice_type"/>
+        <result property="publishStatus" column="publish_status"/>
+        <result property="publishTime" column="publish_time"/>
+        <result property="createBy" column="create_by"/>
+        <result property="createByName" column="create_by_name"/>
+        <result property="createTime" column="create_time"/>
+    </resultMap>
+
+    <select id="selectAll" resultMap="NoticeResultMap">
+        SELECT n.id, n.title, n.content, n.notice_type, n.publish_status, n.publish_time,
+               n.create_by, u.real_name AS create_by_name, n.create_time
+        FROM sys_notice n
+        LEFT JOIN sys_user u ON n.create_by = u.id
+        ORDER BY n.publish_time DESC, n.id DESC
+    </select>
+
+    <select id="selectPublished" resultMap="NoticeResultMap">
+        SELECT n.id, n.title, n.content, n.notice_type, n.publish_status, n.publish_time,
+               n.create_by, u.real_name AS create_by_name, n.create_time
+        FROM sys_notice n
+        LEFT JOIN sys_user u ON n.create_by = u.id
+        WHERE n.publish_status = 1
+        ORDER BY n.publish_time DESC
+        LIMIT 5
+    </select>
+
+    <select id="selectById" resultMap="NoticeResultMap">
+        SELECT n.id, n.title, n.content, n.notice_type, n.publish_status, n.publish_time,
+               n.create_by, u.real_name AS create_by_name, n.create_time
+        FROM sys_notice n
+        LEFT JOIN sys_user u ON n.create_by = u.id
+        WHERE n.id = #{id}
+    </select>
+
+    <insert id="insert" parameterType="com.hrm.common.entity.SysNotice"
+            useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO sys_notice (title, content, notice_type, publish_status, publish_time,
+                                create_by, create_time)
+        VALUES (#{title}, #{content}, #{noticeType}, #{publishStatus}, #{publishTime},
+                #{createBy}, NOW())
+    </insert>
+
+    <update id="update" parameterType="com.hrm.common.entity.SysNotice">
+        UPDATE sys_notice
+        SET title = #{title},
+            content = #{content},
+            notice_type = #{noticeType},
+            publish_status = #{publishStatus},
+            publish_time = #{publishTime}
+        WHERE id = #{id}
+    </update>
+
+    <delete id="deleteById">
+        DELETE FROM sys_notice WHERE id = #{id}
+    </delete>
+
+    <update id="updateStatus">
+        UPDATE sys_notice SET publish_status = #{status},
+            publish_time = <if test="status == 1">NOW()</if><if test="status == 0">publish_time</if>
+        WHERE id = #{id}
+    </update>
+
+</mapper>

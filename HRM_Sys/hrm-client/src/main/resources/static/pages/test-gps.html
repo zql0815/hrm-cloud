@@ -1,0 +1,29 @@
+﻿<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>GPS测试</title></head><body style="font-family:sans-serif;padding:40px">
+<h2>📍 GPS 定位测试</h2>
+<button onclick="testGPS()" style="padding:12px 24px;font-size:16px;cursor:pointer;background:#1890ff;color:#fff;border:none;border-radius:6px">🔍 点击测试定位</button>
+<pre id="log" style="background:#f5f5f5;padding:15px;border-radius:6px;margin-top:15px;white-space:pre-wrap;word-break:break-all"></pre>
+<script>
+function log(msg){document.getElementById('log').textContent+=msg+'\n';console.log(msg)}
+function testGPS(){
+log('=== 开始测试 ===');
+log('1. 浏览器支持geolocation: ' + (!!navigator.geolocation));
+if(!navigator.geolocation){log('❌ 不支持！');return}
+log('2. 正在请求定位权限...(请等待弹窗)');
+navigator.geolocation.getCurrentPosition(
+  pos=>{
+    log('✅ GPS成功!');
+    log('   纬度: ' + pos.coords.latitude);
+    log('   经度: ' + pos.coords.longitude);
+    log('   精度: ' + pos.coords.accuracy + '米');
+    log('   时间: ' + new Date(pos.timestamp).toLocaleString());
+  },
+  err=>{
+    log('❌ GPS失败!');
+    log('   code=' + err.code + ' (1=权限拒绝 2=位置不可用 3=超时)');
+    log('   message=' + err.message);
+  },
+  {enableHighAccuracy:true, timeout:15000, maximumAge:0}
+);
+}
+</script></body></html>

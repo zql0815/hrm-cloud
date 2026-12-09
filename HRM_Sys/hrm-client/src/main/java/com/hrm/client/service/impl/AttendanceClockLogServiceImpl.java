@@ -46,7 +46,7 @@ public class AttendanceClockLogServiceImpl implements AttendanceClockLogService 
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public void clockIn(AttendanceClockLog log) {
+    public synchronized void clockIn(AttendanceClockLog log) {
         if (log.getClockTime() == null) {
             log.setClockTime(LocalDateTime.now());
         }

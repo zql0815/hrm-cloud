@@ -209,7 +209,8 @@
                 '/system/userSchedule': '/pages/sys/schedule.html',
                 '/emp/attendance': '/pages/emp/attendance.html',
                 '/system/file': '/pages/sys/file.html',
-                '/system/log': '/pages/sys/log.html'
+                '/system/log': '/pages/sys/log.html',
+                '/system/notice': '/pages/sys/notice.html'
             };
 
             const APPROVAL_TAB_MAP = {
@@ -258,6 +259,7 @@
                 const menu = findMenuByName(menuTree.value, activeMenu.value);
                 if (menu) {
                     const name = menu.menuName || '';
+                    if (name.includes('公告')) return '/pages/sys/notice.html';
                     if (name.includes('离职')) return '/pages/emp/approval.html?tab=resign';
                     if (name.includes('请假')) return '/pages/emp/approval.html?tab=leave';
                     if (name.includes('加班')) return '/pages/emp/approval.html?tab=overtime';

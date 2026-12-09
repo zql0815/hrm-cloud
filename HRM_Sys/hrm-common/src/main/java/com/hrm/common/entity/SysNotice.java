@@ -20,7 +20,7 @@ public class SysNotice {
     private LocalDateTime publishTime;
     //'创建人'
     private Long createBy;
-    //'创建时间'
+    private String createByName;
     private LocalDateTime createTime;
     //'更新时间'
     private LocalDateTime updateBy;

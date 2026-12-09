@@ -257,6 +257,12 @@
     function messageReadAll(userId) {
         return http.post('/message/readAll', null, { params: { userId: userId } });
     }
+    function messageDelete(id) {
+        return http.delete('/message/' + id);
+    }
+    function messageDeleteAll(userId) {
+        return http.delete('/message/all', { params: { userId: userId } });
+    }
 
     // 补卡
     function repairApply(apply) {
@@ -354,6 +360,8 @@
         messageList: messageList,
         messageUnread: messageUnread,
         messageRead: messageRead,
-        messageReadAll: messageReadAll
+        messageReadAll: messageReadAll,
+        messageDelete: messageDelete,
+        messageDeleteAll: messageDeleteAll
     };
 })();

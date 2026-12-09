@@ -20,4 +20,8 @@ public interface SysMessageMapper {
     void markAllRead(@Param("receiverId") Long receiverId);
 
     SysMessage selectById(@Param("id") Long id);
+
+    int deleteById(@Param("id") Long id);
+
+    int deleteByReceiver(@Param("receiverId") Long receiverId);
 }

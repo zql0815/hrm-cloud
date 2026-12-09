@@ -3,6 +3,7 @@ package com.hrm.client.controller;
 import com.hrm.common.dto.ResponseResult;
 import com.hrm.common.entity.SysMessage;
 import com.hrm.common.mapper.SysMessageMapper;
+import com.hrm.common.mapper.SysUserMapper;
 import com.hrm.client.service.ApprovalNotifyService;
 import com.hrm.client.service.SsePushService;
 import org.springframework.web.bind.annotation.*;
@@ -17,11 +18,16 @@ import java.util.Map;
 public class MessageController {
 
     private final SysMessageMapper messageMapper;
+    private final SysUserMapper sysUserMapper;
     private final SsePushService ssePushService;
     private final ApprovalNotifyService approvalNotifyService;
 
-    public MessageController(SysMessageMapper messageMapper, SsePushService ssePushService, ApprovalNotifyService approvalNotifyService) {
+    public MessageController(SysMessageMapper messageMapper,
+                             SysUserMapper sysUserMapper,
+                             SsePushService ssePushService,
+                             ApprovalNotifyService approvalNotifyService) {
         this.messageMapper = messageMapper;
+        this.sysUserMapper = sysUserMapper;
         this.ssePushService = ssePushService;
         this.approvalNotifyService = approvalNotifyService;
     }
@@ -48,6 +54,18 @@ public class MessageController {
     @PostMapping("/readAll")
     public ResponseResult<Void> markAllRead(@RequestParam Long userId) {
         messageMapper.markAllRead(userId);
+        return ResponseResult.success(null);
+    }
+
+    @DeleteMapping("/{id}")
+    public ResponseResult<Void> delete(@PathVariable Long id) {
+        messageMapper.deleteById(id);
+        return ResponseResult.success(null);
+    }
+
+    @DeleteMapping("/all")
+    public ResponseResult<Void> deleteAll(@RequestParam Long userId) {
+        messageMapper.deleteByReceiver(userId);
         return ResponseResult.success(null);
     }
 
@@ -88,5 +106,43 @@ public class MessageController {
         }
 
         return ResponseResult.success(null);
+    }
+
+    @PostMapping("/internal/broadcast")
+    public ResponseResult<Map<String, Integer>> broadcast(@RequestBody Map<String, Object> params) {
+        String title = (String) params.getOrDefault("title", "系统公告");
+        String content = (String) params.getOrDefault("content", "");
+        String msgType = (String) params.getOrDefault("msgType", "公告");
+        String bizType = (String) params.getOrDefault("bizType", "NOTICE");
+        Long bizId = params.get("bizId") != null ? Long.valueOf(params.get("bizId").toString()) : null;
+
+        List<Long> userIds = sysUserMapper.selectAllIds();
+        int count = 0;
+        for (Long userId : userIds) {
+            SysMessage msg = new SysMessage();
+            msg.setReceiverId(userId);
+            msg.setTitle(title);
+            msg.setContent(content);
+            msg.setMsgType(msgType);
+            msg.setBizType(bizType);
+            msg.setBizId(bizId);
+            messageMapper.insert(msg);
+
+            Map<String, Object> push = new HashMap<>();
+            push.put("id", msg.getId());
+            push.put("title", title);
+            push.put("content", content);
+            push.put("msgType", msgType);
+            push.put("bizType", bizType);
+            push.put("bizId", bizId);
+            push.put("unread", messageMapper.countUnread(userId));
+            push.put("popup", true);
+            ssePushService.push(userId, push);
+            count++;
+        }
+        System.out.println("[MSG] 公告广播完成 -> title=" + title + " 共推 " + count + " 人");
+        Map<String, Integer> result = new HashMap<>();
+        result.put("count", count);
+        return ResponseResult.success(result);
     }
 }

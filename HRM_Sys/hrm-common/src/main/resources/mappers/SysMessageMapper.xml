@@ -32,4 +32,12 @@
         FROM sys_message WHERE id = #{id}
     </select>
 
+    <delete id="deleteById">
+        DELETE FROM sys_message WHERE id = #{id}
+    </delete>
+
+    <delete id="deleteByReceiver">
+        DELETE FROM sys_message WHERE receiver_id = #{receiverId}
+    </delete>
+
 </mapper>

@@ -5,9 +5,6 @@ import com.hrm.common.entity.OvertimeApply;
 import com.hrm.client.service.OvertimeApplyService;
 import org.springframework.web.bind.annotation.*;
 
-import java.time.LocalDate;
-import java.time.LocalDateTime;
-import java.time.LocalTime;
 import java.util.List;
 
 @RestController
@@ -44,17 +41,8 @@ public class OvertimeApplyController {
     }
 
     private String validateOvertime(OvertimeApply oa) {
-        LocalDate today = LocalDate.now();
-        LocalDateTime fixedStart = LocalDateTime.of(today, LocalTime.of(18, 0));
-        LocalDateTime fixedEnd = LocalDateTime.of(today, LocalTime.of(22, 0));
         if (oa.getStartTime() == null || oa.getEndTime() == null) {
             return "请填写加班起止时间";
-        }
-        if (!oa.getStartTime().toLocalDate().equals(today)) {
-            return "加班申请仅限当天提交，过了凌晨12点便不可再提交";
-        }
-        if (!oa.getStartTime().equals(fixedStart) || !oa.getEndTime().equals(fixedEnd)) {
-            return "加班时间固定为 18:00 - 22:00";
         }
         return null;
     }
