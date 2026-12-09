@@ -3,16 +3,24 @@ package com.hrm.admin.controller;
 import com.hrm.admin.util.AdminDataScope;
 import com.hrm.common.dto.ResponseResult;
 import com.hrm.common.entity.SysDept;
+import com.hrm.common.entity.SysUser;
 import com.hrm.common.entity.SysWorkCalendar;
+import com.hrm.common.entity.SysWorkCalendarPublish;
 import com.hrm.common.mapper.SysDeptMapper;
+import com.hrm.common.mapper.SysUserMapper;
 import com.hrm.common.mapper.SysWorkCalendarMapper;
+import com.hrm.common.mapper.SysWorkCalendarPublishMapper;
+import com.hrm.common.utils.WorkCalendarSnapshot;
 import org.springframework.web.bind.annotation.*;
 
 import java.time.LocalDate;
 import java.time.YearMonth;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 @RestController
@@ -20,16 +28,23 @@ import java.util.Set;
 public class AdminWorkCalendarController {
 
     private static final long GLOBAL_DEPT_ID = 0L;
+    private static final DateTimeFormatter TIME_FMT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
 
     private final SysWorkCalendarMapper sysWorkCalendarMapper;
+    private final SysWorkCalendarPublishMapper sysWorkCalendarPublishMapper;
     private final SysDeptMapper sysDeptMapper;
+    private final SysUserMapper sysUserMapper;
     private final AdminDataScope adminDataScope;
 
     public AdminWorkCalendarController(SysWorkCalendarMapper sysWorkCalendarMapper,
+                                       SysWorkCalendarPublishMapper sysWorkCalendarPublishMapper,
                                        SysDeptMapper sysDeptMapper,
+                                       SysUserMapper sysUserMapper,
                                        AdminDataScope adminDataScope) {
         this.sysWorkCalendarMapper = sysWorkCalendarMapper;
+        this.sysWorkCalendarPublishMapper = sysWorkCalendarPublishMapper;
         this.sysDeptMapper = sysDeptMapper;
+        this.sysUserMapper = sysUserMapper;
         this.adminDataScope = adminDataScope;
     }
 
@@ -84,6 +99,77 @@ public class AdminWorkCalendarController {
             return ResponseResult.success(null);
         }
         return ResponseResult.success(sysDeptMapper.selectById(deptId));
+    }
+
+    /**
+     * 发布排班：把该月该范围的"当前生效排班"整月存成快照，门户只读快照。
+     */
+    @PostMapping("/publish")
+    public ResponseResult<Map<String, Object>> publish(@RequestParam String yearMonth,
+                                                       @RequestParam(value = "deptId", required = false) Long deptId,
+                                                       @RequestHeader(value = "token", required = false) String token) {
+        Long userId = adminDataScope.currentUserId(token);
+        Long targetDeptId = resolveDeptId(userId, deptId);
+        if (targetDeptId == null) {
+            return ResponseResult.failure("无权发布该部门日历");
+        }
+        YearMonth ym = YearMonth.parse(yearMonth);
+        List<SysWorkCalendar> effective = sysWorkCalendarMapper.selectEffectiveByMonth(
+                ym.atDay(1), ym.atEndOfMonth(), targetDeptId);
+
+        SysWorkCalendarPublish current = new SysWorkCalendarPublish();
+        current.setCalendarMonth(yearMonth);
+        current.setDeptId(targetDeptId);
+        current.setSnapshot(WorkCalendarSnapshot.toJson(effective));
+        current.setPublishBy(publisherName(userId));
+
+        SysWorkCalendarPublish exists = sysWorkCalendarPublishMapper.selectByMonthAndDept(yearMonth, targetDeptId);
+        if (exists == null) {
+            sysWorkCalendarPublishMapper.insert(current);
+        } else {
+            sysWorkCalendarPublishMapper.update(current);
+        }
+
+        SysWorkCalendarPublish saved = sysWorkCalendarPublishMapper.selectByMonthAndDept(yearMonth, targetDeptId);
+        Map<String, Object> data = new HashMap<>();
+        data.put("published", true);
+        data.put("dirty", false);
+        data.put("days", effective.size());
+        data.put("publishTime", saved == null || saved.getPublishTime() == null ? null : saved.getPublishTime().format(TIME_FMT));
+        data.put("publishBy", saved == null ? null : saved.getPublishBy());
+        return ResponseResult.success(data);
+    }
+
+    /**
+     * 发布状态：是否发布过、上次发布时间、以及当前排班相对已发布快照是否有改动。
+     */
+    @GetMapping("/publishStatus")
+    public ResponseResult<Map<String, Object>> publishStatus(@RequestParam String yearMonth,
+                                                             @RequestParam(value = "deptId", required = false) Long deptId,
+                                                             @RequestHeader(value = "token", required = false) String token) {
+        Long userId = adminDataScope.currentUserId(token);
+        Long targetDeptId = resolveDeptId(userId, deptId);
+        if (targetDeptId == null) {
+            return ResponseResult.failure("无权查看该部门日历");
+        }
+        YearMonth ym = YearMonth.parse(yearMonth);
+        String nowJson = WorkCalendarSnapshot.toJson(sysWorkCalendarMapper.selectEffectiveByMonth(
+                ym.atDay(1), ym.atEndOfMonth(), targetDeptId));
+
+        SysWorkCalendarPublish publish = sysWorkCalendarPublishMapper.selectByMonthAndDept(yearMonth, targetDeptId);
+        Map<String, Object> data = new HashMap<>();
+        if (publish == null) {
+            data.put("published", false);
+            data.put("dirty", false);
+            data.put("publishTime", null);
+            data.put("publishBy", null);
+        } else {
+            data.put("published", true);
+            data.put("dirty", !nowJson.equals(publish.getSnapshot() == null ? "" : publish.getSnapshot()));
+            data.put("publishTime", publish.getPublishTime() == null ? null : publish.getPublishTime().format(TIME_FMT));
+            data.put("publishBy", publish.getPublishBy());
+        }
+        return ResponseResult.success(data);
     }
 
     @PostMapping
@@ -142,6 +228,25 @@ public class AdminWorkCalendarController {
             return ownDeptId;
         }
         return ownDeptId.equals(requestedDeptId) ? ownDeptId : null;
+    }
+
+    private String publisherName(Long userId) {
+        if (userId == null) {
+            return "系统";
+        }
+        try {
+            SysUser user = sysUserMapper.selectById(userId.intValue());
+            if (user != null) {
+                if (user.getRealName() != null && !user.getRealName().isBlank()) {
+                    return user.getRealName();
+                }
+                if (user.getUsername() != null && !user.getUsername().isBlank()) {
+                    return user.getUsername();
+                }
+            }
+        } catch (Exception ignored) {
+        }
+        return "用户" + userId;
     }
 
     private Set<Long> listDeptIds() {

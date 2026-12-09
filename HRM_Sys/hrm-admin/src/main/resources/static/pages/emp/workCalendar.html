@@ -44,7 +44,11 @@
             cursor: pointer; transition: background .15s;
         }
         .wc-pub:hover { background: #34383E; }
+        .wc-pub:disabled { opacity: .55; cursor: default; }
+        .wc-pub.done { background: #F3F4F5; color: #6B7076; box-shadow: inset 0 0 0 1px #E4E5E8; }
+        .wc-pub.done:hover { background: #EDEEEF; }
         .wc-pub-state { font-size: 11px; color: #A8ADB4; margin-left: 8px; }
+        .wc-pub-state.dirty { color: #BE7A0A; }
 
         /* ---------- 日历卡 ---------- */
         .wc-card {
@@ -179,8 +183,10 @@
         </div>
         <button class="wc-q" :class="{ on: isThisMonth }" @click="gotoMonth(0)">本月</button>
         <button class="wc-q" @click="gotoMonth(1)">下月</button>
-        <span class="wc-pub-state" v-if="pubAt" :title="pubAt + ' 发布'">{{ pubAt.slice(0, 5) }} 已发布</span>
-        <button class="wc-pub" @click="publish">发布</button>
+        <span class="wc-pub-state" :class="{ draft: !pubStatus.published, dirty: pubStatus.published && pubStatus.dirty }"
+              :title="pubStatus.publishTime ? ('由 ' + (pubStatus.publishBy || '管理员') + ' 于 ' + pubStatus.publishTime + ' 发布') : '本月排班还没有发布给员工端'">{{ pubState }}</span>
+        <button class="wc-pub" :class="{ done: pubStatus.published && !pubStatus.dirty }"
+                :disabled="publishing" @click="publish">{{ publishing ? '发布中' : '发布' }}</button>
     </div>
 
     <div class="wc-card">
@@ -304,11 +310,16 @@
             const monthText = computed(() => String(Number(calMonth.value.slice(5, 7))));
             const isThisMonth = computed(() => calMonth.value === thisMonth);
 
-            /* 发布记录（按月份存在本机） */
-            let pubStore = {};
-            try { pubStore = JSON.parse(localStorage.getItem('hrm_cal_pub') || '{}'); } catch (e) { pubStore = {}; }
-            const pubMap = ref(pubStore);
-            const pubAt = computed(() => pubMap.value[calMonth.value] || '');
+            /* 发布状态（后端快照） */
+            const publishing = ref(false);
+            const pubStatus = ref({ published: false, dirty: false, publishTime: null, publishBy: null });
+            const pubState = computed(() => {
+                const s = pubStatus.value;
+                if (!s || !s.published) return '尚未发布';
+                if (s.dirty) return '有改动未发布';
+                const t = s.publishTime || '';
+                return (t.length >= 16 ? t.slice(5, 16) : t) + ' 已发布';
+            });
 
             function deptName(id) {
                 const d = deptOptions.value.find(x => x.id === id);
@@ -373,6 +384,17 @@
                 return s;
             });
 
+            async function loadPublish() {
+                try {
+                    const s = await http.get('/admin/workCalendar/publishStatus', {
+                        params: { yearMonth: calMonth.value, deptId: scope.value }
+                    });
+                    pubStatus.value = s || { published: false, dirty: false, publishTime: null, publishBy: null };
+                } catch (e) {
+                    pubStatus.value = { published: false, dirty: false, publishTime: null, publishBy: null };
+                }
+            }
+
             async function load() {
                 loading.value = true;
                 try {
@@ -384,6 +406,7 @@
                 } finally {
                     loading.value = false;
                 }
+                await loadPublish();
             }
 
             function shift(n) {
@@ -488,30 +511,35 @@
                 }
             }
 
-            /* 发布：把本月排班确认出去（数据改完即生效，这里做一次发布确认与留痕） */
+            /* 发布：把本月当前生效排班整月存成快照，员工端只读快照 */
             async function publish() {
                 const s = stat.value;
                 const scopeName = Number(scope.value) === 0
                     ? '全公司'
                     : ((deptOptions.value.find(d => Number(d.id) === Number(scope.value)) || {}).deptName || '本部门');
+                const tip = pubStatus.value.published
+                    ? '当前员工端生效的是 ' + (pubStatus.value.publishTime || '上一次') + ' 的版本，重新发布会覆盖它。'
+                    : '本月还没有发布过，员工端暂时看不到这些调整。';
                 try {
                     await ElementPlus.ElMessageBox.confirm(
                         '即将发布「' + scopeName + '」' + yearText.value + ' 年 ' + monthText.value + ' 月排班：' +
-                        s.work + ' 个工作日、' + s.rest + ' 个休息日、' + s.holiday + ' 个法定节假日、' + s.adjust + ' 个调休上班。' +
-                        '发布后员工在门户「我的考勤」按此执行。',
+                        s.work + ' 个工作日、' + s.rest + ' 个休息日、' + s.holiday + ' 个法定节假日、' + s.adjust + ' 个调休上班。' + tip,
                         '发布排班',
                         { confirmButtonText: '确认发布', cancelButtonText: '再改改' }
                     );
                 } catch (e) { return; }
-                await load();
-                const t = new Date();
-                const p2 = n => String(n).padStart(2, '0');
-                const txt = p2(t.getMonth() + 1) + '-' + p2(t.getDate()) + ' ' + p2(t.getHours()) + ':' + p2(t.getMinutes());
-                const next = Object.assign({}, pubMap.value);
-                next[calMonth.value] = txt;
-                pubMap.value = next;
-                try { localStorage.setItem('hrm_cal_pub', JSON.stringify(next)); } catch (e) { }
-                ElementPlus.ElMessage.success('已发布，员工端即时可见');
+                publishing.value = true;
+                try {
+                    const r = await http.post('/admin/workCalendar/publish', null, {
+                        params: { yearMonth: calMonth.value, deptId: scope.value }
+                    });
+                    await load();
+                    ElementPlus.ElMessage.success('已发布，' + (r && r.days != null ? r.days + ' 天排班已生效' : '员工端已更新'));
+                } catch (e) {
+                    ElementPlus.ElMessage.error(e.message || '发布失败');
+                } finally {
+                    publishing.value = false;
+                }
             }
 
             onMounted(async () => {
@@ -526,7 +554,7 @@
                 shift, gotoMonth, onScopeChange,
                 editVisible, saving, editing, form, options, editDateText, curRemark,
                 canRestore, canSave, openEdit, save, restore,
-                pubAt, publish
+                pubStatus, pubState, publishing, publish
             };
         }
     }).use(ElementPlus).mount('#app');
