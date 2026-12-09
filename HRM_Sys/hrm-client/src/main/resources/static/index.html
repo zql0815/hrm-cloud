@@ -4,10 +4,10 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>HRM · 员工门户</title>
-    <link rel="stylesheet" href="/css/portal.css?v=20261209g">
+    <link rel="stylesheet" href="/css/portal.css?v=20261209i">
     <script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
     <script src="https://unpkg.com/axios@1.6.8/dist/axios.min.js"></script>
-    <script src="/js/api.js?v=20261209g"></script>
+    <script src="/js/api.js?v=20261209i"></script>
 </head>
 <body>
 <div id="app" v-cloak :class="{ introing: introIng }">
@@ -937,20 +937,28 @@
     <div class="notice-popup-mask" v-if="noticePopup" @click.self="noticePopup = null">
         <div class="notice-popup">
             <div class="notice-popup-head">
-                <span class="notice-popup-icon">📢</span>
-                <div class="notice-popup-title">{{ noticePopup.title }}</div>
-                <button class="notice-popup-close" @click="noticePopup = null">×</button>
+                <div class="notice-popup-badge">
+                    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l18-5v12L3 14v-3z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/></svg>
+                </div>
+                <div class="notice-popup-info">
+                    <div class="notice-popup-tag">{{ noticePopup.tag || '系统公告' }}</div>
+                    <div class="notice-popup-title">{{ noticePopup.title }}</div>
+                </div>
+                <button class="notice-popup-close" @click="noticePopup = null">
+                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                </button>
             </div>
-            <div class="notice-popup-body">{{ noticePopup.content }}</div>
+            <div class="notice-popup-body">
+                <div class="notice-popup-content">{{ noticePopup.content }}</div>
+            </div>
             <div class="notice-popup-foot">
-                <button class="notice-popup-btn" @click="noticePopup = null">我知道了</button>
+                <button class="notice-popup-btn-cancel" @click="noticePopup = null">稍后查看</button>
+                <button class="notice-popup-btn-ok" @click="noticePopup = null">我已阅读</button>
             </div>
         </div>
     </div>
 </div>
 
-<script src="/js/app.js?v=20261209h"></script>
+<script src="/js/app.js?v=20261209i"></script>
 </body>
 </html>
-
-
