@@ -15,5 +15,9 @@ public interface LeaveApplyService {
 
     List<LeaveApply> getAll();
 
-    void updateAuditStatus(Integer id, String status, Integer auditorId);
+    void updateAuditStatus(Integer id, String status, String rejectReason, Integer auditorId);
+
+    void cancel(Integer id);
+
+    void updateCert(Integer id, String medicalCertUrl);
 }

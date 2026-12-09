@@ -5,6 +5,7 @@ import com.hrm.client.service.BusinessTripApplyService;
 import com.hrm.common.config.GlobalConstant;
 import com.hrm.common.entity.*;
 import com.hrm.common.mapper.BusinessTripApplyMapper;
+import com.hrm.common.mapper.LeaveApplyMapper;
 import com.hrm.common.mapper.SysDeptMapper;
 import com.hrm.common.mapper.SysRoleMapper;
 import com.hrm.common.mapper.SysUserMapper;
@@ -22,6 +23,7 @@ public class BusinessTripApplyServiceImpl implements BusinessTripApplyService {
 
     private final BusinessTripApplyMapper mapper;
     private final AttendanceService attendanceService;
+    private final LeaveApplyMapper leaveApplyMapper;
     private final SysUserMapper userMapper;
     private final SysDeptMapper deptMapper;
     private final SysRoleMapper roleMapper;
@@ -29,12 +31,14 @@ public class BusinessTripApplyServiceImpl implements BusinessTripApplyService {
 
     public BusinessTripApplyServiceImpl(BusinessTripApplyMapper mapper,
                                        AttendanceService attendanceService,
+                                       LeaveApplyMapper leaveApplyMapper,
                                        SysUserMapper userMapper,
                                        SysDeptMapper deptMapper,
                                        SysRoleMapper roleMapper,
                                        SysUserRoleMapper userRoleMapper) {
         this.mapper = mapper;
         this.attendanceService = attendanceService;
+        this.leaveApplyMapper = leaveApplyMapper;
         this.userMapper = userMapper;
         this.deptMapper = deptMapper;
         this.roleMapper = roleMapper;
@@ -44,7 +48,7 @@ public class BusinessTripApplyServiceImpl implements BusinessTripApplyService {
     @Override
     @Transactional
     public void add(BusinessTripApply apply) {
-        validateTrip(apply);
+        validateTrip(apply, null);
         apply.setAuditStatus("PENDING");
         apply.setAuditLevel(1);
         apply.setTemplateId(null);
@@ -152,7 +156,7 @@ public class BusinessTripApplyServiceImpl implements BusinessTripApplyService {
         apply.setAuditLevel(before.getAuditLevel());
         apply.setCurrentNodeId(before.getCurrentNodeId());
         apply.setCurrentAuditorId(before.getCurrentAuditorId());
-        validateTrip(apply);
+        validateTrip(apply, before.getId());
         fillDerivedFields(apply);
         mapper.update(apply);
         triggerRecalcIfStatusChanged(before, apply);
@@ -209,12 +213,30 @@ public class BusinessTripApplyServiceImpl implements BusinessTripApplyService {
         }
     }
 
-    private void validateTrip(BusinessTripApply apply) {
+    private void validateTrip(BusinessTripApply apply, Long excludeId) {
         if (apply.getUserId() == null) return;
         if (apply.getStartTime() == null) throw new RuntimeException("请选择出差开始时间");
         if (apply.getEndTime() == null) throw new RuntimeException("请选择出差结束时间");
         if (apply.getEndTime().isBefore(apply.getStartTime())) {
             throw new RuntimeException("结束时间不能早于开始时间");
+        }
+
+        List<BusinessTripApply> tripConflicts = mapper.selectOverlapByUserAndRange(
+                apply.getUserId(), apply.getStartTime(), apply.getEndTime(), excludeId);
+        if (tripConflicts != null && !tripConflicts.isEmpty()) {
+            BusinessTripApply conflict = tripConflicts.get(0);
+            String statusText = "PENDING".equalsIgnoreCase(conflict.getAuditStatus()) ? "待审批" : "已通过";
+            throw new RuntimeException("出差时间与您已存在的" + statusText + "出差申请冲突（"
+                    + conflict.getStartTime().toLocalDate() + " ~ " + conflict.getEndTime().toLocalDate() + "）");
+        }
+
+        List<LeaveApply> leaveConflicts = leaveApplyMapper.selectOverlapByUserAndRange(
+                apply.getUserId().intValue(), apply.getStartTime(), apply.getEndTime(), null);
+        if (leaveConflicts != null && !leaveConflicts.isEmpty()) {
+            LeaveApply conflict = leaveConflicts.get(0);
+            String statusText = "PENDING".equalsIgnoreCase(conflict.getAuditStatus()) ? "待审批" : "已通过";
+            throw new RuntimeException("出差时间与您已存在的" + statusText + "请假申请冲突（"
+                    + conflict.getStartTime().toLocalDate() + " ~ " + conflict.getEndTime().toLocalDate() + "）");
         }
     }
 }

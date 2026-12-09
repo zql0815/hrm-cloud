@@ -89,6 +89,7 @@
                 askText: '', askOpen: false,
 
                 drawer: null,
+            certDragOver: false,
                 form: {},
                 submitting: false,
 
@@ -1127,8 +1128,8 @@
             },
             decorateRow: function (raw) {
                 var type = this.applyTab;
-                var st = statusOf(type === 'leave' ? raw.status : raw.auditStatus);
-                var lv = type === 'leave' ? raw.level : raw.auditLevel;
+                var st = statusOf(raw.auditStatus);
+                var lv = raw.auditLevel;
                 var stText = st.text;
                 if (st.code === 'pending' && lv && Number(lv) > 1) {
                     stText = '待审批 · 第 ' + lv + ' 级';
@@ -1161,7 +1162,7 @@
                     r.reeditable = st.code === 'pending';
                 } else if (type === 'leave') {
                     r.range = fmtDT(raw.startTime) + ' → ' + fmtDT(raw.endTime);
-                    r.metric = num(raw.workDay) ? num(raw.workDay) + ' 天' : '—';
+                    r.metric = num(raw.totalDay) ? num(raw.totalDay) + ' 天' : '—';
                     r.extra = raw.leaveType || '未填类型';
                     r.reeditable = st.code === 'pending';
                 } else if (type === 'resignation') {
@@ -1200,7 +1201,7 @@
                 };
                 var push = function (arr, type) {
                     pick(arr).forEach(function (raw) {
-                        var st = statusOf(type === 'leave' ? raw.status : raw.auditStatus);
+                        var st = statusOf(raw.auditStatus);
                         var d = toDate(raw.createTime || raw.applyTime || raw.startTime || raw.targetClockTime);
                         out.push({
                             raw: raw,
@@ -1423,9 +1424,9 @@
                         { k: '请假类型', v: raw.leaveType || '—' },
                         { k: '开始时间', v: fmtDT(raw.startTime) },
                         { k: '结束时间', v: fmtDT(raw.endTime) },
-                        { k: '请假天数', v: num(raw.workDay) ? num(raw.workDay) + ' 天' : '—' },
-                        { k: '请假原因', v: raw.leaveReason || '—' },
-                        { k: '提交时间', v: fmtDT(raw.applyTime) }
+                        { k: '请假天数', v: num(raw.totalDay) ? num(raw.totalDay) + ' 天' : '—' },
+                        { k: '请假原因', v: raw.reason || '—' },
+                        { k: '提交时间', v: fmtDT(raw.createTime) }
                     ];
                 } else if (this.applyTab === 'resignation') {
                     fields = [
@@ -1444,7 +1445,7 @@
                     ];
                 }
 
-                var st = statusOf(this.applyTab === 'leave' ? raw.status : raw.auditStatus);
+                var st = statusOf(raw.auditStatus);
                 var self = this;
                 var head = {
                     name: '提交申请',
@@ -1453,6 +1454,7 @@
                     state: 'done',
                     note: ''
                 };
+                var canUploadCert = this.applyTab === 'leave' && raw.leaveType === '病假';
                 this.drawer = {
                     type: 'detail',
                     title: row.title,
@@ -1462,7 +1464,13 @@
                     statusSub: st.code === 'pending' ? '审批人处理后会同步到这里'
                         : (st.code === 'pass' ? '已通过，考勤统计会自动折算' : '如仍需处理，可重新提交一条'),
                     timeline: [head],
-                    tlLoading: false
+                    tlLoading: false,
+                    certUploadable: canUploadCert,
+                    certUrl: raw.medicalCertUrl || '',
+                    certName: raw.medicalCertUrl ? '诊断证明图片' : '',
+                    certDirty: false,
+                    certUploading: false,
+                    certLeaveId: raw.id
                 };
 
                 /* 审批流：后端只给加班、出差建了节点，其余类型按状态本地补一条 */
@@ -1516,6 +1524,112 @@
                     if (self.drawer && self.drawer.type === 'detail') self.drawer.tlLoading = false;
                 });
             },
+            _calcWorkMinutes: function (startStr, endStr) {
+                if (!startStr || !endStr) return 0;
+                var s = new Date(startStr.replace(' ', 'T'));
+                var e = new Date(endStr.replace(' ', 'T'));
+                if (isNaN(s.getTime()) || isNaN(e.getTime())) return 0;
+                if (e <= s) return 0;
+                var total = 0;
+                var cur = new Date(s.getFullYear(), s.getMonth(), s.getDate(), 9, 0, 0);
+                var endDate = new Date(e.getFullYear(), e.getMonth(), e.getDate(), 18, 0, 0);
+                while (cur < endDate) {
+                    var dayStart = cur < s ? s : cur;
+                    var dayEndTs = cur.getTime() + 9 * 3600 * 1000;
+                    if (dayEndTs < dayStart.getTime()) { cur = new Date(cur.getTime() + 24 * 3600 * 1000); continue; }
+                    var realEnd = e.getTime() < dayEndTs ? e.getTime() : dayEndTs;
+                    if (realEnd > dayStart.getTime()) total += (realEnd - dayStart.getTime());
+                    cur = new Date(cur.getTime() + 24 * 3600 * 1000);
+                }
+                return Math.round(total / 60000);
+            },
+            _recalcDays: function () {
+                var f = this.form;
+                if (!f.startTime || !f.endTime) return;
+                var mins = this._calcWorkMinutes(f.startTime, f.endTime);
+                this.form.totalDay = Math.max(0.5, Math.round(mins / 540 * 10) / 10);
+            },
+            clampToWorkHours: function (evt) {
+                var input = evt.target;
+                if (!input.value) return;
+                var d = new Date(input.value.replace(' ', 'T'));
+                if (isNaN(d.getTime())) return;
+                var h = d.getHours();
+                if (h < 9) d.setHours(9, 0, 0, 0);
+                else if (h >= 18) d.setHours(18, 0, 0, 0);
+                var iso = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0')
+                    + 'T' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+                input.value = iso;
+            },
+            onLeaveTimeChange: function () {
+                this._recalcDays();
+            },
+            onTripTimeChange: function () {
+                this._recalcDays();
+            },
+            onMedicalCertUpload: function (evt) {
+                var self = this;
+                var file = evt.target.files && evt.target.files[0];
+                if (!file) return;
+                if (!/^image\//.test(file.type)) { self.toast('请上传图片格式文件', 'err'); return; }
+                if (file.size > 5 * 1024 * 1024) { self.toast('图片不能超过 5MB', 'err'); return; }
+                var reader = new FileReader();
+                reader.onload = function (e) { self.form.medicalCertUrl = e.target.result; };
+                reader.readAsDataURL(file);
+            },
+            chooseCert: function () {
+                if (this.$refs.certInput) this.$refs.certInput.click();
+            },
+            clearCert: function () {
+                if (!this.drawer) return;
+                this.drawer.certUrl = '';
+                this.drawer.certName = '';
+                this.drawer.certDirty = false;
+                if (this.$refs.certInput) this.$refs.certInput.value = '';
+            },
+            previewCert: function (url) {
+                if (url) window.open(url, '_blank');
+            },
+            onCertDrop: function (evt) {
+                this.certDragOver = false;
+                var file = evt.dataTransfer && evt.dataTransfer.files && evt.dataTransfer.files[0];
+                if (file) this.readCertFile(file);
+            },
+            syncDetailCert: function (evt) {
+                var file = evt.target.files && evt.target.files[0];
+                if (file) this.readCertFile(file);
+            },
+            readCertFile: function (file) {
+                var self = this;
+                if (!/^image\//.test(file.type)) { self.toast('只能上传图片（JPG / PNG）', 'err'); return; }
+                if (file.size > 5 * 1024 * 1024) { self.toast('图片不能超过 5MB', 'err'); return; }
+                var reader = new FileReader();
+                reader.onload = function (e) {
+                    if (!self.drawer) return;
+                    self.drawer.certUrl = e.target.result;
+                    self.drawer.certName = file.name;
+                    self.drawer.certDirty = true;
+                };
+                reader.readAsDataURL(file);
+            },
+            submitDetailCert: function () {
+                var self = this;
+                if (!this.drawer || this.drawer.certUploading) return;
+                if (!this.drawer.certUrl) { this.toast('请先选择图片', 'err'); return; }
+                this.drawer.certUploading = true;
+                API.leaveUpdateCert(this.drawer.certLeaveId, this.drawer.certUrl).then(function () {
+                    if (self.drawer) {
+                        self.drawer.certDirty = false;
+                        self.drawer.certUploading = false;
+                        if (!self.drawer.certName) self.drawer.certName = '诊断证明图片';
+                    }
+                    self.toast('诊断证明已上传', 'ok');
+                    self.loadApplies();
+                }).catch(function (e) {
+                    if (self.drawer) self.drawer.certUploading = false;
+                    self.toast(e.message || '上传失败', 'err');
+                });
+            },
 
             submitApply: function () {
                 var self = this;
@@ -1541,7 +1655,7 @@
                     call = API.overtimeApply(payload);
                 } else if (type === 'trip') {
                     if (!f.startTime || !f.endTime) { this.toast('请选择出差起止时间', 'err'); return; }
-                    var days = Math.max(0.5, (new Date(f.endTime) - new Date(f.startTime)) / 86400000);
+                    var days = Math.max(0.5, Math.round(this._calcWorkMinutes(f.startTime, f.endTime) / 540 * 10) / 10);
                     payload = {
                         userId: Number(this.userId),
                         title: f.title,
@@ -1558,7 +1672,7 @@
                     call = API.tripApply(payload);
                 } else if (type === 'leave') {
                     if (!f.startTime || !f.endTime) { this.toast('请选择请假起止时间', 'err'); return; }
-                    var leaveDays = Math.max(0.5, (new Date(f.endTime) - new Date(f.startTime)) / 86400000);
+                    var leaveDays = Math.max(0.5, Math.round(this._calcWorkMinutes(f.startTime, f.endTime) / 540 * 10) / 10);
                     payload = {
                         userId: Number(this.userId),
                         title: f.title || (f.leaveType + '申请'),
@@ -1628,6 +1742,14 @@
                     self.toast(e.message || '撤回失败', 'err');
                 });
             },
+            cancelLeave: function (row) {
+                var self = this;
+                if (!row.id) { this.toast('缺少记录 ID', 'err'); return; }
+                API.leaveCancel(row.id).then(function () {
+                    self.toast('已撤回该请假申请', 'ok');
+                    self.loadApplies();
+                }).catch(function (e) { self.toast(e.message || '撤回失败', 'err'); });
+            },
             cancelResignation: function (row) {
                 var self = this;
                 if (!row.id) { this.toast('缺少记录 ID', 'err'); return; }
@@ -1663,7 +1785,7 @@
                 this.form = {
                     id: raw.id,
                     title: raw.title || '',
-                    reason: raw.reason || raw.leaveReason || '',
+                    reason: raw.reason || '',
                     startTime: initFmt(raw.startTime),
                     endTime: initFmt(raw.endTime),
                     overtimeHours: raw.overtimeHours || '',
@@ -1673,7 +1795,7 @@
                     hotelFee: raw.hotelFee || '',
                     transportFee: raw.transportFee || '',
                     leaveType: raw.leaveType || '事假',
-                    workDay: raw.workDay || '',
+                    totalDay: raw.totalDay || '',
                     clockType: raw.clockType || 'IN',
                     targetClockTime: initFmt(raw.targetClockTime),
                     repairDate: initDate(raw.targetClockTime),
@@ -1715,7 +1837,7 @@
                     call = API.overtimeReedit(payload);
                 } else if (type === 'trip') {
                     if (!f.startTime || !f.endTime) { this.toast('请选择出差起止时间', 'err'); return; }
-                    var days = Math.max(0.5, (new Date(f.endTime) - new Date(f.startTime)) / 86400000);
+                    var days = Math.max(0.5, Math.round(this._calcWorkMinutes(f.startTime, f.endTime) / 540 * 10) / 10);
                     payload = {
                         id: f.id,
                         userId: Number(this.userId),
@@ -1733,7 +1855,7 @@
                     call = API.tripReedit(payload);
                 } else if (type === 'leave') {
                     if (!f.startTime || !f.endTime) { this.toast('请选择请假起止时间', 'err'); return; }
-                    var leaveDays = Math.max(0.5, (new Date(f.endTime) - new Date(f.startTime)) / 86400000);
+                    var leaveDays = Math.max(0.5, Math.round(this._calcWorkMinutes(f.startTime, f.endTime) / 540 * 10) / 10);
                     payload = {
                         id: f.id,
                         userId: Number(this.userId),
@@ -1914,6 +2036,13 @@
             this.boot();
         }
     });
+
+    // 兜底：模板里某个表达式出错时，至少把错误留在控制台，便于定位，不静默白屏
+    if (app && app.config) {
+        app.config.errorHandler = function (err, vm, info) {
+            console.error('[HRM] 渲染出错:', info, err);
+        };
+    }
 
     app.mount('#app');
 })();

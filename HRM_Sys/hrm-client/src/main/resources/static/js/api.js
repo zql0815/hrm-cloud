@@ -232,11 +232,17 @@
     function leaveDetail(id) {
         return http.get('/leaveApply/' + id);
     }
-    function leaveAudit(id, status, auditorId) {
-        return http.put('/leaveApply/audit', null, { params: { id: id, status: status, auditorId: auditorId } });
+    function leaveAudit(id, status, rejectReason, auditorId) {
+        return http.put('/leaveApply/audit', null, { params: { id: id, status: status, rejectReason: rejectReason, auditorId: auditorId } });
     }
     function leaveReedit(apply) {
         return http.put('/leaveApply/reedit', apply);
+    }
+    function leaveCancel(id) {
+        return http.post('/leaveApply/cancel/' + id);
+    }
+    function leaveUpdateCert(id, medicalCertUrl) {
+        return http.put('/leaveApply/cert', null, { params: { id: id, medicalCertUrl: medicalCertUrl } });
     }
 
     // 审批流（员工端只读自己的申请节点）
@@ -346,6 +352,8 @@
         leaveDetail: leaveDetail,
         leaveAudit: leaveAudit,
         leaveReedit: leaveReedit,
+        leaveCancel: leaveCancel,
+        leaveUpdateCert: leaveUpdateCert,
         repairApply: repairApply,
         repairMine: repairMine,
         repairAll: repairAll,

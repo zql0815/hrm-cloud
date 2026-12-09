@@ -4,10 +4,10 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>HRM · 员工门户</title>
-    <link rel="stylesheet" href="/css/portal.css?v=20261209j">
+    <link rel="stylesheet" href="/css/portal.css?v=20261209k">
     <script src="/vendor/vue.global.prod.js"></script>
     <script src="/vendor/axios.min.js"></script>
-    <script src="/js/api.js?v=20261209j"></script>
+    <script src="/js/api.js?v=20261209k"></script>
 </head>
 <body>
 <div id="app" v-cloak :class="{ introing: introIng }">
@@ -396,6 +396,10 @@
                                         style="margin-left:6px" @click="cancelOvertime(row)">撤回</button>
                                 <button class="pill" v-if="row.cancelable && applyTab === 'trip'"
                                         style="margin-left:6px" @click="cancelTrip(row)">撤回</button>
+                                <button class="pill" v-if="row.cancelable && applyTab === 'leave'"
+                                        style="margin-left:6px" @click="cancelLeave(row)">撤回</button>
+                                <button class="pill" v-if="row.cancelable && applyTab === 'resignation'"
+                                        style="margin-left:6px" @click="cancelResignation(row)">撤回</button>
                             </td>
                         </tr>
                         </tbody>
@@ -709,6 +713,50 @@
                             <small>{{ drawer.statusSub }}</small>
                         </div>
                     </div>
+                    <div class="cert-up" v-if="drawer.certUploadable">
+                        <div class="cert-up-head">
+                            <b>医院诊断证明</b>
+                            <span>病假可随时补传，审批不受影响</span>
+                        </div>
+
+                        <!-- 已选 / 已有图片 -->
+                        <div class="cert-up-preview" v-if="drawer.certUrl">
+                            <img :src="drawer.certUrl" @click="previewCert(drawer.certUrl)" title="点击查看大图">
+                            <div class="cert-up-meta">
+                                <b>{{ drawer.certName || '诊断证明图片' }}</b>
+                                <small class="warn" v-if="drawer.certDirty">已选择，点下方按钮上传</small>
+                                <small v-else>已提交给审批人</small>
+                                <div class="cert-up-ops">
+                                    <button type="button" class="cert-up-link" @click="chooseCert">重新选择</button>
+                                    <button type="button" class="cert-up-link danger" @click="clearCert">移除</button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- 空态 -->
+                        <div class="cert-up-drop"
+                             v-else
+                             :class="{ 'is-over': certDragOver }"
+                             @click="chooseCert"
+                             @dragover.prevent="certDragOver = true"
+                             @dragleave.prevent="certDragOver = false"
+                             @drop.prevent="onCertDrop">
+                            <span class="cert-up-icon">＋</span>
+                            <div>
+                                <b>点击选择图片，或直接拖进来</b>
+                                <small>支持 JPG / PNG，单张不超过 5MB</small>
+                            </div>
+                        </div>
+
+                        <input ref="certInput" type="file" accept="image/*" style="display:none" @change="syncDetailCert">
+
+                        <button type="button" class="cert-up-btn"
+                                v-if="drawer.certDirty"
+                                :disabled="drawer.certUploading"
+                                @click="submitDetailCert">
+                            {{ drawer.certUploading ? '上传中…' : '上传诊断证明' }}
+                        </button>
+                    </div>
                 </template>
 
                 <!-- 新建模式 -->
@@ -755,11 +803,15 @@
                             </div>
                             <div class="field">
                                 <label>开始时间</label>
-                                <input type="datetime-local" v-model="form.startTime">
+                                <input type="datetime-local" v-model="form.startTime" @input="onTripTimeChange">
                             </div>
                             <div class="field">
                                 <label>结束时间</label>
-                                <input type="datetime-local" v-model="form.endTime">
+                                <input type="datetime-local" v-model="form.endTime" @input="onTripTimeChange">
+                            </div>
+                            <div class="field">
+                                <label>出差天数</label>
+                                <input type="text" readonly :value="form.totalDay ? form.totalDay + ' 天（系统自动计算）' : '请先选择起止时间'">
                             </div>
                             <div class="field">
                                 <label>预估住宿费（元）</label>
@@ -783,17 +835,25 @@
                                     <option value="婚假">婚假</option>
                                 </select>
                             </div>
+                            <div class="field" v-if="form.leaveType === '病假'">
+                                <label>医院诊断证明 <span style="color:#999;font-weight:normal;font-size:12px">（可选，事后可补传）</span></label>
+                                <div style="display:flex;align-items:center;gap:10px;">
+                                    <input type="file" accept="image/*" @change="onMedicalCertUpload" style="flex:1">
+                                    <img v-if="form.medicalCertUrl" :src="form.medicalCertUrl" style="width:60px;height:60px;object-fit:cover;border-radius:6px;border:1px solid #eee">
+                                </div>
+                                <div style="font-size:12px;color:#999;margin-top:4px">仅支持图片格式，大小不超过 5MB</div>
+                            </div>
                             <div class="field">
                                 <label>请假天数</label>
-                                <input type="number" step="0.5" v-model="form.workDay">
+                                <input type="text" readonly :value="form.totalDay ? form.totalDay + ' 天（系统自动计算）' : '请先选择起止时间'">
                             </div>
                             <div class="field">
                                 <label>开始时间</label>
-                                <input type="datetime-local" v-model="form.startTime">
+                                <input type="datetime-local" v-model="form.startTime" @input="onLeaveTimeChange">
                             </div>
                             <div class="field">
                                 <label>结束时间</label>
-                                <input type="datetime-local" v-model="form.endTime">
+                                <input type="datetime-local" v-model="form.endTime" @input="onLeaveTimeChange">
                             </div>
                         </template>
 
@@ -953,6 +1013,6 @@
     </div>
 </div>
 
-<script src="/js/app.js?v=20261209j"></script>
+<script src="/js/app.js?v=20261209k"></script>
 </body>
 </html>

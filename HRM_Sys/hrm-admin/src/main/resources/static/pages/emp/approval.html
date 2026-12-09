@@ -533,6 +533,12 @@
                     <div class="ad-info-label">请假事由</div>
                     <div class="ad-info-value reason">{{ detailRow.reason || '—' }}</div>
                 </div>
+                <div class="ad-info-item ad-info-full" v-if="detailRow.leaveType === '病假' && detailRow.medicalCertUrl">
+                    <div class="ad-info-label">医院诊断证明</div>
+                    <div class="ad-info-value">
+                        <img :src="detailRow.medicalCertUrl" style="max-width:400px;max-height:300px;border:1px solid #eee;border-radius:6px;cursor:pointer" @click="previewCert(detailRow.medicalCertUrl)">
+                    </div>
+                </div>
             </div>
             <div class="ad-info-grid" v-else>
                 <div class="ad-info-item">
@@ -682,6 +688,11 @@
             const dt = (v) => {
                 if (!v) return '—';
                 return String(v).replace('T', ' ').slice(0, 16);
+            };
+
+            const previewCert = (url) => {
+                const w = window.open('', '_blank');
+                w.document.write('<img src="' + url + '" style="max-width:100%;max-height:100vh;margin:auto;display:block">');
             };
 
             const leaveTypeLabel = (t) => ({
@@ -958,6 +969,7 @@
                 isAdminHighest, hasLeaderRole, hasHrRole, currentUserRoleLabel, currentUserRoles,
                 leaveTypeLabel, resignTypeLabel, auditTypeLabel, auditTypeBadgeClass,
                 statusOf, dt, nameOf, rowsOf, counts, actionLabelOf, timelineTypeOf,
+                previewCert,
                 loadOvertime, loadTrips, loadClockRepair, loadLeave, loadResignation, onTabChange,
                 showDetail, openAudit, submitAudit
             };

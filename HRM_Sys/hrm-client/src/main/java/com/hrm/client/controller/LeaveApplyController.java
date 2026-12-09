@@ -5,9 +5,6 @@ import com.hrm.common.dto.ResponseResult;
 import com.hrm.common.entity.LeaveApply;
 import org.springframework.web.bind.annotation.*;
 
-import java.time.LocalDate;
-import java.time.LocalDateTime;
-import java.time.LocalTime;
 import java.util.List;
 
 @RestController
@@ -19,29 +16,23 @@ public class LeaveApplyController {
         this.leaveApplyService = leaveApplyService;
     }
 
-    private String validate(LeaveApply la) {
-        LocalDate today = LocalDate.now();
-        LocalDateTime fixedStart = LocalDateTime.of(today, LocalTime.of(9, 0));
-        LocalDateTime fixedEnd = LocalDateTime.of(today, LocalTime.of(18, 0));
-        if (la.getStartTime() == null || la.getEndTime() == null) return "请填写请假起止时间";
-        if (!la.getStartTime().toLocalDate().equals(today)) return "请假申请仅限当天提交，过了凌晨12点便不可再提交";
-        if (!la.getStartTime().equals(fixedStart) || !la.getEndTime().equals(fixedEnd)) return "请假时间固定为 09:00 - 18:00";
-        return null;
-    }
-
     @PostMapping("/apply")
     public ResponseResult<Void> apply(@RequestBody LeaveApply leaveApply) {
-        String err = validate(leaveApply);
-        if (err != null) return ResponseResult.failure(err);
-        leaveApplyService.add(leaveApply);
+        try {
+            leaveApplyService.add(leaveApply);
+        } catch (RuntimeException e) {
+            return ResponseResult.failure(e.getMessage());
+        }
         return ResponseResult.success(null);
     }
 
     @PutMapping("/reedit")
     public ResponseResult<Void> edit(@RequestBody LeaveApply leaveApply) {
-        String err = validate(leaveApply);
-        if (err != null) return ResponseResult.failure(err);
-        leaveApplyService.edit(leaveApply);
+        try {
+            leaveApplyService.edit(leaveApply);
+        } catch (RuntimeException e) {
+            return ResponseResult.failure(e.getMessage());
+        }
         return ResponseResult.success(null);
     }
 
@@ -63,8 +54,34 @@ public class LeaveApplyController {
     @PutMapping("/audit")
     public ResponseResult<Void> audit(@RequestParam("id") Integer id,
                                       @RequestParam("status") String status,
+                                      @RequestParam(value = "rejectReason", required = false) String rejectReason,
                                       @RequestParam(value = "auditorId", required = false) Integer auditorId) {
-        leaveApplyService.updateAuditStatus(id, status, auditorId);
+        try {
+            leaveApplyService.updateAuditStatus(id, status, rejectReason, auditorId);
+        } catch (RuntimeException e) {
+            return ResponseResult.failure(e.getMessage());
+        }
+        return ResponseResult.success(null);
+    }
+
+    @PostMapping("/cancel/{id}")
+    public ResponseResult<Void> cancel(@PathVariable("id") Integer id) {
+        try {
+            leaveApplyService.cancel(id);
+        } catch (RuntimeException e) {
+            return ResponseResult.failure(e.getMessage());
+        }
+        return ResponseResult.success(null);
+    }
+
+    @PutMapping("/cert")
+    public ResponseResult<Void> updateCert(@RequestParam("id") Integer id,
+                                          @RequestParam("medicalCertUrl") String medicalCertUrl) {
+        try {
+            leaveApplyService.updateCert(id, medicalCertUrl);
+        } catch (RuntimeException e) {
+            return ResponseResult.failure(e.getMessage());
+        }
         return ResponseResult.success(null);
     }
 }

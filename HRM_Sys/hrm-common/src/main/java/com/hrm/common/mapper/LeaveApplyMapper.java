@@ -20,4 +20,9 @@ public interface LeaveApplyMapper {
     LeaveApply selectById(@Param("id") Integer id);
 
     LeaveApply selectApprovedByUserAndDate(Long userId, LocalDate date);
+
+    List<LeaveApply> selectOverlapByUserAndRange(@Param("userId") Integer userId,
+                                                  @Param("startTime") java.time.LocalDateTime startTime,
+                                                  @Param("endTime") java.time.LocalDateTime endTime,
+                                                  @Param("excludeId") Integer excludeId);
 }

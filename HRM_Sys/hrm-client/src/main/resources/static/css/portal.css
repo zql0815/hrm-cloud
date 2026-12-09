@@ -43,6 +43,13 @@
     --r-sub: 18px;
     --r-sm: 12px;
     --r-pill: 999px;
+
+    /* 通用别名（部分组件按 brand/bg/line 命名取色，此处统一兜底） */
+    --brand: var(--ink);
+    --bg-1: var(--card);
+    --bg-2: var(--card-2);
+    --bg-3: #F2F2F2;
+    --line-1: #E6E6E6;
 }
 
 * { box-sizing: border-box; }
@@ -1803,6 +1810,67 @@ img { max-width: 100%; }
     margin-top: 2px;
 }
 .repair-slot-btn.active .slot-time { color: rgba(255,255,255,.7); }
+/* ================= 医院诊断证明上传控件 ================= */
+.cert-up {
+    display: flex; flex-direction: column; gap: 10px;
+    margin-top: 14px; padding: 14px;
+    border: 1px solid var(--line); border-radius: var(--r-sm);
+    background: #FCFCFA;
+}
+.cert-up-head { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.cert-up-head b { flex: none; white-space: nowrap; font-size: 11.5px; font-weight: 650; color: var(--ink); }
+.cert-up-head span { flex: 1 1 auto; min-width: 0; font-size: 10.5px; color: var(--ink-4); }
+
+.cert-up-drop {
+    display: flex; align-items: center; gap: 12px;
+    padding: 16px 14px; cursor: pointer;
+    border: 1.5px dashed #DEDED8; border-radius: var(--r-sm);
+    background: #fff;
+    transition: border-color .18s ease, background .18s ease;
+}
+.cert-up-drop > div { flex: 1 1 auto; min-width: 0; }
+.cert-up-drop:hover { border-color: #B9B9B2; background: #FAFAF7; }
+.cert-up-drop.is-over { border-color: var(--green); background: var(--green-bg); }
+.cert-up-icon {
+    flex: none; width: 34px; height: 34px;
+    display: flex; align-items: center; justify-content: center;
+    border-radius: 10px; background: var(--gray-bg);
+    font-size: 18px; line-height: 1; color: var(--ink-2);
+}
+.cert-up-drop b { display: block; font-size: 11.5px; font-weight: 600; color: var(--ink); }
+.cert-up-drop small { display: block; margin-top: 3px; font-size: 10.5px; color: var(--ink-4); }
+
+.cert-up-preview { display: flex; gap: 12px; align-items: flex-start; }
+.cert-up-preview img {
+    flex: none; width: 96px; height: 72px; object-fit: cover;
+    border-radius: 10px; border: 1px solid var(--line);
+    background: var(--gray-bg); cursor: zoom-in;
+}
+.cert-up-meta { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.cert-up-meta b {
+    font-size: 11.5px; font-weight: 600; color: var(--ink);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.cert-up-meta small { font-size: 10.5px; color: var(--ink-4); }
+.cert-up-meta small.warn { color: var(--amber); }
+.cert-up-ops { display: flex; gap: 14px; margin-top: 4px; }
+.cert-up-link {
+    padding: 0; border: none; background: none; cursor: pointer;
+    font-size: 10.5px; color: var(--ink-2);
+    text-decoration: underline; text-underline-offset: 2px;
+}
+.cert-up-link:hover { color: var(--ink); }
+.cert-up-link.danger { color: var(--red); }
+
+.cert-up-btn {
+    width: 100%; height: 34px; border: none; cursor: pointer;
+    border-radius: var(--r-pill);
+    background: #111; color: #fff;
+    font-size: 11.5px; font-weight: 500;
+    transition: background .18s ease, opacity .18s ease;
+}
+.cert-up-btn:hover:not(:disabled) { background: #2B2B2B; }
+.cert-up-btn:disabled { opacity: .5; cursor: default; }
 
 .notice-popup-mask {
     position: fixed;
