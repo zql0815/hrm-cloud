@@ -1607,7 +1607,15 @@ if (!ghost || !cv) { done(); return; }
                     initRepairDate = s;
                 } else if (type === 'resignation') {
                     initApplyDate = s;
-                    initExpectDate = s;
+                    var now = new Date();
+                    var noticeDays = 3;
+                    if (this.me && this.me.formalDate) {
+                        var fd = new Date(this.me.formalDate);
+                        if (fd <= now) noticeDays = 15;
+                    }
+                    var expectD = new Date(now.getTime() + noticeDays * 86400000);
+                    var pad2 = function (x) { return x < 10 ? '0' + x : '' + x; };
+                    initExpectDate = expectD.getFullYear() + '-' + pad2(expectD.getMonth() + 1) + '-' + pad2(expectD.getDate());
                 }
                 this.form = {
                     title: '', reason: '',
