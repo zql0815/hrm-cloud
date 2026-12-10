@@ -8,6 +8,7 @@ import org.springframework.stereotype.Service;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.DayOfWeek;
+import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
@@ -105,9 +106,8 @@ public class AttendanceServiceImpl implements AttendanceService {
             att.setRemark("出差：" + trip.getDestination());
             att.setLateMinutes(0);
             att.setEarlyMinutes(0);
-            att.setWorkHours(trip.getTotalDay() != null
-                    ? trip.getTotalDay().multiply(BigDecimal.valueOf(8))
-                    : BigDecimal.valueOf(8));
+            /* 出差算正常出勤：按排班表当天的标准工时记一天，不再乘出差总天数 */
+            att.setWorkHours(scheduledHours(sched));
             att.setOvertimeApplyId(null);
             save(att, existing != null);
             return;
@@ -209,6 +209,20 @@ public class AttendanceServiceImpl implements AttendanceService {
         att.setStatus(status);
         att.setRemark(null);
         save(att, existing != null);
+    }
+
+    /* 排班表当天的标准工时：上下班时长减去午休，出差等非打卡日按这个记 */
+    private BigDecimal scheduledHours(SysSchedule sched) {
+        if (sched == null || sched.getStartTime() == null || sched.getEndTime() == null) {
+            return BigDecimal.valueOf(8);
+        }
+        long totalMin = Duration.between(sched.getStartTime(), sched.getEndTime()).toMinutes();
+        long lunchMin = 0;
+        if (sched.getLunchStart() != null && sched.getLunchEnd() != null) {
+            lunchMin = Math.max(0, Duration.between(sched.getLunchStart(), sched.getLunchEnd()).toMinutes());
+        }
+        long workMin = Math.max(0, totalMin - lunchMin);
+        return BigDecimal.valueOf(workMin).divide(BigDecimal.valueOf(60), 2, RoundingMode.HALF_UP);
     }
 
     private void save(Attendance att, boolean update) {

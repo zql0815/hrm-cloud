@@ -190,6 +190,8 @@ public class BusinessTripApplyServiceImpl implements BusinessTripApplyService {
             throw new RuntimeException("仅待审批状态可撤销");
         }
         mapper.deleteById(id);
+        /* 出差单撤销后把这几天考勤重算一遍，避免留下出差工时残留 */
+        recalcRange(before.getUserId(), before.getStartTime(), before.getEndTime());
     }
 
     @Override
