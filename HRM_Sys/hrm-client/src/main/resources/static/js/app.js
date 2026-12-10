@@ -1042,11 +1042,12 @@ if (!ghost || !cv) { done(); return; }
                     };
                     im.src = picSrc;
                     /* 兜底：图还在解码就继续等 */
-                    setTimeout(function () {
+                    var pollIm = function () {
                         if (fired) return;
                         if (im.complete && im.naturalWidth) { go(); }
-                        else { setTimeout(arguments.callee, 120); }
-                    }, 300);
+                        else { setTimeout(pollIm, 120); }
+                    };
+                    setTimeout(pollIm, 300);
                 };
 
                 var pickSrc = function () {
