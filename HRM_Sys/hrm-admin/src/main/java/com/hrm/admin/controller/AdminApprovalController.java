@@ -288,6 +288,9 @@ public class AdminApprovalController {
     }
 
     private void doReject(String applyType, Long applyId, Long auditorId, String remark) {
+        if ("RESIGNATION".equalsIgnoreCase(applyType)) {
+            throw new RuntimeException("离职申请不支持驳回。根据《劳动合同法》，员工提前通知离职是法定权利，企业无权拒绝。如需沟通请联系申请人。");
+        }
         if (remark == null || remark.trim().isEmpty()) {
             throw new RuntimeException("驳回申请必须填写理由");
         }

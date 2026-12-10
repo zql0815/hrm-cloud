@@ -17,7 +17,6 @@ public class ResignationApplyServiceImpl implements ResignationApplyService {
     private static final String TEMPLATE_KEY = "RESIGNATION";
     private static final int FORMAL_RESIGN_DAYS = 15;
     private static final int PROBATION_RESIGN_DAYS = 3;
-    private static final int RESUBMIT_COOLDOWN_DAYS = 7;
 
     private final ResignationApplyMapper resignationMapper;
     private final ApprovalFlowNodeMapper nodeMapper;
@@ -56,7 +55,6 @@ public class ResignationApplyServiceImpl implements ResignationApplyService {
     public void add(ResignationApply resignationApply) {
         SysUser user = validateUserActive(resignationApply.getUserId());
         validateNoPendingApply(resignationApply.getUserId());
-        validateResubmitCooldown(resignationApply.getUserId());
         validateFields(resignationApply);
         validateAdvanceNotice(resignationApply, user);
         validateNoOutstandingBusiness(resignationApply.getUserId());
@@ -163,23 +161,6 @@ public class ResignationApplyServiceImpl implements ResignationApplyService {
             }
             if ("approved".equalsIgnoreCase(r.getAuditStatus())) {
                 throw new RuntimeException("您已有审批通过的离职申请，无法再次申请");
-            }
-        }
-    }
-
-    private void validateResubmitCooldown(Long userId) {
-        if (userId == null) return;
-        List<ResignationApply> exists = resignationMapper.selectByUserId(userId);
-        LocalDate now = LocalDate.now();
-        for (ResignationApply r : exists) {
-            if ("rejected".equalsIgnoreCase(r.getAuditStatus()) && r.getUpdateTime() != null) {
-                LocalDate rejectDate = r.getUpdateTime().toLocalDate();
-                Period diff = Period.between(rejectDate, now);
-                if (diff.getDays() < RESUBMIT_COOLDOWN_DAYS) {
-                    int remain = RESUBMIT_COOLDOWN_DAYS - diff.getDays();
-                    throw new RuntimeException("离职申请被驳回后" + RESUBMIT_COOLDOWN_DAYS
-                            + "天内不可重复提交，还需等待" + remain + "天");
-                }
             }
         }
     }

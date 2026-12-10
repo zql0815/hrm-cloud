@@ -376,7 +376,7 @@
                 <el-select v-model="statusFilter" placeholder="全部状态" clearable style="width:140px">
                     <el-option label="待审批" value="pending"></el-option>
                     <el-option label="已通过" value="approved"></el-option>
-                    <el-option label="已驳回" value="rejected"></el-option>
+                    <el-option label="已撤回" value="withdrawn"></el-option>
                 </el-select>
                 <el-input v-model="keyword" placeholder="搜索标题 / 申请人" clearable style="width:220px"></el-input>
                 <el-button @click="loadResignation">刷新</el-button>
@@ -542,6 +542,10 @@
                 <span class="ad-id">#{{ detailRow.id }}</span>
                 <el-tag size="small" type="warning" effect="dark" round>待审批</el-tag>
             </div>
+            <div v-if="detailType === 'resign'" style="background:#fef3c7;border:1px solid #fde68a;border-radius:8px;padding:10px 14px;margin-bottom:14px;font-size:12px;color:#92400e;display:flex;align-items:center;gap:8px">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+                根据《劳动合同法》，员工提前通知离职是法定权利，企业无权驳回。请审批通过后配合员工完成工作交接。
+            </div>
             <div class="ad-info-grid" v-if="detailType === 'clock'">
                 <div class="ad-info-item">
                     <div class="ad-info-label">申请人</div>
@@ -703,11 +707,13 @@
         </div>
 
         <div class="ad-actions">
-            <el-button class="ad-btn-reject" size="large" :loading="auditLoading" @click="submitAudit('reject')">
-                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>
-                驳回
-            </el-button>
-            <el-button class="ad-btn-approve" size="large" type="primary" :loading="auditLoading" @click="submitAudit('approve')">
+            <template v-if="detailType !== 'resign'">
+                <el-button class="ad-btn-reject" size="large" :loading="auditLoading" @click="submitAudit('reject')">
+                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>
+                    驳回
+                </el-button>
+            </template>
+            <el-button class="ad-btn-approve" size="large" type="primary" :loading="auditLoading" @click="submitAudit('approve')" :style="detailType === 'resign' ? 'flex:1.8' : ''">
                 <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
                 审批通过
             </el-button>
