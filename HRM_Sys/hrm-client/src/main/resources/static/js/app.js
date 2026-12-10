@@ -1859,18 +1859,21 @@ if (!ghost || !cv) { done(); return; }
                 if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
                 return (bytes / 1024 / 1024).toFixed(2) + ' MB';
             },
-            roundFee: function (val) {
+            truncateFee: function (val) {
                 if (val === '' || val === null || val === undefined) return val;
                 var str = String(val).replace(/[^\d.]/g, '');
                 var parts = str.split('.');
                 if (parts.length > 2) str = parts[0] + '.' + parts.slice(1).join('');
-                str = parts[0].slice(0, 5) + (parts[1] !== undefined ? '.' + parts[1].slice(0, 2) : '');
-                if (str === '.' || str === '') return str === '.' ? '0.' : '';
-                if (str.startsWith('.')) str = '0' + str;
-                var n = parseFloat(str);
-                if (isNaN(n)) return '';
-                if (n < 0) n = 0;
-                return n.toFixed(2);
+                var intPart = parts[0].slice(0, 5);
+                var decPart = parts[1];
+                if (decPart !== undefined) decPart = decPart.slice(0, 2);
+                return decPart !== undefined ? intPart + '.' + decPart : intPart;
+            },
+            roundFee: function (val) {
+                var t = this.truncateFee(val);
+                if (t === '' || t === null || t === undefined) return t;
+                if (String(t).indexOf('.') === -1) return t + '.00';
+                return t;
             },
             openReimburse: function (row) {
                 var raw = row.raw || row;
@@ -2141,8 +2144,8 @@ if (!ghost || !cv) { done(); return; }
                     overtimeLocation: raw.overtimeLocation || '',
                     destination: raw.destination || '',
                     transportType: raw.transportType || '高铁',
-                    hotelFee: (raw.hotelFee != null && raw.hotelFee !== '') ? Number(raw.hotelFee).toFixed(2) : '0.00',
-                transportFee: (raw.transportFee != null && raw.transportFee !== '') ? Number(raw.transportFee).toFixed(2) : '0.00',
+                    hotelFee: raw.hotelFee != null && raw.hotelFee !== "" ? roundFee(raw.hotelFee) : "0.00",
+                transportFee: raw.transportFee != null && raw.transportFee !== "" ? roundFee(raw.transportFee) : "0.00",
                     leaveType: raw.leaveType || '事假',
                     totalDay: raw.totalDay || '',
                     clockType: raw.clockType || 'IN',
