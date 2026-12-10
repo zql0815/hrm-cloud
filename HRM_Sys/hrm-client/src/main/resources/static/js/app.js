@@ -1016,8 +1016,30 @@ if (!ghost || !cv) { done(); return; }
                     setTimeout(done, LEAVE + 1000);
                 };
 
+                /* 拿到头像源就回填明暗色相，只做一次 */
+                var srcApplied = false;
+                var applySrc = function (s) {
+                    if (srcApplied || !s) return;
+                    srcApplied = true;
+                    ghost.src = s;
+                    var im = new Image(), fired = false;
+                    var go = function () {
+                        if (fired) return; fired = true;
+                        if (im.naturalWidth) { try { runCanvas.applyImg(im); } catch (e) {} }
+                    };
+                    im.onload = go;
+                    im.onerror = function () { fired = true; };
+                    im.src = s;
+                    /* 兜底：图还在解码就继续等 */
+                    var pollIm = function () {
+                        if (fired) return;
+                        if (im.complete && im.naturalWidth) { go(); }
+                        else { setTimeout(pollIm, 120); }
+                    };
+                    setTimeout(pollIm, 300);
+                };
+
                 var start = function (picSrc) {
-                    if (picSrc) ghost.src = picSrc;
                     ghost.style.transition = 'none';
                     ghost.style.left = (vw() / 2 - big / 2) + 'px';
                     ghost.style.top = (vh() / 2 - big / 2) + 'px';
@@ -1026,28 +1048,18 @@ if (!ghost || !cv) { done(); return; }
                     ghost.style.opacity = '0';
                     ghost.style.transform = 'none';
                     self.introReady = true;
-                    if (!picSrc) { setTimeout(done, 1900); return; }
+                    if (picSrc) { applySrc(picSrc); return; }
 
-                    var im = new Image(), fired = false;
-                    var go = function () {
-                        if (fired) return; fired = true;
-                        if (im.naturalWidth) { try { runCanvas.applyImg(im); } catch (e) {} }
+                    /* 冷启动头像还在路上：中性粒子先跑，同时继续等源，到了就补上轮廓 */
+                    var tries = 0;
+                    var watchSrc = function () {
+                        if (srcApplied) return;
+                        var s = pickSrc();
+                        if (s) { applySrc(s); return; }
+                        if (++tries > 45) return;
+                        setTimeout(watchSrc, 120);
                     };
-                    im.onload = go;
-                    im.onerror = function () {
-                        if (fired) return; fired = true;
-                        ghost.style.transition = 'opacity .3s linear';
-                        ghost.style.opacity = '1';
-                        setTimeout(done, 1600);
-                    };
-                    im.src = picSrc;
-                    /* 兜底：图还在解码就继续等 */
-                    var pollIm = function () {
-                        if (fired) return;
-                        if (im.complete && im.naturalWidth) { go(); }
-                        else { setTimeout(pollIm, 120); }
-                    };
-                    setTimeout(pollIm, 300);
+                    watchSrc();
                 };
 
                 var pickSrc = function () {
