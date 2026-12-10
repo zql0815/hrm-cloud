@@ -1601,14 +1601,14 @@ if (!ghost || !cv) { done(); return; }
                     startTime: initStartTime, endTime: initEndTime,
                     overtimeHours: initHours, overtimeLocation: '',
                     destination: '', transportType: '高铁',
-                    hotelFee: '', transportFee: '',
+                    hotelFee: '0.00', transportFee: '0.00',
                     totalDay: initDays, workDay: initDays,
                     leaveType: '事假',
                     clockType: 'IN', targetClockTime: initClockTime,
                     repairDate: initRepairDate,
                     resignType: '主动辞职', applyDate: initApplyDate, expectLeaveDate: initExpectDate,
                     tripApplyId: 0,
-                    actualHotelFee: '', actualTransportFee: '', actualMealFee: '', actualOtherFee: '',
+                    actualHotelFee: '0.00', actualTransportFee: '0.00', actualMealFee: '0.00', actualOtherFee: '0.00',
                     invoices: [], remark: ''
                 };
                 this.drawer = { type: type, title: m.title, sub: m.sub };
@@ -1846,6 +1846,19 @@ if (!ghost || !cv) { done(); return; }
                 if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
                 return (bytes / 1024 / 1024).toFixed(2) + ' MB';
             },
+            roundFee: function (val) {
+                if (val === '' || val === null || val === undefined) return val;
+                var str = String(val).replace(/[^\d.]/g, '');
+                var parts = str.split('.');
+                if (parts.length > 2) str = parts[0] + '.' + parts.slice(1).join('');
+                str = parts[0].slice(0, 5) + (parts[1] !== undefined ? '.' + parts[1].slice(0, 2) : '');
+                if (str === '.' || str === '') return str === '.' ? '0.' : '';
+                if (str.startsWith('.')) str = '0' + str;
+                var n = parseFloat(str);
+                if (isNaN(n)) return '';
+                if (n < 0) n = 0;
+                return n.toFixed(2);
+            },
             openReimburse: function (row) {
                 var raw = row.raw || row;
                 var st = row.st || {};
@@ -1863,15 +1876,15 @@ if (!ghost || !cv) { done(); return; }
                     startTime: '', endTime: '',
                     overtimeHours: '', overtimeLocation: '',
                     destination: raw.destination || '', transportType: raw.transportType || '',
-                    hotelFee: '', transportFee: '',
+                    hotelFee: '0.00', transportFee: '0.00',
                     totalDay: raw.totalDay || '', workDay: '',
                     leaveType: '事假',
                     clockType: 'IN', targetClockTime: '',
                     repairDate: '',
                     resignType: '主动辞职', applyDate: '', expectLeaveDate: '',
                     tripApplyId: raw.id,
-                    actualHotelFee: '', actualTransportFee: '',
-                    actualMealFee: '', actualOtherFee: '',
+                    actualHotelFee: '0.00', actualTransportFee: '0.00',
+                    actualMealFee: '0.00', actualOtherFee: '0.00',
                     invoices: [], remark: ''
                 };
                 this.drawer = { type: 'reimburse', title: '出差报销', sub: '目的地：' + (raw.destination || '') + ' · ' + fmtDT(raw.startTime) + ' ~ ' + fmtDT(raw.endTime) };
@@ -2115,8 +2128,8 @@ if (!ghost || !cv) { done(); return; }
                     overtimeLocation: raw.overtimeLocation || '',
                     destination: raw.destination || '',
                     transportType: raw.transportType || '高铁',
-                    hotelFee: raw.hotelFee || '',
-                    transportFee: raw.transportFee || '',
+                    hotelFee: (raw.hotelFee != null && raw.hotelFee !== '') ? Number(raw.hotelFee).toFixed(2) : '0.00',
+                transportFee: (raw.transportFee != null && raw.transportFee !== '') ? Number(raw.transportFee).toFixed(2) : '0.00',
                     leaveType: raw.leaveType || '事假',
                     totalDay: raw.totalDay || '',
                     clockType: raw.clockType || 'IN',
