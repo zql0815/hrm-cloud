@@ -1027,56 +1027,90 @@ img { max-width: 100%; }
 }
 
 /* ===================== 入场过场 ===================== */
+/* 24 块数据从画面外飞拢，拼成一块 6x4 的名册；
+   名册就位后整体缩成一个头像大小的圆位，人从里面浮出来，再飞回右上角。
+   形状语言是"格"，对上人事系统的名册语义，也不再是圈来圈去 */
 .intro {
     position: fixed;
     inset: 0;
     z-index: 400;
     pointer-events: none;
-    display: flex;
-    align-items: center;
-    justify-content: center;
+    overflow: hidden;
 }
 .intro-veil {
     position: absolute;
     inset: 0;
-    background: var(--void);
+    background:
+        radial-gradient(34% 34% at 50% 50%, #FFFFFF 0%, rgba(255, 255, 255, 0) 72%),
+        radial-gradient(92% 92% at 50% 46%, #F8F7F4 0%, #F3F2EF 58%, #EAE9E4 100%);
 }
-.intro.ready .intro-veil { animation: introFade .34s ease 1.78s forwards; }
-@keyframes introFade { to { opacity: 0; } }
+/* 点阵：中心清楚、往外化掉，画面不空又不抢戏 */
+.intro-veil::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background-image: radial-gradient(rgba(22, 22, 18, .13) 1px, transparent 1px);
+    background-size: 16px 16px;
+    -webkit-mask-image: radial-gradient(56% 56% at 50% 50%, #000 0%, rgba(0, 0, 0, .5) 48%, transparent 90%);
+    mask-image: radial-gradient(56% 56% at 50% 50%, #000 0%, rgba(0, 0, 0, .5) 48%, transparent 90%);
+}
 
+
+/* 临时头像：活在遮罩内部，所以永远压得住方块；
+   最后精确停在真头像的矩形上，遮罩一淡出，两者完全重合，看不出交接 */
 .intro-ava {
+    position: fixed;
+    width: 88px;
+    height: 88px;
+    border-radius: 50%;
+    object-fit: cover;
+    opacity: 0;
+    z-index: 3;
+    pointer-events: none;
+    box-shadow: 0 10px 26px rgba(20, 20, 18, .10);
+}
+
+/* 名册本体 */
+.intro-mesh {
     position: absolute;
     left: 50%;
     top: 50%;
-    width: 88px;
-    height: 88px;
-    margin: -44px 0 0 -44px;
-    border-radius: 50%;
-    background: #111;
-    color: #fff;
-    overflow: hidden;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 32px;
-    font-weight: 600;
-    letter-spacing: -.02em;
-    box-shadow: 0 12px 36px rgba(0, 0, 0, .16);
-    flex: none;
+    width: 310px;
+    height: 310px;
+    margin: -155px 0 0 -155px;
+    z-index: 1;
 }
-.intro.ready .intro-ava {
-    animation: avaIn .58s cubic-bezier(.2, 1.25, .35, 1) forwards;
+.intro.ready .intro-mesh {
+    animation: meshSettle 1.8s cubic-bezier(.4, 0, .2, 1) forwards;
+    z-index: 1;
 }
-@keyframes avaIn {
-    from { transform: scale(.45); opacity: 0; filter: blur(12px); }
-    to   { transform: scale(1); opacity: 1; filter: blur(0); }
-}
-.intro-ava img { width: 100%; height: 100%; object-fit: cover; }
-.intro-ava .ava-ph {
+.intro-mesh i {
     position: absolute;
-    inset: 0;
-    background: linear-gradient(135deg, #CFCFC9, #9E9E97);
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    background: rgba(19, 19, 15, var(--a, .65));
+    opacity: 0;
+    transform: translate(var(--x), var(--y)) scale(.6);
 }
+.intro.ready .intro-mesh i {
+    animation: meshIn .55s cubic-bezier(.2, .74, .24, 1) forwards;
+    animation-delay: var(--d, 0ms);
+}
+@keyframes meshIn {
+    0%   { opacity: 0; transform: translate(var(--x), var(--y)) scale(.6); }
+    30%  { opacity: 1; }
+    100% { opacity: 1; transform: translate(0, 0) scale(1); }
+}
+/* 收拢：整块名册缩到 88px 的圆位，人就在这个位置浮出来 */
+@keyframes meshSettle {
+    0%, 62% { opacity: 1; transform: scale(1); }
+    82%     { opacity: 1; transform: scale(.32); }
+    84%     { opacity: 0; transform: scale(.284); }
+    100%    { opacity: 0; transform: scale(.284) translateZ(0); }
+}
+/* 遮罩整体淡出，页面随之显现 */
+.intro.leaving { opacity: 0; transition: opacity .38s ease; }
 
 /* ---------- 审批进度时间线 ---------- */
 .flow-box {
@@ -1173,41 +1207,9 @@ img { max-width: 100%; }
     padding-left: 26px;
 }
 
-.intro-ring {
-    position: absolute;
-    left: 50%;
-    top: 50%;
-    width: 88px;
-    height: 88px;
-    margin: -44px 0 0 -44px;
-    border-radius: 50%;
-    border: 1.5px solid rgba(17, 17, 17, .24);
-    opacity: 0;
-}
-.intro.ready .intro-ring { animation: ringOut 1.15s cubic-bezier(.2, .7, .3, 1) .62s forwards; }
-.intro-ring.r2 { border-color: rgba(17, 17, 17, .13); }
-.intro.ready .intro-ring.r2 { animation-delay: .84s; }
-@keyframes ringOut {
-    from { transform: scale(1); opacity: 1; }
-    to   { transform: scale(4.6); opacity: 0; }
-}
-
-/* 过场期间藏住页面内容（hero 与左下头像不做淡入，切换瞬间直接接上） */
+/* 入场期间页面靠常驻遮罩盖住（不靠隐藏内容），
+   这样右上角那个真头像可以浮在遮罩之上，由它自己完成飞行动画 */
 .introing { overflow: hidden; }
-.introing .card,
-.introing .panel,
-.introing .rail-nav,
-.introing .hero,
-.introing .rail-foot {
-    animation: none !important;
-}
-.introing .card,
-.introing .panel,
-.introing .rail-nav,
-.introing .hero,
-.introing .rail-foot {
-    opacity: 0 !important;
-}
 
 .rail-nav .rail-btn { animation: railIn .55s cubic-bezier(.22, .9, .3, 1) backwards; }
 .rail-nav .rail-btn:nth-child(1) { animation-delay: .10s; }
@@ -2015,4 +2017,19 @@ img { max-width: 100%; }
     border-color: #cbd5e1;
     color: #334155;
     background: #f8fafc;
+}
+/* ===================== 入场点阵画布 ===================== */
+/* 头像被拆成 30x30 个点飞进来聚成一张点阵人像，再整张收成头像大小的圆 */
+.intro-cv {
+    position: fixed;
+    left: 50%;
+    top: 50%;
+    width: 270px;
+    height: 270px;
+    margin: -135px 0 0 -135px;
+    z-index: 2;
+    pointer-events: none;
+    opacity: 1;
+    transform-origin: 50% 50%;
+    will-change: opacity;
 }

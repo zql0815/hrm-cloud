@@ -102,13 +102,10 @@
                 expanded: {},
                 activeDept: null,
 
-                introShow: false,
+                /* 入场：introReady=开始播放，introLeaving=遮罩淡出 */
                 introReady: false,
+                introLeaving: false,
                 introIng: true,
-                introAva: '',
-                introDx: 0,
-                introDy: 0,
-                introSc: 0.44,
 
                 messages: [],
                 msgDrawer: false,
@@ -777,76 +774,296 @@
                 return '<svg viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none">' +
                     out.join('') + '</svg>';
             },
+            /* 入场动画：全程只有右上角那一个真头像元素。
+               先把它摆到屏幕中央放大，再飞回自己的布局位置：
+               transform 归零 = 精确回到原位，不存在"两个元素交接"这件事 */
+            /* 入场：全部由遮罩里的临时头像承接飞行。
+               真头像一直在自己的位置上，被遮罩盖着；
+               临时头像从屏幕正中飞回真头像的精确矩形，遮罩一淡出两者完全重合 */
             playIntro: function () {
                 var self = this;
                 if (self.__introPlayed) return;
                 self.__introPlayed = true;
-                var el = document.querySelector('.hero-ava');
-                var cx = window.innerWidth - 130, cy = 86, size = 38;
-                if (el) {
-                    var r = el.getBoundingClientRect();
-                    if (r.width > 20 && r.width < 120) {
-                        cx = r.left + r.width / 2;
-                        cy = r.top + r.height / 2;
-                        size = r.width;
-                    }
-                }
-                self.introDx = Math.round(cx - window.innerWidth / 2);
-                self.introDy = Math.round(cy - window.innerHeight / 2);
-                self.introSc = Math.max(0.3, Math.min(1, Math.round(size / 88 * 1000) / 1000));
-                /* 快照头像地址，动画期间不再变化 */
-                self.introAva = (self.me && self.me.avatar) ? self.me.avatar : '';
 
-                /* 头像图片真正解码完再亮场，避免先闪出一帧名字首字再换照片 */
-                var begin = function () {
-                    self.introShow = true;
-                    self.$nextTick(function () {
-                        var av = document.querySelector('.intro-ava');
-                        self.introReady = true;
-                        /* 起飞那一刻再量一次真实头像位置，此时布局与字体都已稳定 */
-                        var fly = function () {
-                            var real = document.querySelector('.hero-ava');
-                            var dx = self.introDx, dy = self.introDy, sc = self.introSc;
-                            if (real) {
-                                var r = real.getBoundingClientRect();
-                                if (r.width > 20 && r.width < 120) {
-                                    dx = Math.round(r.left + r.width / 2 - window.innerWidth / 2);
-                                    dy = Math.round(r.top + r.height / 2 - window.innerHeight / 2);
-                                    sc = Math.max(0.3, Math.min(1, Math.round(r.width / 88 * 1000) / 1000));
-                                }
-                            }
-                            self.introDx = dx; self.introDy = dy; self.introSc = sc;
-                            if (!av || !av.animate) return;
-                            av.animate([
-                                { transform: 'translate(0px, 0px) scale(1)' },
-                                { transform: 'translate(' + dx + 'px, ' + dy + 'px) scale(' + sc + ')' }
-                            ], {
-                                duration: 900,
-                                easing: 'cubic-bezier(.45, 0, .15, 1)',
-                                fill: 'forwards'
-                            });
-                        };
-                        setTimeout(fly, 880);
-                        /* 1.78s 头像落位，内容开始显影，灰幕随后淡出 */
-                        setTimeout(function () { self.introIng = false; }, 1780);
-                        /* 2.12s 遮罩撤掉，飞行头像与真头像在同一位置交接 */
-                        setTimeout(function () {
-                            self.introReady = false;
-                            self.introShow = false;
-                        }, 2120);
-                    });
+                var ava = document.querySelector('.hero-ava');
+                var ghost = document.querySelector('.intro-ava');
+                var cv = document.querySelector('.intro-cv');
+                var vw = function () { return document.documentElement.clientWidth || window.innerWidth; };
+                var vh = function () { return document.documentElement.clientHeight || window.innerHeight; };
+
+                var done = function () {
+                    self.introLeaving = true;
+                    self.introIng = false;
+                    var app = document.getElementById('app');
+                    if (app) app.classList.remove('introing');
                 };
 
-                if (self.introAva) {
-                    var im = new Image(), fired = false;
-                    var fire = function () { if (fired) return; fired = true; begin(); };
-                    im.onload = fire;
-                    im.onerror = function () { self.introAva = ''; fire(); };
-                    im.src = self.introAva;
-                    setTimeout(fire, 320);
-                } else {
-                    begin();
+if (!ghost || !cv) { done(); return; }
+                /* 头像 DOM 可能还没挂上来，等一下再试，别直接把入场丢掉 */
+                if (!ava) {
+                    self.__introWait = (self.__introWait || 0) + 1;
+                    if (self.__introWait > 50) { done(); return; }
+                    self.__introPlayed = false;
+                    setTimeout(function () { self.playIntro(); }, 40);
+                    return;
                 }
+
+                var r = ava.getBoundingClientRect();
+                var w0 = (r.width > 20 && r.width < 120) ? r.width : 38;
+                var big = 88;
+
+                /* canvas：头像拆成 30x30 个点，从四面飞进来聚成点阵人像，
+                   再整张收成头像大小的圆，最后交给真头像 */
+                var runCanvas = function (im) {
+                    var G = 30, SIZE = 900, CELL = 270 / G, C = SIZE / 2, OFF = (SIZE - 270) / 2;
+                    var K = big / 270;
+                    var DPR = window.devicePixelRatio || 1;
+                    cv.width = Math.round(SIZE * DPR);
+                    cv.height = Math.round(SIZE * DPR);
+                    cv.style.width = SIZE + 'px';
+                    cv.style.height = SIZE + 'px';
+                    cv.style.marginLeft = (-SIZE / 2) + 'px';
+                    cv.style.marginTop = (-SIZE / 2) + 'px';
+                    cv.style.opacity = '1';
+                    var g2 = cv.getContext('2d');
+
+                    /* 采样头像：返回每点明暗/色相；无图时给中性暖灰，粒子先启动 */
+                    var SS = 132;
+                    var tmp = document.createElement('canvas');
+                    tmp.width = SS; tmp.height = SS;
+                    var tc = tmp.getContext('2d');
+                    function sampleImage(img) {
+                        var lums = [], hues = [];
+                        if (!img) {
+                            for (var q0 = 0; q0 < SS * SS; q0++) { lums[q0] = 0.5; hues[q0] = 32; }
+                            return { lums: lums, hues: hues, lo: 0.2, hi: 0.8 };
+                        }
+                        var iw = img.naturalWidth || img.width, ih = img.naturalHeight || img.height;
+                        var s0 = Math.min(iw, ih) || 1;
+                        tc.drawImage(img, (iw - s0) / 2, (ih - s0) / 2, s0, s0, 0, 0, SS, SS);
+                        var d, ok = true;
+                        try { d = tc.getImageData(0, 0, SS, SS).data; } catch (e) { ok = false; }
+                        var bins = [0,0,0,0,0,0,0,0,0,0,0,0];
+                        var q, p0;
+                        for (q = 0; q < SS * SS; q++) {
+                            p0 = q * 4;
+                            var rr = ok ? d[p0] : 205, gg = ok ? d[p0 + 1] : 200, bb = ok ? d[p0 + 2] : 195;
+                            var mx = Math.max(rr, gg, bb), mn = Math.min(rr, gg, bb);
+                            lums[q] = (mx + mn) / 510;
+                            var dl = mx - mn, hh = 32;
+                            if (dl !== 0) {
+                                if (mx === rr) hh = ((gg - bb) / dl + (gg < bb ? 6 : 0)) * 60;
+                                else if (mx === gg) hh = ((bb - rr) / dl + 2) * 60;
+                                else hh = ((rr - gg) / dl + 4) * 60;
+                            }
+                            if (hh < 0) hh += 360;
+                            if (dl / (mx || 1) < 0.18 || hh > 80) hh = 32;
+                            hues[q] = hh;
+                            bins[Math.floor(hh / 30) % 12] += 1;
+                        }
+                        var sorted = lums.slice().sort(function (a, b) { return a - b; });
+                        var lo = sorted[Math.floor(sorted.length * 0.04)];
+                        var hi = sorted[Math.floor(sorted.length * 0.95)];
+                        if (!(hi > lo + 0.04)) { lo = 0.1; hi = 0.85; }
+                        return { lums: lums, hues: hues, lo: lo, hi: hi };
+                    }
+
+                    var rnd = function (n) { var v = Math.sin(n * 12.9898) * 43758.5453; return v - Math.floor(v); };
+                    var pts = [], idx = 0;
+                    var N = 1400, GA = 2.39996323, RMAX = 132;
+                    function buildPts(sam) {
+                        pts = []; idx = 0;
+                        for (var vi = 0; vi < N; vi++) {
+                            var r1 = RMAX * Math.sqrt((vi + 0.5) / N);
+                            var an1 = vi * GA + 0.7;
+                            var cx1 = Math.cos(an1) * r1, cy1 = Math.sin(an1) * r1;
+                            var jx = (rnd(vi * 13 + 7) - 0.5) * 3, jy = (rnd(vi * 17 + 9) - 0.5) * 3;
+                            var sx = Math.round(RMAX / 2 + cx1 / 2), sy = Math.round(RMAX / 2 + cy1 / 2);
+                            if (sx < 0) sx = 0; if (sx > SS - 1) sx = SS - 1;
+                            if (sy < 0) sy = 0; if (sy > SS - 1) sy = SS - 1;
+                            var q = sy * SS + sx;
+                            var lv = Math.max(0, Math.min(1, (sam.lums[q] - sam.lo) / (sam.hi - sam.lo)));
+                            idx++;
+                            var baseSz = 1.35 + (1 - lv) * 2.0 + rnd(vi * 19 + 11) * 0.5;
+                            pts.push({
+                                a1: an1, r1: r1, tx: C + cx1 + jx, ty: C + cy1 + jy,
+                                x: C + (rnd(vi * 13 + 7) - 0.5) * 760, y: C + (rnd(vi * 17 + 9) - 0.5) * 760,
+                                sz: baseSz, mn: baseSz * 0.85, mx: baseSz * 1.15,
+                                spd: 0.02 + rnd(vi * 23 + 13) * 0.02, rev: rnd(vi * 29 + 15) > 0.5,
+                                d: rnd(idx + 21) * 90, q: q, lv: lv, hue: sam.hues[q], sph: rnd(vi * 11 + 5) * 6.2832
+                            });
+                        }
+                    }
+
+                    buildPts(sampleImage(im));
+
+                    /* 头像解码完成后回填明暗/色相，点位位置不动 */
+                    runCanvas.applyImg = function (img) {
+                        var sam = sampleImage(img);
+                        for (var i = 0; i < pts.length; i++) {
+                            var pt = pts[i];
+                            var lv = Math.max(0, Math.min(1, (sam.lums[pt.q] - sam.lo) / (sam.hi - sam.lo)));
+                            pt.lv = lv; pt.hue = sam.hues[pt.q];
+                            var baseSz = 1.35 + (1 - lv) * 2.0 + rnd(pt.d + 11) * 0.5;
+                            pt.sz = baseSz; pt.mn = baseSz * 0.85; pt.mx = baseSz * 1.15;
+                        }
+                    };
+                    var t0 = performance.now();
+                    /* 聚合完成后把画布裁成圆：方阵收成圆盘，再缩成头像大小 */
+                    setTimeout(function () { cv.style.borderRadius = '50%'; }, HOLD);
+                    var PRE = 30, IN = 1800, HOLD = PRE + IN + 80, SHRINK = 420, ENDSHR = HOLD + SHRINK, CROSS = 160, LEAVE = ENDSHR + CROSS + 100;
+                    var SWEEP0 = HOLD - 380, SWEEP_MS = 340;
+                    var dot = 7.4;
+                    var running = true;
+
+                    var frame = function (now) {
+                        if (!running) return;
+                        var t = now - t0;
+                        var p2 = Math.max(0, Math.min(1, (t - HOLD) / SHRINK));
+                        var e2 = p2 * p2 * (3 - 2 * p2);
+                        var sc = 1 + (K - 1) * e2;
+                        var clipR = 900;
+
+                        g2.setTransform(DPR, 0, 0, DPR, 0, 0);
+                        g2.clearRect(0, 0, SIZE, SIZE);
+                        g2.translate(C, C);
+                        g2.scale(sc, sc);
+                        g2.translate(-C, -C);
+
+                        var fade = t > ENDSHR ? Math.max(0, 1 - (t - ENDSHR) / CROSS) : 1;
+                        cv.style.opacity = String(fade);
+
+
+                        for (var i = 0; i < pts.length; i++) {
+                            var pt = pts[i];
+                            var p1 = (t - PRE) / IN;
+                            if (p1 < 0) p1 = 0;
+                            if (p1 > 1) p1 = 1;
+                            /* 逐字照搬 demo 的 vortex：起始角逆转 2.25 圈、起始距离外推，
+                               再按进度混回目标点；位置不直接等于目标，而是每帧追 18% */
+                            var curAng = pt.a1 + (1 - p1) * 14.137167 + t * 0.002;
+                            var curDist = pt.r1 + (1 - p1) * 450;
+                            var vx = C + Math.cos(curAng) * curDist;
+                            var vy = C + Math.sin(curAng) * curDist;
+                            var dX = vx + (pt.tx - vx) * p1;
+                            var dY = vy + (pt.ty - vy) * p1;
+                            pt.x += (dX - pt.x) * 0.18;
+                            pt.y += (dY - pt.y) * 0.18;
+                            var px = pt.x, py = pt.y;
+                            /* 锁死之后还在极轻地呼吸，不会一下钉死 */
+                            /* 点径自己在呼吸，这是 demo 里 shimmer 那一段 */
+                            if (p2 <= 0) {
+                                if (pt.sz >= pt.mx) pt.rev = true;
+                                else if (pt.sz <= pt.mn) pt.rev = false;
+                                pt.sz += pt.rev ? -pt.spd : pt.spd;
+                            }
+                            var kk = Math.max(0, Math.min(1, (p1 - 0.35) / 0.5));
+                            kk = kk * kk * (3 - 2 * kk);
+                            var lum = 90 + (30 + pt.lv * 52 - 90) * kk;
+                            var aa = Math.min(1, 0.35 + (t < 120 ? t / 120 : 1)) * (0.45 + 0.55 * p1);
+                            g2.globalAlpha = aa * fade;
+                            g2.fillStyle = 'hsl(' + pt.hue + ', ' + Math.round(8 + 8 * kk + (1 - pt.lv) * 8) + '%, ' + Math.round(lum) + '%)';
+                            var hf = pt.sz * 0.5;
+                            g2.fillRect(px - hf, py - hf, pt.sz, pt.sz);
+                        }
+                        g2.globalAlpha = 1;
+                        /* 成形前一道光带从左上扫到右下，扫完头像收清 */
+                        var bw = (t - SWEEP0) / SWEEP_MS;
+                        if (bw > 0 && bw < 1 && p2 <= 0) {
+                            var be = bw * bw * (3 - 2 * bw);
+                            var bk = Math.sin(Math.PI * bw);
+                            g2.save();
+                            g2.beginPath(); g2.arc(C, C, 140, 0, Math.PI * 2); g2.clip();
+                            g2.translate(C, C); g2.rotate(-Math.PI / 4);
+                            var sy = -150 + be * 300;
+                            var sg = g2.createLinearGradient(0, sy - 55, 0, sy + 55);
+                            sg.addColorStop(0, 'rgba(90,66,44,0)');
+                            sg.addColorStop(0.3, 'rgba(90,66,44,' + (0.30 * bk) + ')');
+                            sg.addColorStop(0.5, 'rgba(255,255,255,' + (1.0 * bk) + ')');
+                            sg.addColorStop(0.7, 'rgba(90,66,44,' + (0.30 * bk) + ')');
+                            sg.addColorStop(1, 'rgba(90,66,44,0)');
+                            g2.fillStyle = sg;
+                            g2.fillRect(-320, sy - 55, 640, 110);
+                            var lg = g2.createLinearGradient(0, sy - 7, 0, sy + 7);
+                            lg.addColorStop(0, 'rgba(255,255,255,0)');
+                            lg.addColorStop(0.5, 'rgba(255,255,255,' + (1.0 * bk) + ')');
+                            lg.addColorStop(1, 'rgba(255,255,255,0)');
+                            g2.fillStyle = lg;
+                            g2.fillRect(-320, sy - 7, 640, 14);
+                            g2.restore();
+                        }
+                        if (t >= ENDSHR + CROSS) { running = false; cv.style.opacity = '0'; return; }
+                        requestAnimationFrame(frame);
+                    };
+                    requestAnimationFrame(frame);
+
+                    /* 圆收满的那一刻把真头像换上去，随后飞回右上角 */
+                    setTimeout(function () {
+                        ghost.style.transition = 'opacity .18s linear';
+                        ghost.style.opacity = '1';
+                    }, ENDSHR);
+                    setTimeout(function () {
+                        ghost.style.transition =
+                            'left .9s cubic-bezier(.45, 0, .15, 1),'
+                            + 'top .9s cubic-bezier(.45, 0, .15, 1),'
+                            + 'width .9s cubic-bezier(.45, 0, .15, 1),'
+                            + 'height .9s cubic-bezier(.45, 0, .15, 1)';
+                        ghost.style.left = r.left + 'px';
+                        ghost.style.top = r.top + 'px';
+                        ghost.style.width = w0 + 'px';
+                        ghost.style.height = w0 + 'px';
+                    }, LEAVE);
+                    setTimeout(done, LEAVE + 1000);
+                };
+
+                var start = function (picSrc) {
+                    if (picSrc) ghost.src = picSrc;
+                    ghost.style.transition = 'none';
+                    ghost.style.left = (vw() / 2 - big / 2) + 'px';
+                    ghost.style.top = (vh() / 2 - big / 2) + 'px';
+                    ghost.style.width = big + 'px';
+                    ghost.style.height = big + 'px';
+                    ghost.style.opacity = '0';
+                    ghost.style.transform = 'none';
+                    self.introReady = true;
+                    if (!picSrc) { setTimeout(done, 1900); return; }
+
+                    var im = new Image(), fired = false;
+                    var go = function () {
+                        if (fired) return; fired = true;
+                        if (im.naturalWidth) { try { runCanvas.applyImg(im); } catch (e) {} }
+                    };
+                    im.onload = go;
+                    im.onerror = function () {
+                        if (fired) return; fired = true;
+                        ghost.style.transition = 'opacity .3s linear';
+                        ghost.style.opacity = '1';
+                        setTimeout(done, 1600);
+                    };
+                    im.src = picSrc;
+                    /* 兜底：图还在解码就继续等 */
+                    setTimeout(function () {
+                        if (fired) return;
+                        if (im.complete && im.naturalWidth) { go(); }
+                        else { setTimeout(arguments.callee, 120); }
+                    }, 300);
+                };
+
+                var pickSrc = function () {
+                    var hi = ava.querySelector('img');
+                    var s = hi ? (hi.getAttribute('src') || '') : '';
+                    if (!s && self.me && self.me.avatar) s = self.me.avatar;
+                    return s;
+                };
+                var waitSrc = function (left) {
+                    var s = pickSrc();
+                    if (s) { start(s); return; }
+                    if (left <= 0) { start(''); return; }
+                    setTimeout(function () { waitSrc(left - 1); }, 15);
+                };
+                /* 粒子不等头像先开场旋入：中性点位先跑，头像就位后再回填明暗色相 */
+                try { runCanvas(); window.__cvOk = 1; } catch (e) { window.__cvErr = String((e && e.stack) || e); }
+                waitSrc(20);
             },
             clampPercent: function (v) {
                 if (isNaN(v)) return 0;
@@ -956,19 +1173,26 @@
 
                 /* 等用户信息（含头像）与字体都就绪再开始入场，位置才量得准 */
                 var started = false;
-                var run = function () { self.$nextTick(function () { self.playIntro(); }); };
+                var run = function () { self.playIntro(); };
                 var start = function () {
                     if (started) return;
                     started = true;
                     if (document.fonts && document.fonts.ready && document.fonts.ready.then) {
-                        document.fonts.ready.then(function () { setTimeout(run, 30); });
-                        setTimeout(run, 420);
+                        document.fonts.ready.then(function () { setTimeout(run, 10); });
+                        setTimeout(run, 20);
                     } else {
                         run();
                     }
                 };
                 this.loadUser().then(function () { setTimeout(start, 40); }, start);
-                setTimeout(start, 700);
+                setTimeout(start, 80);
+
+                /* 兜底：入场若因异常没走到收尾，3 秒后强制撤掉遮罩，避免一直灰着 */
+                setTimeout(function () {
+                    var app = document.getElementById('app');
+                    if (app) app.classList.remove('introing');
+                    if (this.introLeaving !== true) this.introLeaving = true;
+                }.bind(this), 4200);
             },
             toLogin: function () {
                 var self = this;

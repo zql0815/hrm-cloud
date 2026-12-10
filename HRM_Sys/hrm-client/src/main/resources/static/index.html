@@ -4,13 +4,13 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>HRM · 员工门户</title>
-    <link rel="stylesheet" href="/css/portal.css?v=20261209k">
+    <link rel="stylesheet" href="/css/portal.css?v=20261212m">
     <script src="/vendor/vue.global.prod.js"></script>
     <script src="/vendor/axios.min.js"></script>
-    <script src="/js/api.js?v=20261209k"></script>
+    <script src="/js/api.js?v=20261212m"></script>
 </head>
 <body>
-<div id="app" v-cloak :class="{ introing: introIng }">
+<div id="app" v-cloak class="introing">
 
     <div class="shell">
 
@@ -1016,16 +1016,12 @@
     </transition>
 
     <!-- ==================== 登录入场 ==================== -->
-    <div class="intro" v-if="introShow" :class="{ ready: introReady }">
+    <!-- 遮罩常驻：从第一帧就盖住页面，不再等头像解码后才出现；
+         头像也不再单独做一个飞行元素，直接用真头像自己飞，彻底没有交接 -->
+    <div class="intro" :class="{ ready: introReady, leaving: introLeaving }">
         <div class="intro-veil"></div>
-        <div class="intro-ring"></div>
-        <div class="intro-ring r2"></div>
-        <div class="intro-ava"
-             :style="{ '--dx': introDx + 'px', '--dy': introDy + 'px', '--sc': introSc }">
-            <img v-if="introAva" :src="introAva" alt=""
-                 style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block">
-            <span v-else class="ava-ph"></span>
-        </div>
+        <canvas class="intro-cv"></canvas>
+        <img class="intro-ava" alt="">
     </div>
 
     <!-- ==================== 轻提示 ==================== -->
@@ -1059,6 +1055,6 @@
     </div>
 </div>
 
-<script src="/js/app.js?v=20261209k"></script>
+<script src="/js/app.js?v=20261212m"></script>
 </body>
 </html>
