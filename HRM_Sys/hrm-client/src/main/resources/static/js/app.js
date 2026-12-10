@@ -235,13 +235,23 @@
                 return this.monthDays.filter(function (d) { return d.workHours > 0; }).length;
             },
             shouldDays: function () {
+                /* 当月 1 号到今天应出勤的工作日：按工作日历算，节假日不算、调休算；
+                   日历没配到的日期退回周一到周五 */
                 var now = new Date(this.nowTick);
-                var y = now.getFullYear(), m = now.getMonth();
+                var y = now.getFullYear(), m = now.getMonth() + 1;
                 var lastDay = now.getDate();
+                var map = this.calMap;
                 var count = 0;
                 for (var day = 1; day <= lastDay; day++) {
-                    var w = new Date(y, m, day).getDay();
-                    if (w !== 0 && w !== 6) count++;
+                    var rec = map[y + '-' + pad(m) + '-' + pad(day)];
+                    var type;
+                    if (rec && rec.type !== undefined && rec.type !== null) {
+                        type = Number(rec.type);
+                    } else {
+                        var w = new Date(y, m - 1, day).getDay();
+                        type = (w === 0 || w === 6) ? 0 : 1;
+                    }
+                    if (type === 1 || type === 3) count++;
                 }
                 return count;
             },
@@ -259,10 +269,11 @@
                 return this.monthDays.filter(function (d) { return d.earlyMin > 0; }).length;
             },
             avgHours: function () {
-                var arr = this.monthDays.filter(function (d) { return d.workHours > 0; });
-                if (!arr.length) return '0.0';
-                var s = arr.reduce(function (x, d) { return x + d.workHours; }, 0);
-                return (s / arr.length).toFixed(1);
+                /* 总工时 ÷ 当月 1 号到今天的工作日天数（按工作日历，节假日不算、调休算） */
+                var days = this.shouldDays;
+                if (!days) return '0.0';
+                var s = this.monthDays.reduce(function (x, d) { return x + (d.workHours || 0); }, 0);
+                return (s / days).toFixed(1);
             },
             weekHead: function () {
                 return ['一', '二', '三', '四', '五', '六', '日'];
