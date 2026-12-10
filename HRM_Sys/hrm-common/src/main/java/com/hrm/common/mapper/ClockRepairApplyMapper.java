@@ -28,4 +28,10 @@ public interface ClockRepairApplyMapper {
     List<ClockRepairApply> selectExistingSameTargetTime(@Param("userId") Long userId,
                                                          @Param("targetClockTime") java.time.LocalDateTime targetClockTime,
                                                          @Param("excludeId") Long excludeId);
+
+    List<ClockRepairApply> selectOverlapByUserAndRange(@Param("userId") Long userId,
+                                                        @Param("startTime") java.time.LocalDateTime startTime,
+                                                        @Param("endTime") java.time.LocalDateTime endTime,
+                                                        @Param("excludeId") Long excludeId);
+
 }

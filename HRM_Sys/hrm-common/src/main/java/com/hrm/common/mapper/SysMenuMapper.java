@@ -14,4 +14,8 @@ public interface SysMenuMapper {
     List<SysMenu> selectAll();
 
     List<SysMenu> selectByIds(@Param("ids") List<Long> ids);
+
+    SysMenu selectByNameAndParent(@Param("menuName") String menuName, @Param("parentId") Long parentId);
+
+    void insert(SysMenu menu);
 }

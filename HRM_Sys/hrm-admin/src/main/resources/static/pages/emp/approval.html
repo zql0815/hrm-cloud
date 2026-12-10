@@ -53,6 +53,7 @@
         .ad-type-clock { background: #fef3c7; color: #b45309; }
         .ad-type-leave { background: #ede9fe; color: #7c3aed; }
         .ad-type-resign { background: #fee2e2; color: #dc2626; }
+        .ad-type-reimburse { background: #fce7f3; color: #db2777; }
         .ad-id { color: #909399; font-size: 13px; font-family: Menlo, Consolas, monospace; }
 
         .ad-info-grid {
@@ -269,6 +270,60 @@
             </div>
         </el-tab-pane>
 
+        <el-tab-pane label="出差报销" name="tripReimburse">
+            <div class="toolbar">
+                <el-select v-model="statusFilter" placeholder="全部状态" clearable style="width:140px">
+                    <el-option label="待审批" value="pending"></el-option>
+                    <el-option label="已通过" value="approved"></el-option>
+                    <el-option label="已驳回" value="rejected"></el-option>
+                </el-select>
+                <el-input v-model="keyword" placeholder="搜索标题 / 申请人" clearable style="width:220px"></el-input>
+                <el-button @click="loadTripReimburse">刷新</el-button>
+                <span class="muted" style="margin-left:auto;font-size:12px">共 {{ rowsOf('tripReimburse').length }} 条</span>
+            </div>
+            <div class="table-wrap">
+            <el-table :data="rowsOf('tripReimburse')" v-loading="loading.tripReimburse" border stripe>
+                <el-table-column label="申请人" width="110">
+                    <template #default="{ row }">{{ nameOf(row.userId) }}</template>
+                </el-table-column>
+                <el-table-column label="关联出差" min-width="180">
+                    <template #default="{ row }">{{ tripTitleOf(row.tripApplyId) }}</template>
+                </el-table-column>
+                <el-table-column label="住宿费" width="100" align="right">
+                    <template #default="{ row }">{{ fmtFee(row.actualHotelFee) }}</template>
+                </el-table-column>
+                <el-table-column label="交通费" width="100" align="right">
+                    <template #default="{ row }">{{ fmtFee(row.actualTransportFee) }}</template>
+                </el-table-column>
+                <el-table-column label="餐饮费" width="100" align="right">
+                    <template #default="{ row }">{{ fmtFee(row.actualMealFee) }}</template>
+                </el-table-column>
+                <el-table-column label="其他" width="90" align="right">
+                    <template #default="{ row }">{{ fmtFee(row.actualOtherFee) }}</template>
+                </el-table-column>
+                <el-table-column label="总金额" width="110" align="right">
+                    <template #default="{ row }"><b style="color:#e11d48">{{ fmtFee(row.actualTotalFee) }}</b></template>
+                </el-table-column>
+                <el-table-column label="发票" width="80" align="center">
+                    <template #default="{ row }">
+                        <span v-if="countInvoice(row.invoiceUrls) > 0">{{ countInvoice(row.invoiceUrls) }} 张</span>
+                        <span v-else class="muted">—</span>
+                    </template>
+                </el-table-column>
+                <el-table-column label="状态" width="100" align="center">
+                    <template #default="{ row }">
+                        <el-tag size="small" :type="statusOf(row.auditStatus).type">{{ statusOf(row.auditStatus).text }}</el-tag>
+                    </template>
+                </el-table-column>
+                <el-table-column label="操作" width="80" align="center" fixed="right">
+                    <template #default="{ row }">
+                        <el-button link type="primary" @click="showDetail('tripReimburse', row)">查看</el-button>
+                    </template>
+                </el-table-column>
+            </el-table>
+            </div>
+        </el-tab-pane>
+
         <el-tab-pane label="补卡申请" name="clock">
             <div class="toolbar">
                 <el-select v-model="statusFilter" placeholder="全部状态" clearable style="width:140px">
@@ -369,7 +424,8 @@
         <el-descriptions :column="2" border>
             <el-descriptions-item label="申请人">{{ nameOf(detailRow.userId) }}</el-descriptions-item>
             <el-descriptions-item label="状态">
-                <el-tag :type="statusOf(detailRow.auditStatus).type">{{ statusOf(detailRow.auditStatus).text }}</el-tag>
+                <el-tag v-if="detailType === 'trip'" :type="tripStatusOf(detailRow).type">{{ tripStatusOf(detailRow).text }}</el-tag>
+                <el-tag v-else :type="statusOf(detailRow.auditStatus).type">{{ statusOf(detailRow.auditStatus).text }}</el-tag>
             </el-descriptions-item>
 
             <template v-if="detailType === 'clock'">
@@ -378,6 +434,22 @@
                     <el-tag size="small" :type="detailRow.clockType === 'IN' ? 'primary' : 'success'">
                         {{ detailRow.clockType === 'IN' ? '上班' : detailRow.clockType === 'OUT' ? '下班' : (detailRow.clockType || '—') }}
                     </el-tag>
+                </el-descriptions-item>
+            </template>
+            <template v-else-if="detailType === 'tripReimburse'">
+                <el-descriptions-item label="关联出差">{{ tripTitleOf(detailRow.tripApplyId) }}</el-descriptions-item>
+                <el-descriptions-item label="总金额">
+                    <span style="color:#e11d48;font-weight:700">{{ fmtFee(detailRow.actualTotalFee) }}</span>
+                </el-descriptions-item>
+                <el-descriptions-item label="住宿费">{{ fmtFee(detailRow.actualHotelFee) }}</el-descriptions-item>
+                <el-descriptions-item label="交通费">{{ fmtFee(detailRow.actualTransportFee) }}</el-descriptions-item>
+                <el-descriptions-item label="餐饮费">{{ fmtFee(detailRow.actualMealFee) }}</el-descriptions-item>
+                <el-descriptions-item label="其他费用">{{ fmtFee(detailRow.actualOtherFee) }}</el-descriptions-item>
+                <el-descriptions-item label="备注说明" :span="2">{{ detailRow.remark || '—' }}</el-descriptions-item>
+                <el-descriptions-item label="发票凭证" :span="2" v-if="detailRow.invoiceUrls">
+                    <div style="display:flex;flex-wrap:wrap;gap:8px">
+                        <img v-for="(u, i) in parseInvoiceUrls(detailRow.invoiceUrls)" :key="i" :src="u" style="width:90px;height:90px;object-fit:cover;border:1px solid #eee;border-radius:6px;cursor:pointer" @click="previewCert(u)">
+                    </div>
                 </el-descriptions-item>
             </template>
             <template v-else-if="detailType === 'resign'">
@@ -540,6 +612,48 @@
                     </div>
                 </div>
             </div>
+            <div class="ad-info-grid" v-else-if="detailType === 'tripReimburse'">
+                <div class="ad-info-item">
+                    <div class="ad-info-label">申请人</div>
+                    <div class="ad-info-value">{{ nameOf(detailRow.userId) }}</div>
+                </div>
+                <div class="ad-info-item">
+                    <div class="ad-info-label">总金额</div>
+                    <div class="ad-info-value highlight" style="color:#e11d48">{{ fmtFee(detailRow.actualTotalFee) }}</div>
+                </div>
+                <div class="ad-info-item">
+                    <div class="ad-info-label">住宿费</div>
+                    <div class="ad-info-value">{{ fmtFee(detailRow.actualHotelFee) }}</div>
+                </div>
+                <div class="ad-info-item">
+                    <div class="ad-info-label">交通费</div>
+                    <div class="ad-info-value">{{ fmtFee(detailRow.actualTransportFee) }}</div>
+                </div>
+                <div class="ad-info-item">
+                    <div class="ad-info-label">餐饮费</div>
+                    <div class="ad-info-value">{{ fmtFee(detailRow.actualMealFee) }}</div>
+                </div>
+                <div class="ad-info-item">
+                    <div class="ad-info-label">其他费用</div>
+                    <div class="ad-info-value">{{ fmtFee(detailRow.actualOtherFee) }}</div>
+                </div>
+                <div class="ad-info-item ad-info-full">
+                    <div class="ad-info-label">关联出差</div>
+                    <div class="ad-info-value reason">{{ tripTitleOf(detailRow.tripApplyId) }}</div>
+                </div>
+                <div class="ad-info-item ad-info-full" v-if="detailRow.remark">
+                    <div class="ad-info-label">备注说明</div>
+                    <div class="ad-info-value reason">{{ detailRow.remark }}</div>
+                </div>
+                <div class="ad-info-item ad-info-full" v-if="detailRow.invoiceUrls">
+                    <div class="ad-info-label">发票凭证</div>
+                    <div class="ad-info-value">
+                        <div style="display:flex;flex-wrap:wrap;gap:8px">
+                            <img v-for="(u, i) in parseInvoiceUrls(detailRow.invoiceUrls)" :key="i" :src="u" style="width:90px;height:90px;object-fit:cover;border:1px solid #eee;border-radius:6px;cursor:pointer" @click="previewCert(u)">
+                        </div>
+                    </div>
+                </div>
+            </div>
             <div class="ad-info-grid" v-else>
                 <div class="ad-info-item">
                     <div class="ad-info-label">申请人</div>
@@ -647,13 +761,13 @@
             const _defaultTab = (() => {
                 const params = new URLSearchParams(window.location.search);
                 const t = params.get('tab');
-                return ['overtime', 'trip', 'clock', 'leave', 'resign'].includes(t) ? t : 'overtime';
+                return ['overtime', 'trip', 'tripReimburse', 'clock', 'leave', 'resign'].includes(t) ? t : 'overtime';
             })();
             const activeTab = ref(_defaultTab);
             const statusFilter = ref('');
             const keyword = ref('');
-            const loading = reactive({ overtime: false, trip: false, clock: false, leave: false, resign: false });
-            const data = reactive({ overtime: [], trip: [], clock: [], leave: [], resign: [] });
+            const loading = reactive({ overtime: false, trip: false, tripReimburse: false, clock: false, leave: false, resign: false });
+            const data = reactive({ overtime: [], trip: [], tripReimburse: [], clock: [], leave: [], resign: [] });
             const userMap = ref({});
 
             const detailVisible = ref(false);
@@ -685,6 +799,17 @@
                 return { text: '待审批', type: 'warning', key: 'pending' };
             };
 
+            const tripStatusOf = (row) => {
+                if (!row) return statusOf(null);
+                const base = statusOf(row.auditStatus);
+                if (base.key === 'approved' && row.endTime) {
+                    if (new Date(row.endTime.replace(' ', 'T')) < new Date()) {
+                        return { text: '已完成', type: 'success', key: 'done' };
+                    }
+                }
+                return base;
+            };
+
             const dt = (v) => {
                 if (!v) return '—';
                 return String(v).replace('T', ' ').slice(0, 16);
@@ -706,12 +831,43 @@
                 CONTRACT_EXPIRE: '合同到期', OTHER: '其他'
             }[t] || t || '—');
 
+            const fmtFee = (v) => {
+                if (v == null) return '¥0.00';
+                const n = Number(v);
+                if (isNaN(n)) return '¥0.00';
+                return '¥' + n.toFixed(2);
+            };
+            const countInvoice = (s) => {
+                if (!s) return 0;
+                const str = String(s);
+                if (str.includes('|||')) return str.split('|||').filter(Boolean).length;
+                const m = str.match(/data:[^,;]+;base64,[^,]+/g);
+                if (m) return m.length;
+                return str.split(',').filter(Boolean).length;
+            };
+            const parseInvoiceUrls = (s) => {
+                if (!s) return [];
+                const str = String(s);
+                if (str.includes('|||')) {
+                    return str.split('|||').map(u => u.trim()).filter(Boolean);
+                }
+                const matches = str.match(/data:[^,;]+;base64,[^,]+/g);
+                if (matches) return matches;
+                return str.split(',').map(u => u.trim()).filter(Boolean);
+            };
+            const tripTitleOf = (tripApplyId) => {
+                if (!tripApplyId) return '—';
+                const t = (data.trip || []).find(x => x.id === tripApplyId || x.id === Number(tripApplyId));
+                if (t) return t.title || t.destination || ('出差 #' + tripApplyId);
+                return '出差 #' + tripApplyId;
+            };
+
             const auditTypeLabel = () => {
-                const map = { overtime: '加班申请', trip: '出差申请', clock: '补卡申请', leave: '请假申请', resign: '离职申请' };
+                const map = { overtime: '加班申请', trip: '出差申请', tripReimburse: '出差报销', clock: '补卡申请', leave: '请假申请', resign: '离职申请' };
                 return map[detailType.value] || '申请';
             };
             const auditTypeBadgeClass = () => {
-                const map = { overtime: 'ad-type-overtime', trip: 'ad-type-trip', clock: 'ad-type-clock', leave: 'ad-type-leave', resign: 'ad-type-resign' };
+                const map = { overtime: 'ad-type-overtime', trip: 'ad-type-trip', tripReimburse: 'ad-type-reimburse', clock: 'ad-type-clock', leave: 'ad-type-leave', resign: 'ad-type-resign' };
                 return map[detailType.value] || 'ad-type-overtime';
             };
 
@@ -750,7 +906,7 @@
             };
 
             const counts = computed(() => {
-                const all = _scopeListForNormalUser([...data.overtime, ...data.trip, ...data.clock, ...data.leave, ...data.resign]);
+                const all = _scopeListForNormalUser([...data.overtime, ...data.trip, ...data.tripReimburse, ...data.clock, ...data.leave, ...data.resign]);
                 const c = { pending: 0, approved: 0, rejected: 0, cancelled: 0, withdrawn: 0, total: all.length };
                 all.forEach(r => {
                     const k = statusOf(r.auditStatus).key;
@@ -858,9 +1014,23 @@
                 }
             };
 
+            const loadTripReimburse = async () => {
+                loading.tripReimburse = true;
+                try {
+                    const { data: res } = await axiosInstance.get('/approval/tripReimburse/list');
+                    data.tripReimburse = (res.code === '200' && Array.isArray(res.data)) ? res.data : [];
+                } catch (e) {
+                    data.tripReimburse = [];
+                } finally {
+                    loading.tripReimburse = false;
+                }
+            };
+
             const onTabChange = (name) => {
                 if (name === 'overtime' && !data.overtime.length) loadOvertime();
                 if (name === 'trip' && !data.trip.length) loadTrips();
+                if (name === 'tripReimburse' && !data.tripReimburse.length) loadTripReimburse();
+                if (name === 'tripReimburse' && !data.trip.length) loadTrips();
                 if (name === 'clock' && !data.clock.length) loadClockRepair();
                 if (name === 'leave' && !data.leave.length) loadLeave();
                 if (name === 'resign' && !data.resign.length) loadResignation();
@@ -869,13 +1039,13 @@
             const showDetail = async (type, row) => {
                 detailType.value = type;
                 detailRow.value = row;
-                const titles = { overtime: '加班申请详情', trip: '出差申请详情', clock: '补卡申请详情', leave: '请假申请详情', resign: '离职申请详情' };
+                const titles = { overtime: '加班申请详情', trip: '出差申请详情', tripReimburse: '出差报销详情', clock: '补卡申请详情', leave: '请假申请详情', resign: '离职申请详情' };
                 detailTitle.value = (titles[type] || '申请详情') + ' #' + row.id;
                 detailRecords.value = [];
                 auditRemark.value = '';
                 auditVisible.value = false;
                 try {
-                    const applyTypeMap = { overtime: 'OVERTIME', trip: 'TRIP', clock: 'CLOCK_REPAIR', leave: 'LEAVE', resign: 'RESIGNATION' };
+                    const applyTypeMap = { overtime: 'OVERTIME', trip: 'TRIP', tripReimburse: 'TRIP_REIMBURSE', clock: 'CLOCK_REPAIR', leave: 'LEAVE', resign: 'RESIGNATION' };
                     const { data: res } = await axiosInstance.get('/approval/records', {
                         params: { applyType: applyTypeMap[type] || 'OVERTIME', applyId: row.id }
                     });
@@ -918,7 +1088,7 @@
 
                 try {
                     const api = action === 'approve' ? '/approval/approve' : '/approval/reject';
-                    const applyTypeMap = { trip: 'TRIP', clock: 'CLOCK_REPAIR', leave: 'LEAVE', resign: 'RESIGNATION' };
+                    const applyTypeMap = { trip: 'TRIP', tripReimburse: 'TRIP_REIMBURSE', clock: 'CLOCK_REPAIR', leave: 'LEAVE', resign: 'RESIGNATION' };
                     const applyType = applyTypeMap[detailType.value] || 'OVERTIME';
                     const body = {
                         applyType: applyType,
@@ -935,6 +1105,7 @@
                         auditVisible.value = false;
                         detailVisible.value = false;
                         if (detailType.value === 'trip') await loadTrips();
+                        else if (detailType.value === 'tripReimburse') { await loadTripReimburse(); await loadTrips(); }
                         else if (detailType.value === 'clock') await loadClockRepair();
                         else if (detailType.value === 'leave') await loadLeave();
                         else if (detailType.value === 'resign') await loadResignation();
@@ -955,6 +1126,7 @@
             onMounted(() => {
                 loadUsers();
                 if (activeTab.value === 'trip') loadTrips();
+                else if (activeTab.value === 'tripReimburse') { loadTripReimburse(); loadTrips(); }
                 else if (activeTab.value === 'clock') loadClockRepair();
                 else if (activeTab.value === 'leave') loadLeave();
                 else if (activeTab.value === 'resign') loadResignation();
@@ -968,9 +1140,9 @@
                 auditVisible, auditRemark, auditForward, auditLoading,
                 isAdminHighest, hasLeaderRole, hasHrRole, currentUserRoleLabel, currentUserRoles,
                 leaveTypeLabel, resignTypeLabel, auditTypeLabel, auditTypeBadgeClass,
-                statusOf, dt, nameOf, rowsOf, counts, actionLabelOf, timelineTypeOf,
-                previewCert,
-                loadOvertime, loadTrips, loadClockRepair, loadLeave, loadResignation, onTabChange,
+                statusOf, tripStatusOf, dt, nameOf, rowsOf, counts, actionLabelOf, timelineTypeOf,
+                fmtFee, countInvoice, parseInvoiceUrls, tripTitleOf, previewCert,
+                loadOvertime, loadTrips, loadTripReimburse, loadClockRepair, loadLeave, loadResignation, onTabChange,
                 showDetail, openAudit, submitAudit
             };
         }

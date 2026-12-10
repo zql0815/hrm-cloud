@@ -58,9 +58,10 @@ public class AttendanceClockLogServiceImpl implements AttendanceClockLogService 
             throw new RuntimeException("今日已请" + approvedLeave.getLeaveType() + "（已审批通过），无需打卡");
         }
 
-        BusinessTripApply approvedTrip = businessTripApplyMapper.selectApprovedByUserAndDate(log.getUserId(), date);
-        if (approvedTrip != null) {
-            throw new RuntimeException("今日在出差（目的地：" + approvedTrip.getDestination() + "），无需打卡");
+        BusinessTripApply activeTrip = businessTripApplyMapper.selectActiveByUserAndDate(log.getUserId(), date);
+        if (activeTrip != null) {
+            String s = "PENDING".equalsIgnoreCase(activeTrip.getAuditStatus()) ? "待审批的" : "已通过的";
+            throw new RuntimeException("今日存在" + s + "出差申请（目的地：" + activeTrip.getDestination() + "），暂无需打卡");
         }
 
         SysUserSchedule userSchedule = sysUserScheduleService.selectByUserAndDate(log.getUserId().intValue(), date);

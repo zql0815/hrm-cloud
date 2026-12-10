@@ -5,7 +5,9 @@ import com.hrm.client.service.BusinessTripApplyService;
 import com.hrm.common.config.GlobalConstant;
 import com.hrm.common.entity.*;
 import com.hrm.common.mapper.BusinessTripApplyMapper;
+import com.hrm.common.mapper.ClockRepairApplyMapper;
 import com.hrm.common.mapper.LeaveApplyMapper;
+import com.hrm.common.mapper.OvertimeApplyMapper;
 import com.hrm.common.mapper.SysDeptMapper;
 import com.hrm.common.mapper.SysRoleMapper;
 import com.hrm.common.mapper.SysUserMapper;
@@ -24,6 +26,8 @@ public class BusinessTripApplyServiceImpl implements BusinessTripApplyService {
     private final BusinessTripApplyMapper mapper;
     private final AttendanceService attendanceService;
     private final LeaveApplyMapper leaveApplyMapper;
+    private final OvertimeApplyMapper overtimeApplyMapper;
+    private final ClockRepairApplyMapper clockRepairApplyMapper;
     private final SysUserMapper userMapper;
     private final SysDeptMapper deptMapper;
     private final SysRoleMapper roleMapper;
@@ -32,6 +36,8 @@ public class BusinessTripApplyServiceImpl implements BusinessTripApplyService {
     public BusinessTripApplyServiceImpl(BusinessTripApplyMapper mapper,
                                        AttendanceService attendanceService,
                                        LeaveApplyMapper leaveApplyMapper,
+                                       OvertimeApplyMapper overtimeApplyMapper,
+                                       ClockRepairApplyMapper clockRepairApplyMapper,
                                        SysUserMapper userMapper,
                                        SysDeptMapper deptMapper,
                                        SysRoleMapper roleMapper,
@@ -39,6 +45,8 @@ public class BusinessTripApplyServiceImpl implements BusinessTripApplyService {
         this.mapper = mapper;
         this.attendanceService = attendanceService;
         this.leaveApplyMapper = leaveApplyMapper;
+        this.overtimeApplyMapper = overtimeApplyMapper;
+        this.clockRepairApplyMapper = clockRepairApplyMapper;
         this.userMapper = userMapper;
         this.deptMapper = deptMapper;
         this.roleMapper = roleMapper;
@@ -189,6 +197,59 @@ public class BusinessTripApplyServiceImpl implements BusinessTripApplyService {
         return mapper.selectByUserId(userId);
     }
 
+    @Override
+    public void archive(Long id) {
+        BusinessTripApply apply = mapper.selectById(id);
+        if (apply == null) throw new RuntimeException("出差申请不存在");
+        if (!"approved".equalsIgnoreCase(apply.getAuditStatus())) {
+            throw new RuntimeException("仅已审批通过的出差可以归档");
+        }
+        if (apply.getArchiveStatus() != null && apply.getArchiveStatus() == 1) {
+            throw new RuntimeException("该出差已归档");
+        }
+        BusinessTripApply update = new BusinessTripApply();
+        update.setId(id);
+        update.setArchiveStatus(1);
+        mapper.update(update);
+    }
+
+    @Override
+    public void autoArchiveEndedTrips() {
+        List<BusinessTripApply> ended = mapper.selectEndedButNotArchived();
+        if (ended == null || ended.isEmpty()) return;
+        for (BusinessTripApply apply : ended) {
+            try {
+                BusinessTripApply update = new BusinessTripApply();
+                update.setId(apply.getId());
+                update.setArchiveStatus(1);
+                mapper.update(update);
+            } catch (Exception ignored) {
+            }
+        }
+    }
+
+    @Override
+    public List<BusinessTripApply> getPendingTripsReminder() {
+        List<BusinessTripApply> all = mapper.selectAll();
+        LocalDateTime threshold = LocalDateTime.now().minusHours(24);
+        return all.stream()
+                .filter(a -> "PENDING".equalsIgnoreCase(a.getAuditStatus()))
+                .filter(a -> a.getCreateTime() != null && a.getCreateTime().isBefore(threshold))
+                .filter(a -> a.getCurrentAuditorId() != null)
+                .toList();
+    }
+
+    @Override
+    public List<BusinessTripApply> getUpcomingTripReminder() {
+        List<BusinessTripApply> all = mapper.selectAll();
+        LocalDateTime now = LocalDateTime.now();
+        LocalDateTime soon = now.plusHours(24);
+        return all.stream()
+                .filter(a -> "approved".equalsIgnoreCase(a.getAuditStatus()))
+                .filter(a -> a.getStartTime() != null && !a.getStartTime().isBefore(now) && a.getStartTime().isBefore(soon))
+                .toList();
+    }
+
     private void triggerRecalcIfStatusChanged(BusinessTripApply before, BusinessTripApply after) {
         if (before == null || after == null) return;
         String oldStatus = before.getAuditStatus();
@@ -237,6 +298,24 @@ public class BusinessTripApplyServiceImpl implements BusinessTripApplyService {
             String statusText = "PENDING".equalsIgnoreCase(conflict.getAuditStatus()) ? "待审批" : "已通过";
             throw new RuntimeException("出差时间与您已存在的" + statusText + "请假申请冲突（"
                     + conflict.getStartTime().toLocalDate() + " ~ " + conflict.getEndTime().toLocalDate() + "）");
+        }
+
+        List<OvertimeApply> overtimeConflicts = overtimeApplyMapper.selectOverlapByUserAndRange(
+                apply.getUserId().intValue(), apply.getStartTime(), apply.getEndTime(), null);
+        if (overtimeConflicts != null && !overtimeConflicts.isEmpty()) {
+            OvertimeApply conflict = overtimeConflicts.get(0);
+            String statusText = "PENDING".equalsIgnoreCase(conflict.getAuditStatus()) ? "待审批" : "已通过";
+            throw new RuntimeException("出差时间与您已存在的" + statusText + "加班申请冲突（"
+                    + conflict.getStartTime().toLocalDate() + " ~ " + conflict.getEndTime().toLocalDate() + "）");
+        }
+
+        List<ClockRepairApply> repairConflicts = clockRepairApplyMapper.selectOverlapByUserAndRange(
+                apply.getUserId(), apply.getStartTime(), apply.getEndTime(), null);
+        if (repairConflicts != null && !repairConflicts.isEmpty()) {
+            ClockRepairApply conflict = repairConflicts.get(0);
+            String statusText = "PENDING".equalsIgnoreCase(conflict.getAuditStatus()) ? "待审批" : "已通过";
+            throw new RuntimeException("出差时间与您已存在的" + statusText + "补卡申请冲突（"
+                    + conflict.getTargetClockTime().toLocalDate() + " " + conflict.getTargetClockTime().toLocalTime() + "）");
         }
     }
 }

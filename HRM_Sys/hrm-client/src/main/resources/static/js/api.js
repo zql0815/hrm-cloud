@@ -306,6 +306,25 @@
         return http.delete('/resignationApply/' + id);
     }
 
+    function reimburseSubmit(reimburse) {
+        return http.post('/reimburse/trip/submit', reimburse);
+    }
+    function reimburseMine(userId) {
+        return http.get('/reimburse/trip/mine', { params: { userId: userId } });
+    }
+    function reimburseDetail(id) {
+        return http.get('/reimburse/trip/' + id);
+    }
+    function reimburseEdit(reimburse) {
+        return http.put('/reimburse/trip/edit', reimburse);
+    }
+    function reimburseDelete(id) {
+        return http.delete('/reimburse/trip/' + id);
+    }
+    function reimburseAll() {
+        return http.get('/reimburse/trip/all');
+    }
+
     window.API = {
         TOKEN_KEY: TOKEN_KEY,
         http: http,
@@ -368,6 +387,12 @@
         resignationApply: resignationApply,
         resignationReedit: resignationReedit,
         resignationDelete: resignationDelete,
+        reimburseSubmit: reimburseSubmit,
+        reimburseMine: reimburseMine,
+        reimburseDetail: reimburseDetail,
+        reimburseEdit: reimburseEdit,
+        reimburseDelete: reimburseDelete,
+        reimburseAll: reimburseAll,
         approvalRecords: approvalRecords,
         messageList: messageList,
         messageUnread: messageUnread,

@@ -31,4 +31,10 @@ public interface OvertimeApplyMapper {
     List<OvertimeApply> selectApprovedByUserAndTimeRange(@Param("userId") Integer userId,
                                                          @Param("startTime") LocalDateTime startTime,
                                                          @Param("endTime") LocalDateTime endTime);
+
+    List<OvertimeApply> selectOverlapByUserAndRange(@Param("userId") Integer userId,
+                                                     @Param("startTime") LocalDateTime startTime,
+                                                     @Param("endTime") LocalDateTime endTime,
+                                                     @Param("excludeId") Integer excludeId);
+
 }

@@ -1,0 +1,83 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.hrm.common.mapper.BusinessTripReimburseMapper">
+
+    <resultMap id="BaseResultMap" type="com.hrm.common.entity.BusinessTripReimburse">
+        <id column="id" property="id"/>
+        <result column="trip_apply_id" property="tripApplyId"/>
+        <result column="user_id" property="userId"/>
+        <result column="actual_hotel_fee" property="actualHotelFee"/>
+        <result column="actual_transport_fee" property="actualTransportFee"/>
+        <result column="actual_meal_fee" property="actualMealFee"/>
+        <result column="actual_other_fee" property="actualOtherFee"/>
+        <result column="actual_total_fee" property="actualTotalFee"/>
+        <result column="invoice_urls" property="invoiceUrls"/>
+        <result column="remark" property="remark"/>
+        <result column="current_auditor_id" property="currentAuditorId"/>
+        <result column="audit_level" property="auditLevel"/>
+        <result column="audit_status" property="auditStatus"/>
+        <result column="audit_remark" property="auditRemark"/>
+        <result column="create_time" property="createTime"/>
+        <result column="update_time" property="updateTime"/>
+        <result column="is_deleted" property="isDeleted"/>
+    </resultMap>
+
+    <insert id="insert" parameterType="com.hrm.common.entity.BusinessTripReimburse"
+            useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO business_trip_reimburse
+        (trip_apply_id, user_id, actual_hotel_fee, actual_transport_fee, actual_meal_fee,
+         actual_other_fee, actual_total_fee, invoice_urls, remark,
+         current_auditor_id, audit_level, audit_status, audit_remark, create_time, update_time, is_deleted)
+        VALUES
+        (#{tripApplyId}, #{userId}, #{actualHotelFee}, #{actualTransportFee}, #{actualMealFee},
+         #{actualOtherFee}, #{actualTotalFee}, #{invoiceUrls}, #{remark},
+         #{currentAuditorId}, #{auditLevel}, #{auditStatus}, #{auditRemark}, NOW(), NOW(), 0)
+    </insert>
+
+    <select id="selectById" resultMap="BaseResultMap">
+        SELECT * FROM business_trip_reimburse WHERE id = #{id} AND is_deleted = 0
+    </select>
+
+    <select id="selectByUserId" resultMap="BaseResultMap">
+        SELECT * FROM business_trip_reimburse
+        WHERE user_id = #{userId} AND is_deleted = 0
+        ORDER BY create_time DESC
+    </select>
+
+    <select id="selectByTripApplyId" resultMap="BaseResultMap">
+        SELECT * FROM business_trip_reimburse
+        WHERE trip_apply_id = #{tripApplyId} AND is_deleted = 0
+        LIMIT 1
+    </select>
+
+    <select id="selectAll" resultMap="BaseResultMap">
+        SELECT * FROM business_trip_reimburse
+        WHERE is_deleted = 0
+        ORDER BY create_time DESC
+    </select>
+
+    <update id="update" parameterType="com.hrm.common.entity.BusinessTripReimburse">
+        UPDATE business_trip_reimburse
+        <set>
+            <if test="actualHotelFee != null">actual_hotel_fee = #{actualHotelFee},</if>
+            <if test="actualTransportFee != null">actual_transport_fee = #{actualTransportFee},</if>
+            <if test="actualMealFee != null">actual_meal_fee = #{actualMealFee},</if>
+            <if test="actualOtherFee != null">actual_other_fee = #{actualOtherFee},</if>
+            <if test="actualTotalFee != null">actual_total_fee = #{actualTotalFee},</if>
+            <if test="invoiceUrls != null">invoice_urls = #{invoiceUrls},</if>
+            <if test="remark != null">remark = #{remark},</if>
+            <if test="currentAuditorId != null">current_auditor_id = #{currentAuditorId},</if>
+            <if test="auditLevel != null">audit_level = #{auditLevel},</if>
+            <if test="auditStatus != null">audit_status = #{auditStatus},</if>
+            <if test="auditRemark != null">audit_remark = #{auditRemark},</if>
+            update_time = NOW()
+        </set>
+        WHERE id = #{id}
+    </update>
+
+    <update id="deleteById">
+        UPDATE business_trip_reimburse SET is_deleted = 1, update_time = NOW() WHERE id = #{id}
+    </update>
+
+</mapper>

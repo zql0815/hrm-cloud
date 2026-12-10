@@ -26,6 +26,7 @@ public class AdminApprovalController {
 
     private final OvertimeApplyMapper overtimeMapper;
     private final BusinessTripApplyMapper tripMapper;
+    private final BusinessTripReimburseMapper reimburseMapper;
     private final ClockRepairApplyMapper clockMapper;
     private final LeaveApplyMapper leaveMapper;
     private final ResignationApplyMapper resignationMapper;
@@ -38,6 +39,7 @@ public class AdminApprovalController {
 
     public AdminApprovalController(OvertimeApplyMapper overtimeMapper,
                                    BusinessTripApplyMapper tripMapper,
+                                   BusinessTripReimburseMapper reimburseMapper,
                                    ClockRepairApplyMapper clockMapper,
                                    LeaveApplyMapper leaveMapper,
                                    ResignationApplyMapper resignationMapper,
@@ -49,6 +51,7 @@ public class AdminApprovalController {
                                    RestTemplate restTemplate) {
         this.overtimeMapper = overtimeMapper;
         this.tripMapper = tripMapper;
+        this.reimburseMapper = reimburseMapper;
         this.clockMapper = clockMapper;
         this.leaveMapper = leaveMapper;
         this.resignationMapper = resignationMapper;
@@ -58,6 +61,11 @@ public class AdminApprovalController {
         this.deptMapper = deptMapper;
         this.userMapper = userMapper;
         this.restTemplate = restTemplate;
+    }
+
+    @GetMapping("/tripReimburse/list")
+    public ResponseResult<List<BusinessTripReimburse>> listTripReimburse() {
+        return ResponseResult.success(reimburseMapper.selectAll());
     }
 
     @GetMapping("/records")
@@ -154,6 +162,7 @@ public class AdminApprovalController {
         switch (applyType.toUpperCase()) {
             case "OVERTIME": return "加班";
             case "TRIP": return "出差";
+            case "TRIP_REIMBURSE": return "出差报销";
             case "LEAVE": return "请假";
             case "CLOCK_REPAIR": return "补卡";
             case "RESIGNATION": return "离职";
@@ -412,6 +421,27 @@ public class AdminApprovalController {
                 resignationMapper.update(r);
                 break;
             }
+            case "TRIP_REIMBURSE": {
+                BusinessTripReimburse r = new BusinessTripReimburse();
+                r.setId(h.id);
+                r.setAuditStatus(status);
+                r.setCurrentAuditorId(currentAuditorId);
+                r.setAuditLevel(auditLevel);
+                reimburseMapper.update(r);
+                if (h.tripApplyId != null) {
+                    BusinessTripApply t = new BusinessTripApply();
+                    t.setId(h.tripApplyId);
+                    if ("approved".equalsIgnoreCase(status)) {
+                        t.setReimburseStatus("已报销");
+                    } else if ("rejected".equalsIgnoreCase(status)) {
+                        t.setReimburseStatus("已驳回");
+                    } else if ("pending".equalsIgnoreCase(status)) {
+                        t.setReimburseStatus("审批中");
+                    }
+                    tripMapper.update(t);
+                }
+                break;
+            }
         }
     }
 
@@ -484,6 +514,19 @@ public class AdminApprovalController {
                 h.auditLevel = r.getAuditLevel();
                 return h;
             }
+            case "TRIP_REIMBURSE": {
+                BusinessTripReimburse r = reimburseMapper.selectById(applyId);
+                if (r == null) return null;
+                ApplyHolder h = new ApplyHolder();
+                h.type = "TRIP_REIMBURSE";
+                h.id = applyId;
+                h.userId = r.getUserId();
+                h.auditStatus = r.getAuditStatus();
+                h.currentAuditorId = r.getCurrentAuditorId();
+                h.auditLevel = r.getAuditLevel();
+                h.tripApplyId = r.getTripApplyId();
+                return h;
+            }
             default: return null;
         }
     }
@@ -495,6 +538,7 @@ public class AdminApprovalController {
         String auditStatus;
         Long currentAuditorId;
         Integer auditLevel;
+        Long tripApplyId;
         LocalDateTime targetClockTime;
         LocalDateTime startTime;
         LocalDateTime endTime;

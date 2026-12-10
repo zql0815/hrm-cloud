@@ -16,4 +16,12 @@ public interface BusinessTripApplyService {
     void deleteById(Long id);
 
     List<BusinessTripApply> getMine(Long userId);
+
+    void archive(Long id);
+
+    void autoArchiveEndedTrips();
+
+    List<BusinessTripApply> getPendingTripsReminder();
+
+    List<BusinessTripApply> getUpcomingTripReminder();
 }

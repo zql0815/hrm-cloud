@@ -27,6 +27,8 @@ public class BusinessTripApply {
     private Long currentAuditorId;//当前待审批人ID
     private Integer auditLevel;//当前走到第几级节点
     private String auditStatus;//审批状态
+    private Integer archiveStatus;//归档状态（0未归档，1已归档）
+    private String reimburseStatus;//报销状态（未提交/审批中/已报销/已驳回）
     @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
     private LocalDateTime createTime;//创建时间
     @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")

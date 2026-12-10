@@ -21,6 +21,8 @@
         <result column="current_auditor_id" property="currentAuditorId"/>
         <result column="audit_level" property="auditLevel"/>
         <result column="audit_status" property="auditStatus"/>
+        <result column="archive_status" property="archiveStatus"/>
+        <result column="reimburse_status" property="reimburseStatus"/>
         <result column="create_time" property="createTime"/>
         <result column="update_time" property="updateTime"/>
         <result column="is_deleted" property="isDeleted"/>
@@ -30,6 +32,7 @@
         id, user_id, title, destination, transport_type, start_time, end_time,
         total_day, reason, hotel_fee, transport_fee, total_fee,
         template_id, current_node_id, current_auditor_id, audit_level, audit_status,
+        archive_status, reimburse_status,
         create_time, update_time, is_deleted
     </sql>
 
@@ -38,11 +41,13 @@
         insert into business_trip_apply
         (user_id, title, destination, transport_type, start_time, end_time,
          total_day, reason, hotel_fee, transport_fee, total_fee,
-         template_id, current_node_id, current_auditor_id, audit_level, audit_status)
+         template_id, current_node_id, current_auditor_id, audit_level, audit_status,
+         archive_status, reimburse_status)
         values
         (#{userId}, #{title}, #{destination}, #{transportType}, #{startTime}, #{endTime},
          #{totalDay}, #{reason}, #{hotelFee}, #{transportFee}, #{totalFee},
-         #{templateId}, #{currentNodeId}, #{currentAuditorId}, #{auditLevel}, #{auditStatus})
+         #{templateId}, #{currentNodeId}, #{currentAuditorId}, #{auditLevel}, #{auditStatus},
+         0, '未提交')
     </insert>
 
     <select id="selectById" resultMap="BaseResultMap">
@@ -81,6 +86,8 @@
             <if test="currentAuditorId != null">current_auditor_id = #{currentAuditorId},</if>
             <if test="auditLevel != null">audit_level = #{auditLevel},</if>
             <if test="auditStatus != null">audit_status = #{auditStatus},</if>
+            <if test="archiveStatus != null">archive_status = #{archiveStatus},</if>
+            <if test="reimburseStatus != null">reimburse_status = #{reimburseStatus},</if>
         </set>
         where id = #{id}
     </update>
@@ -109,6 +116,16 @@
         LIMIT 1
     </select>
 
+    <select id="selectActiveByUserAndDate" resultMap="BaseResultMap">
+        SELECT * FROM business_trip_apply
+        WHERE user_id = #{userId}
+          AND audit_status IN ('PENDING', 'approved')
+          AND is_deleted = 0
+          AND DATE(start_time) &lt;= #{date}
+          AND DATE(end_time) &gt;= #{date}
+        LIMIT 1
+    </select>
+
     <select id="selectOverlapByUserAndRange" resultMap="BaseResultMap">
         SELECT * FROM business_trip_apply
         WHERE user_id = #{userId}
@@ -117,6 +134,15 @@
           AND start_time &lt;= #{endTime}
           AND end_time &gt;= #{startTime}
           <if test="excludeId != null">AND id != #{excludeId}</if>
+    </select>
+
+    <select id="selectEndedButNotArchived" resultMap="BaseResultMap">
+        SELECT * FROM business_trip_apply
+        WHERE is_deleted = 0
+          AND audit_status = 'approved'
+          AND end_time &lt; NOW()
+          AND (archive_status IS NULL OR archive_status = 0)
+        ORDER BY end_time DESC
     </select>
 
 </mapper>

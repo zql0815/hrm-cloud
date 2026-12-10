@@ -3,7 +3,9 @@ package com.hrm.admin.controller;
 import com.hrm.admin.util.AdminDataScope;
 import com.hrm.common.dto.ResponseResult;
 import com.hrm.common.entity.BusinessTripApply;
+import com.hrm.common.entity.BusinessTripReimburse;
 import com.hrm.common.mapper.BusinessTripApplyMapper;
+import com.hrm.common.mapper.BusinessTripReimburseMapper;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -13,10 +15,14 @@ import java.util.List;
 public class AdminBusinessTripApplyController {
 
     private final BusinessTripApplyMapper mapper;
+    private final BusinessTripReimburseMapper reimburseMapper;
     private final AdminDataScope scope;
 
-    public AdminBusinessTripApplyController(BusinessTripApplyMapper mapper, AdminDataScope scope) {
+    public AdminBusinessTripApplyController(BusinessTripApplyMapper mapper,
+                                            BusinessTripReimburseMapper reimburseMapper,
+                                            AdminDataScope scope) {
         this.mapper = mapper;
+        this.reimburseMapper = reimburseMapper;
         this.scope = scope;
     }
 
@@ -32,5 +38,15 @@ public class AdminBusinessTripApplyController {
     @GetMapping("/{id}")
     public ResponseResult<BusinessTripApply> getById(@PathVariable Long id) {
         return ResponseResult.success(mapper.selectById(id));
+    }
+
+    @GetMapping("/reimburse/list")
+    public ResponseResult<List<BusinessTripReimburse>> listReimburse() {
+        return ResponseResult.success(reimburseMapper.selectAll());
+    }
+
+    @GetMapping("/reimburse/{id}")
+    public ResponseResult<BusinessTripReimburse> getReimburse(@PathVariable Long id) {
+        return ResponseResult.success(reimburseMapper.selectById(id));
     }
 }

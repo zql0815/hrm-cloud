@@ -25,4 +25,12 @@
         </foreach>
     </insert>
 
+    <insert id="insertSingle">
+        INSERT IGNORE INTO sys_role_menu (role_id, menu_id) VALUES (#{roleId}, #{menuId})
+    </insert>
+
+    <select id="existsByRoleAndMenu" resultType="boolean">
+        SELECT COUNT(1) > 0 FROM sys_role_menu WHERE role_id = #{roleId} AND menu_id = #{menuId}
+    </select>
+
 </mapper>

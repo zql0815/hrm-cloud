@@ -221,11 +221,13 @@
             const APPROVAL_TAB_MAP = {
                 '/approval/overtime': 'overtime',
                 '/approval/trip': 'trip',
+                '/approval/tripReimburse': 'tripReimburse',
                 '/approval/leave': 'leave',
                 '/approval/clockRepair': 'clock',
                 '/approval/resignation': 'resign',
                 '/admin/overtime': 'overtime',
                 '/admin/trip': 'trip',
+                '/admin/tripReimburse': 'tripReimburse',
                 '/admin/leave': 'leave',
                 '/admin/clock': 'clock',
                 '/admin/resignation': 'resign',
@@ -269,6 +271,7 @@
                     if (name.includes('请假')) return '/pages/emp/approval.html?tab=leave';
                     if (name.includes('加班')) return '/pages/emp/approval.html?tab=overtime';
                     if (name.includes('出差')) return '/pages/emp/approval.html?tab=trip';
+                    if (name.includes('报销')) return '/pages/emp/approval.html?tab=tripReimburse';
                     if (name.includes('补卡')) return '/pages/emp/approval.html?tab=clock';
                 }
                 return '';

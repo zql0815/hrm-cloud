@@ -36,4 +36,13 @@
         AND is_deleted = 0 ORDER BY sort ASC
     </select>
 
+    <select id="selectByNameAndParent" resultMap="BaseResultMap">
+        SELECT * FROM sys_menu WHERE menu_name = #{menuName} AND parent_id = #{parentId} AND is_deleted = 0 LIMIT 1
+    </select>
+
+    <insert id="insert" parameterType="com.hrm.common.entity.SysMenu" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO sys_menu (parent_id, menu_name, menu_type, path, component, perms, icon, sort, visible, status, create_time, update_time, is_deleted)
+        VALUES (#{parentId}, #{menuName}, #{menuType}, #{path}, #{component}, #{perms}, #{icon}, #{sort}, #{visible}, #{status}, NOW(), NOW(), 0)
+    </insert>
+
 </mapper>

@@ -71,4 +71,14 @@
         LIMIT 1
     </select>
 
+    <select id="selectOverlapByUserAndRange" resultMap="BaseResultMap">
+        SELECT * FROM clock_repair_apply
+        WHERE user_id = #{userId}
+          AND is_deleted = 0
+          AND audit_status IN ('PENDING', 'approved')
+          AND target_clock_time &gt;= #{startTime}
+          AND target_clock_time &lt;= #{endTime}
+          <if test="excludeId != null">AND id != #{excludeId}</if>
+    </select>
+
 </mapper>

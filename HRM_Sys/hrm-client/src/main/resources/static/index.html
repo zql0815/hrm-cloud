@@ -396,6 +396,8 @@
                                         style="margin-left:6px" @click="cancelOvertime(row)">撤回</button>
                                 <button class="pill" v-if="row.cancelable && applyTab === 'trip'"
                                         style="margin-left:6px" @click="cancelTrip(row)">撤回</button>
+                                <button class="pill solid" v-if="applyTab === 'trip' && row.st && (row.st.code === 'pass' || row.st.code === 'done')"
+                                        style="margin-left:6px;background:#1565C0;color:#fff" @click="openReimburse(row)">报销</button>
                                 <button class="pill" v-if="row.cancelable && applyTab === 'leave'"
                                         style="margin-left:6px" @click="cancelLeave(row)">撤回</button>
                                 <button class="pill" v-if="row.cancelable && applyTab === 'resignation'"
@@ -825,6 +827,48 @@
                             </div>
                         </template>
 
+                        <!-- 出差报销 -->
+                        <template v-else-if="drawer.type === 'reimburse'">
+                            <div class="field full" style="background:#FFF8E1;border-radius:10px;padding:12px 16px;margin-bottom:12px">
+                                <b style="color:#E65100">关联出差</b>
+                                <small style="color:#666;margin-left:8px">此报销单已自动关联该出差申请</small>
+                            </div>
+                            <div class="field">
+                                <label>实际住宿费（元）</label>
+                                <input type="number" v-model="form.actualHotelFee" placeholder="如：1200">
+                            </div>
+                            <div class="field">
+                                <label>实际交通费（元）</label>
+                                <input type="number" v-model="form.actualTransportFee" placeholder="如：800">
+                            </div>
+                            <div class="field">
+                                <label>实际餐饮费（元）</label>
+                                <input type="number" v-model="form.actualMealFee" placeholder="如：500">
+                            </div>
+                            <div class="field">
+                                <label>其他费用（元）</label>
+                                <input type="number" v-model="form.actualOtherFee" placeholder="如：办公用品、打车等">
+                            </div>
+                            <div class="field">
+                                <label>实际总费用（元）</label>
+                                <input type="text" readonly :value="(Number(form.actualHotelFee||0)+Number(form.actualTransportFee||0)+Number(form.actualMealFee||0)+Number(form.actualOtherFee||0)).toFixed(2)">
+                            </div>
+                            <div class="field full">
+                                <label>发票 <span style="color:#999;font-weight:normal;font-size:12px">（支持多张，JPG/PNG，单张 ≤5MB）</span></label>
+                                <div v-if="form.invoiceUrls && form.invoiceUrls.length" style="display:flex;flex-wrap:wrap;gap:10px;margin-bottom:8px">
+                                    <div v-for="(url, idx) in form.invoiceUrls" :key="idx" style="position:relative">
+                                        <img :src="url" style="width:72px;height:72px;object-fit:cover;border-radius:8px;border:1px solid #eee">
+                                        <button type="button" @click="removeInvoice(idx)" style="position:absolute;top:-6px;right:-6px;width:20px;height:20px;border-radius:50%;background:#ff4d4f;color:#fff;border:none;font-size:12px;cursor:pointer">×</button>
+                                    </div>
+                                </div>
+                                <input type="file" accept="image/*" multiple @change="onInvoiceUpload">
+                            </div>
+                            <div class="field full">
+                                <label>备注说明</label>
+                                <textarea v-model="form.remark" placeholder="如有特殊情况请说明，例如超标原因、额外开支说明等"></textarea>
+                            </div>
+                        </template>
+
                         <!-- 请假 -->
                         <template v-else-if="drawer.type === 'leave' || drawer.type === 'reedit_leave'">
                             <div class="field">
@@ -904,7 +948,7 @@
                             </div>
                         </template>
 
-                        <div class="field full">
+                        <div class="field full" v-if="drawer.type !== 'reimburse'">
                             <label>{{ (drawer.type === 'leave' || drawer.type === 'reedit_leave') ? '请假原因' : ((drawer.type === 'repair' || drawer.type === 'reedit_repair') ? '补卡原因' : ((drawer.type === 'resignation' || drawer.type === 'reedit_resignation') ? '离职原因' : ((drawer.type === 'trip' || drawer.type === 'reedit_trip') ? '出差事由' : '加班原因'))) }}</label>
                             <textarea v-model="form.reason" placeholder="简要说明事由，便于审批人判断"></textarea>
                         </div>
