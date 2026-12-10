@@ -855,13 +855,29 @@
                             </div>
                             <div class="field full">
                                 <label>发票 <span style="color:#999;font-weight:normal;font-size:12px">（支持多张，JPG/PNG，单张 ≤5MB）</span></label>
-                                <div v-if="form.invoiceUrls && form.invoiceUrls.length" style="display:flex;flex-wrap:wrap;gap:10px;margin-bottom:8px">
-                                    <div v-for="(url, idx) in form.invoiceUrls" :key="idx" style="position:relative">
-                                        <img :src="url" style="width:72px;height:72px;object-fit:cover;border-radius:8px;border:1px solid #eee">
-                                        <button type="button" @click="removeInvoice(idx)" style="position:absolute;top:-6px;right:-6px;width:20px;height:20px;border-radius:50%;background:#ff4d4f;color:#fff;border:none;font-size:12px;cursor:pointer">×</button>
+
+                                <div style="border:2px dashed #d9d9d9;border-radius:10px;background:#fafafa;padding:12px;transition:all .2s" onmouseover="this.style.borderColor='#4096ff'" onmouseout="this.style.borderColor='#d9d9d9'">
+                                    <div v-if="form.invoices && form.invoices.length">
+                                        <div v-for="(inv, idx) in form.invoices" :key="idx" style="display:flex;align-items:center;gap:12px;padding:10px 12px;background:#fff;border:1px solid #eee;border-radius:8px;margin-bottom:8px">
+                                            <img :src="inv.url" :title="inv.name" style="width:56px;height:56px;object-fit:cover;border-radius:6px;border:1px solid #e8e8e8;flex-shrink:0;cursor:pointer" @click="previewCert(inv.url)">
+                                            <div style="flex:1;min-width:0">
+                                                <div style="font-size:13px;font-weight:500;color:#333;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{ inv.name }}</div>
+                                                <div style="font-size:12px;color:#999;margin-top:2px">{{ fmtSize(inv.size) }}</div>
+                                            </div>
+                                            <button type="button" @click="removeInvoice(idx)" style="flex-shrink:0;border:none;background:transparent;color:#ff4d4f;font-size:12px;cursor:pointer;padding:4px 8px;border-radius:4px" onmouseover="this.style.background='#fff1f0'" onmouseout="this.style.background='transparent'">移除</button>
+                                        </div>
+                                        <label for="invoice-file-input" style="display:flex;align-items:center;justify-content:center;gap:6px;padding:10px;border:1px dashed #d9d9d9;border-radius:8px;cursor:pointer;background:#fff;transition:all .2s;margin-top:4px" onmouseover="this.style.borderColor='#4096ff';this.style.background='#f0f7ff'" onmouseout="this.style.borderColor='#d9d9d9';this.style.background='#fff'">
+                                            <span style="color:#4096ff;font-size:18px;font-weight:300;line-height:1">+</span>
+                                            <span style="font-size:12px;color:#666">继续添加发票（已选 {{ form.invoices.length }} 张）</span>
+                                        </label>
                                     </div>
+                                    <label v-else for="invoice-file-input" style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:22px 16px;cursor:pointer;transition:all .2s" onmouseover="this.style.transform='scale(1.01)'" onmouseout="this.style.transform='scale(1)'">
+                                        <div style="width:36px;height:36px;border-radius:50%;background:#e6f4ff;display:flex;align-items:center;justify-content:center;color:#4096ff;font-size:22px;font-weight:300">+</div>
+                                        <div style="font-size:13px;font-weight:500;color:#333">点击选择发票图片</div>
+                                        <div style="font-size:11px;color:#999">支持 JPG/PNG，单张 ≤5MB，可多选</div>
+                                    </label>
                                 </div>
-                                <input type="file" accept="image/*" multiple @change="onInvoiceUpload">
+                                <input id="invoice-file-input" ref="invoiceInput" type="file" accept="image/*" multiple @change="onInvoiceUpload" style="display:none">
                             </div>
                             <div class="field full">
                                 <label>备注说明</label>

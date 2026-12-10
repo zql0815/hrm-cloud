@@ -1609,7 +1609,7 @@ if (!ghost || !cv) { done(); return; }
                     resignType: '主动辞职', applyDate: initApplyDate, expectLeaveDate: initExpectDate,
                     tripApplyId: 0,
                     actualHotelFee: '', actualTransportFee: '', actualMealFee: '', actualOtherFee: '',
-                    invoiceUrls: [], remark: ''
+                    invoices: [], remark: ''
                 };
                 this.drawer = { type: type, title: m.title, sub: m.sub };
                 if (type === 'overtime' || type === 'reedit_overtime' || type === 'trip' || type === 'reedit_trip' || type === 'leave' || type === 'reedit_leave') {
@@ -1819,7 +1819,7 @@ if (!ghost || !cv) { done(); return; }
                 var self = this;
                 var files = evt.target.files;
                 if (!files || !files.length) return;
-                if (!this.form.invoiceUrls) this.form.invoiceUrls = [];
+                if (!this.form.invoices) this.form.invoices = [];
                 var pending = files.length;
                 var okCount = 0;
                 for (var i = 0; i < files.length; i++) {
@@ -1828,7 +1828,7 @@ if (!ghost || !cv) { done(); return; }
                         if (file.size > 5 * 1024 * 1024) { self.toast('单张发票不能超过 5MB', 'err'); pending--; return; }
                         var reader = new FileReader();
                         reader.onload = function (e) {
-                            self.form.invoiceUrls.push(e.target.result);
+                            self.form.invoices.push({ name: file.name, size: file.size, url: e.target.result });
                             okCount++;
                             pending--;
                             if (pending === 0 && okCount > 0) self.toast('已添加 ' + okCount + ' 张发票', 'ok');
@@ -1839,7 +1839,12 @@ if (!ghost || !cv) { done(); return; }
                 evt.target.value = '';
             },
             removeInvoice: function (idx) {
-                this.form.invoiceUrls.splice(idx, 1);
+                this.form.invoices.splice(idx, 1);
+            },
+            fmtSize: function (bytes) {
+                if (bytes < 1024) return bytes + ' B';
+                if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+                return (bytes / 1024 / 1024).toFixed(2) + ' MB';
             },
             openReimburse: function (row) {
                 var raw = row.raw || row;
@@ -1867,7 +1872,7 @@ if (!ghost || !cv) { done(); return; }
                     tripApplyId: raw.id,
                     actualHotelFee: '', actualTransportFee: '',
                     actualMealFee: '', actualOtherFee: '',
-                    invoiceUrls: [], remark: ''
+                    invoices: [], remark: ''
                 };
                 this.drawer = { type: 'reimburse', title: '出差报销', sub: '目的地：' + (raw.destination || '') + ' · ' + fmtDT(raw.startTime) + ' ~ ' + fmtDT(raw.endTime) };
             },
@@ -1991,7 +1996,7 @@ if (!ghost || !cv) { done(); return; }
                     call = this.form.id ? API.resignationReedit(payload) : API.resignationApply(payload);
                 } else if (type === 'reimburse') {
                     if (!f.tripApplyId) { this.toast('缺少关联的出差申请', 'err'); return; }
-                    var invList = f.invoiceUrls || [];
+                    var invList = (f.invoices || []).map(function (x) { return x.url; });
                     if (invList.length === 0) { this.toast('请至少上传一张发票', 'err'); return; }
                     payload = {
                         tripApplyId: Number(f.tripApplyId),
