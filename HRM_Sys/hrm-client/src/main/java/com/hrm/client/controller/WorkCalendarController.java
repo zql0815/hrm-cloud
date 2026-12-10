@@ -41,9 +41,10 @@ public class WorkCalendarController {
 
     /**
      * 员工端只读"已发布"的排班：
-     * 1. 优先取本部门本月的发布快照；
-     * 2. 本部门没发布过则取全公司快照；
-     * 3. 都没有（历史数据/还没发布过）再回落到原始日历表，保证老数据照常显示。
+     * 1. 本部门本月的发布快照优先（快照里已含全公司记录）；
+     * 2. 本部门没发布过，直接读生效日历表（全公司记录 deptId=0 + 本部门记录，部门优先）。
+     * 注意：不能用全公司快照兜底——那份快照只含 deptId=0 的记录，
+     * 会把本部门的调休/放假整体抹掉，员工端就会把这些天当成普通工作日。
      */
     @GetMapping("/month")
     public ResponseResult<List<SysWorkCalendar>> month(@RequestParam String yearMonth,
@@ -53,9 +54,6 @@ public class WorkCalendarController {
         String month = ym.toString();
 
         SysWorkCalendarPublish publish = sysWorkCalendarPublishMapper.selectByMonthAndDept(month, deptId);
-        if (publish == null && deptId != null && deptId != 0L) {
-            publish = sysWorkCalendarPublishMapper.selectByMonthAndDept(month, 0L);
-        }
         if (publish != null && publish.getSnapshot() != null && !publish.getSnapshot().isBlank()) {
             return ResponseResult.success(WorkCalendarSnapshot.fromJson(publish.getSnapshot()));
         }

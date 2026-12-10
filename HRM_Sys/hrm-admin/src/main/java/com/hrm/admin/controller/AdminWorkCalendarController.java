@@ -191,6 +191,7 @@ public class AdminWorkCalendarController {
         } else {
             sysWorkCalendarMapper.insert(calendar);
         }
+        refreshPublish(calendar.getCalendarDate().toString().substring(0, 7), deptId);
         return ResponseResult.success(null);
     }
 
@@ -204,7 +205,41 @@ public class AdminWorkCalendarController {
             return ResponseResult.failure("无权操作该部门日历");
         }
         sysWorkCalendarMapper.deleteByDateAndDept(LocalDate.parse(date), targetDeptId);
+        refreshPublish(date.substring(0, 7), targetDeptId);
         return ResponseResult.success(null);
+    }
+
+    /**
+     * 日历改动后同步已发布的快照：
+     * 该月只要发布过，就把受影响范围的快照按当前生效日历重建一遍，
+     * 员工端不会还看到改动前的旧排班（如"冬游"改了但员工端仍是工作日）。
+     * - 改的是部门记录：只重建该部门的快照；
+     * - 改的是全公司记录（deptId=0）：各部门快照里都含全公司记录，全部重建。
+     */
+    private void refreshPublish(String yearMonth, Long changedDeptId) {
+        List<SysWorkCalendarPublish> published = sysWorkCalendarPublishMapper.selectByMonth(yearMonth);
+        if (published == null || published.isEmpty()) {
+            return;
+        }
+        YearMonth ym = YearMonth.parse(yearMonth);
+        for (SysWorkCalendarPublish p : published) {
+            if (p.getDeptId() == null) {
+                continue;
+            }
+            boolean global = changedDeptId == null || changedDeptId == 0L;
+            if (!global && !changedDeptId.equals(p.getDeptId())) {
+                continue;
+            }
+            List<SysWorkCalendar> effective = sysWorkCalendarMapper.selectEffectiveByMonth(
+                    ym.atDay(1), ym.atEndOfMonth(), p.getDeptId());
+            SysWorkCalendarPublish update = new SysWorkCalendarPublish();
+            update.setCalendarMonth(yearMonth);
+            update.setDeptId(p.getDeptId());
+            update.setSnapshot(WorkCalendarSnapshot.toJson(effective));
+            update.setPublishBy(p.getPublishBy() == null || p.getPublishBy().isBlank()
+                    ? "系统自动同步" : p.getPublishBy());
+            sysWorkCalendarPublishMapper.update(update);
+        }
     }
 
     /**

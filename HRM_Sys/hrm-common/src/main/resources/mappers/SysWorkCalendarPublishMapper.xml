@@ -20,6 +20,13 @@
         LIMIT 1
     </select>
 
+    <select id="selectByMonth" resultMap="publishMap">
+        SELECT id, calendar_month, dept_id, snapshot, publish_by, publish_time
+        FROM sys_work_calendar_publish
+        WHERE calendar_month = #{calendarMonth}
+        ORDER BY dept_id
+    </select>
+
     <insert id="insert" parameterType="com.hrm.common.entity.SysWorkCalendarPublish"
             useGeneratedKeys="true" keyProperty="id">
         INSERT INTO sys_work_calendar_publish (calendar_month, dept_id, snapshot, publish_by, publish_time)
