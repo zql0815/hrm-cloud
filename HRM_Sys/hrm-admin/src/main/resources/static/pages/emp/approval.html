@@ -695,12 +695,12 @@
         </div>
 
         <div class="ad-field">
-            <div class="ad-field-label">审批意见 <span class="ad-field-opt">（驳回必填）</span></div>
+            <div class="ad-field-label">审批意见 <span class="ad-field-opt">{{ detailType === 'resign' ? '（可选）' : (auditActionLabel + '必填' + '）') }}</span></div>
             <el-input
                 v-model="auditRemark"
                 type="textarea"
                 :rows="3"
-                placeholder="驳回时必须填写理由..."
+                :placeholder="detailType === 'resign' ? '可填写交接要求或注意事项（选填）' : (auditActionLabel + '时必须填写理由...')"
                 maxlength="200"
                 show-word-limit
                 resize="none" />
@@ -786,6 +786,7 @@
             const auditRemark = ref('');
             const auditForward = ref(false);
             const auditLoading = ref(false);
+            const auditActionLabel = computed(() => '审批');
 
             const actionLabelOf = (a) => ({
                 SUBMIT: '提交', PASS: '通过', REJECT: '驳回',
@@ -1069,6 +1070,10 @@
             const submitAudit = async (action) => {
                 if (!detailRow.value) return;
                 if (action === 'reject') {
+                    if (detailType.value === 'resign') {
+                        ElementPlus.ElMessage.warning('离职申请不支持驳回，请直接审批通过并配合工作交接');
+                        return;
+                    }
                     if (auditForward.value) {
                         ElementPlus.ElMessageBox.confirm(
                             '驳回操作不支持流转，已自动关闭流转开关，请填写审批意见后再提交。',
@@ -1143,7 +1148,7 @@
                 activeTab, statusFilter, keyword, loading, data,
                 detailVisible, detailTitle, detailRow, detailType, detailRecords,
                 detailIsPending, isCurrentUserAuditor,
-                auditVisible, auditRemark, auditForward, auditLoading,
+                auditVisible, auditRemark, auditForward, auditLoading, auditActionLabel,
                 isAdminHighest, hasLeaderRole, hasHrRole, currentUserRoleLabel, currentUserRoles,
                 leaveTypeLabel, resignTypeLabel, auditTypeLabel, auditTypeBadgeClass,
                 statusOf, tripStatusOf, dt, nameOf, rowsOf, counts, actionLabelOf, timelineTypeOf,
