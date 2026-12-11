@@ -4,10 +4,10 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>HRM · 员工门户</title>
-    <link rel="stylesheet" href="/css/portal.css?v=20261212w">
+    <link rel="stylesheet" href="/css/portal.css?v=20261212a5">
     <script src="/vendor/vue.global.prod.js"></script>
     <script src="/vendor/axios.min.js"></script>
-    <script src="/js/api.js?v=20261212w"></script>
+    <script src="/js/api.js?v=20261212a5"></script>
 </head>
 <body>
 <div id="app" v-cloak class="introing">
@@ -1084,50 +1084,37 @@
 
     <!-- ==================== 公告弹窗 ==================== -->
     <div class="np-mask" v-if="noticePopup" @click.self="snoozeNotice()">
-        <div class="np-card" :class="{ 'is-urgent': noticePopup.urgent }">
-            <div class="np-line"></div>
+        <div class="np-dialog" :class="{ 'is-urgent': noticePopup.urgent }" role="dialog" aria-modal="true" aria-label="公司公告">
+            <button class="np-x" @click="snoozeNotice()" aria-label="关闭">
+                <svg viewBox="0 0 24 24"><path d="M18 6L6 18M6 6l12 12"/></svg>
+            </button>
             <div class="np-head">
-                <div class="np-badge">
-                    <svg viewBox="0 0 24 24"><path d="M3 11l18-5v12L3 14v-3z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/></svg>
+                <svg class="np-mark" viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M3 11l18-5v12L3 14v-3z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/>
+                </svg>
+                <div class="np-eyebrow"><i></i>公司公告</div>
+                <h3 class="np-title">{{ noticePopup.title }}</h3>
+                <div class="np-meta">
+                    <span class="np-pub" v-if="noticePopup.publisher">{{ noticePopup.publisher }}</span>
+                    <span class="np-sep" v-if="noticePopup.publisher && noticePopup.time">·</span>
+                    <span class="np-time" v-if="noticePopup.time">{{ noticePopup.time }}</span>
                 </div>
-                <div class="np-main">
-                    <div class="np-tags">
-                        <span class="np-new" v-if="noticePopup.fresh"><i></i>刚刚发布</span>
-                        <span class="np-new quiet" v-else><i></i>公司公告</span>
-                    </div>
-                    <div class="np-title">{{ noticePopup.title }}</div>
-                    <div class="np-meta">
-                        <span v-if="noticePopup.publisher">发布人 <b>{{ noticePopup.publisher }}</b></span>
-                        <span v-if="noticePopup.time">{{ noticePopup.time }}</span>
-                    </div>
-                </div>
-                <button class="np-close" @click="snoozeNotice()">
-                    <svg viewBox="0 0 24 24"><path d="M18 6L6 18M6 6l12 12"/></svg>
-                </button>
             </div>
             <div class="np-body">
-                <div class="np-rule"></div>
                 <div class="np-text" v-html="noticeHtml"></div>
             </div>
             <div class="np-foot">
-                <div class="np-page" v-if="noticeCount > 1">
-                    <span>{{ noticeIndex }} / {{ noticeCount }}</span>
-                    <span class="np-dots">
-                        <i v-for="n in noticeCount" :key="'np' + n" :class="{ on: n === noticeIndex }"></i>
-                    </span>
-                </div>
-                <div class="np-page" v-else><span>公告</span></div>
+                <span class="np-page" v-if="noticeCount > 1">{{ noticeIndex }} / {{ noticeCount }}</span>
+                <span class="np-page" v-else></span>
                 <div class="np-btns">
                     <button class="np-btn ghost" v-if="!noticePopup.urgent" @click="snoozeNotice()">稍后再看</button>
-                    <button class="np-btn ink" @click="ackNotice()">
-                        <svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7"/></svg>我知道了
-                    </button>
+                    <button class="np-btn ink" @click="ackNotice()">我知道了</button>
                 </div>
             </div>
         </div>
     </div>
 </div>
 
-<script src="/js/app.js?v=20261212w"></script>
+<script src="/js/app.js?v=20261212a5"></script>
 </body>
 </html>
