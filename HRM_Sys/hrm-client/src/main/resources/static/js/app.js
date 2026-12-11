@@ -132,8 +132,13 @@
                 noticeCache: {},
                 /* 本轮已弹过的公告 id，避免轮询/SSE 重复弹 */
                 noticeSeen: {},
-                /* 本轮已关闭（我知道了/稍后再看）的公告，列表刷新时不再弹第二次 */
-                noticeHandled: {},
+                /* 本轮已关闭（我知道了 / 关掉）的公告，列表刷新时不再弹第二次
+                   存在 sessionStorage 里，同一标签页刷新也不重复打扰；关掉浏览器即失效 */
+                noticeHandled: (function () {
+                    try {
+                        return JSON.parse(sessionStorage.getItem('hrmNoticeHandled') || '{}') || {};
+                    } catch (e) { return {}; }
+                })(),
                 noticeDismissed: 0
             };
         },
@@ -2777,19 +2782,28 @@ if (!ghost || !cv) { done(); return; }
                     }).catch(function () {});
                 }
             },
-            /* 稍后再看：这次不弹了，下次登录还会弹（未读状态保留） */
+            /* 记住这条公告本轮已经关过：内存 + sessionStorage 双写，刷新不重复打扰 */
+            noticeMarkHandled: function (n) {
+                var k = this.noticeKey(n);
+                if (!k) return;
+                this.noticeHandled[k] = 1;
+                try {
+                    sessionStorage.setItem('hrmNoticeHandled', JSON.stringify(this.noticeHandled));
+                } catch (e) {}
+            },
+            /* 关闭弹窗（右上角 X / 点遮罩）：只关，不改已读，红点保留，下次登录还会提醒 */
             snoozeNotice: function () {
                 if (!this.noticePopup) return;
-                this.noticeHandled[this.noticeKey(this.noticePopup)] = 1;
+                this.noticeMarkHandled(this.noticePopup);
                 this.noticeDismissed++;
                 this.noticePopup = null;
                 this.showNextNotice();
             },
-            /* 我知道了：标记已读并记住，以后不再弹 */
+            /* 我知道了：唯一会把公告标成已读的动作 */
             ackNotice: function () {
                 var p = this.noticePopup;
                 if (!p) return;
-                this.noticeHandled[this.noticeKey(p)] = 1;
+                this.noticeMarkHandled(p);
                 this.ackNoticeId(p.bizId != null ? p.bizId : p.id);
                 var self = this;
                 /* SSE 实时推来的那条消息 id 是临时的，落库后靠 bizId 找真正的消息去标已读 */
@@ -2814,11 +2828,11 @@ if (!ghost || !cv) { done(); return; }
                 this.showNextNotice();
             },
 
-            /* 消息中心里点公告卡：弹窗看一眼，不跳转 */
+            /* 消息中心里点公告卡：弹窗看一眼，不跳转
+               注意：这里不标已读，公告只有点「我知道了」才算确认过 */
             openNotice: function (m) {
                 if (!m) return;
                 var self = this;
-                this.markOneRead(m);
                 var n = this.buildNotice(m);
                 /* 已读的公告在弹窗里不再显示「刚刚发布」 */
                 n.fresh = !m.isRead;
@@ -2983,12 +2997,12 @@ if (!ghost || !cv) { done(); return; }
             },
 
             clickMessage: function (msg) {
-                this.markOneRead(msg);
-                /* 公告：只在弹窗里看一眼，不跳转 */
+                /* 公告不在这里标已读：点开只是看看，点「我知道了」才算确认 */
                 if (msg.bizType === 'NOTICE') {
                     this.openNotice(msg);
                     return;
                 }
+                this.markOneRead(msg);
                 if (msg.bizType === 'OVERTIME' || msg.bizType === 'TRIP'
                         || msg.bizType === 'LEAVE' || msg.bizType === 'CLOCK_REPAIR'
                         || msg.bizType === 'RESIGNATION') {
