@@ -1,5 +1,6 @@
 package com.hrm.admin.controller;
 
+import com.hrm.admin.service.NoticeBroadcastService;
 import com.hrm.common.dto.ResponseResult;
 import com.hrm.common.entity.SysNotice;
 import com.hrm.common.mapper.SysNoticeMapper;
@@ -7,6 +8,8 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.http.*;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.client.RestTemplate;
 
@@ -20,13 +23,15 @@ import java.util.Map;
 public class SysNoticeController {
 
     private final SysNoticeMapper sysNoticeMapper;
+    private final NoticeBroadcastService noticeBroadcastService;
     private final RestTemplate restTemplate = new RestTemplate();
 
     @Value("${hrm.client.base-url:http://localhost:8080}")
     private String clientBaseUrl;
 
-    public SysNoticeController(SysNoticeMapper sysNoticeMapper) {
+    public SysNoticeController(SysNoticeMapper sysNoticeMapper, NoticeBroadcastService noticeBroadcastService) {
         this.sysNoticeMapper = sysNoticeMapper;
+        this.noticeBroadcastService = noticeBroadcastService;
     }
 
     @GetMapping("/list")
@@ -48,7 +53,7 @@ public class SysNoticeController {
         }
         sysNoticeMapper.insert(notice);
         if (notice.getPublishStatus() == 1) {
-            broadcast(notice);
+            publishAfterCommit(notice);
         }
         return ResponseResult.success(null);
     }
@@ -68,7 +73,7 @@ public class SysNoticeController {
         }
         sysNoticeMapper.update(notice);
         if (justPublished) {
-            broadcast(notice);
+            publishAfterCommit(notice);
         }
         return ResponseResult.success(null);
     }
@@ -76,6 +81,7 @@ public class SysNoticeController {
     @DeleteMapping("/{id}")
     public ResponseResult<Void> delete(@PathVariable("id") Long id) {
         sysNoticeMapper.deleteById(id);
+        syncDeleteMessages(id);
         return ResponseResult.success(null);
     }
 
@@ -85,7 +91,7 @@ public class SysNoticeController {
         sysNoticeMapper.updateStatus(id, 1);
         SysNotice notice = sysNoticeMapper.selectById(id);
         if (notice != null) {
-            broadcast(notice);
+            publishAfterCommit(notice);
         }
         return ResponseResult.success(null);
     }
@@ -93,34 +99,37 @@ public class SysNoticeController {
     @PostMapping("/{id}/offline")
     public ResponseResult<Void> offline(@PathVariable("id") Long id) {
         sysNoticeMapper.updateStatus(id, 0);
+        syncDeleteMessages(id);
         return ResponseResult.success(null);
     }
 
-    private void broadcast(SysNotice notice) {
+    private void publishAfterCommit(SysNotice notice) {
+        if (TransactionSynchronizationManager.isActualTransactionActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    noticeBroadcastService.broadcast(notice);
+                }
+            });
+        } else {
+            noticeBroadcastService.broadcast(notice);
+        }
+    }
+
+    private void syncDeleteMessages(Long noticeId) {
         try {
-            Map<String, Object> body = new HashMap<>();
-            body.put("title", (notice.getNoticeType() != null ? notice.getNoticeType() : "公告")
-                    + "：" + notice.getTitle());
-            body.put("content", notice.getContent());
-            body.put("msgType", notice.getNoticeType() != null ? notice.getNoticeType() : "公告");
-            body.put("bizType", "NOTICE");
-            body.put("bizId", notice.getId());
-
-            HttpHeaders headers = new HttpHeaders();
-            headers.setContentType(MediaType.APPLICATION_JSON);
-            HttpEntity<Map<String, Object>> entity = new HttpEntity<>(body, headers);
-
-            String url = clientBaseUrl + "/message/internal/broadcast";
+            String url = clientBaseUrl + "/message/internal/business"
+                    + "?bizType=NOTICE&bizId=" + noticeId;
             ResponseEntity<ResponseResult<Map<String, Integer>>> resp = restTemplate.exchange(
-                    url, HttpMethod.POST, entity,
+                    url, HttpMethod.DELETE, null,
                     new ParameterizedTypeReference<ResponseResult<Map<String, Integer>>>() {});
             if (resp.getBody() != null && resp.getBody().getData() != null) {
-                System.out.println("[NOTICE] 公告广播成功 -> " + notice.getTitle()
-                        + " 推送到 " + resp.getBody().getData().get("count") + " 人");
+                System.out.println("[NOTICE] 已同步删除消息中心关联消息 -> 公告ID=" + noticeId
+                        + " 共删 " + resp.getBody().getData().get("count") + " 条");
             }
         } catch (Exception e) {
-            System.err.println("[NOTICE] 公告广播失败（client可能未启动）-> " + e.getMessage()
-                    + " 公告标题=" + notice.getTitle());
+            System.err.println("[NOTICE] 同步删除消息中心失败（client可能未启动）-> 公告ID=" + noticeId
+                    + " err=" + e.getMessage());
         }
     }
 }

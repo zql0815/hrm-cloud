@@ -70,7 +70,7 @@ public class AttendanceClockLogServiceImpl implements AttendanceClockLogService 
             schedule = sysScheduleService.selectById(userSchedule.getScheduleId());
         }
 
-        String deduced = deduceClockType(log.getUserId(), log.getClockTime(), schedule);
+        String deduced = deduceClockType(log.getUserId(), log.getClockTime(), schedule, log.getClockType());
         if (deduced == null) {
             throw new RuntimeException("今日已完成全部4次打卡，无需再次打卡");
         }
@@ -112,7 +112,7 @@ public class AttendanceClockLogServiceImpl implements AttendanceClockLogService 
         return a.getId();
     }
 
-    private String deduceClockType(Long userId, LocalDateTime clockTime, SysSchedule schedule) {
+    private String deduceClockType(Long userId, LocalDateTime clockTime, SysSchedule schedule, String requestedType) {
         LocalDate date = clockTime.toLocalDate();
         LocalDateTime startOfDay = date.atStartOfDay();
         LocalDateTime endOfDay = date.plusDays(1).atStartOfDay();
@@ -131,38 +131,71 @@ public class AttendanceClockLogServiceImpl implements AttendanceClockLogService 
         }
 
         LocalTime now = clockTime.toLocalTime();
-        LocalTime startTime = schedule.getStartTime() != null ? schedule.getStartTime() : LocalTime.of(9, 0);
-        LocalTime endTime = schedule.getEndTime() != null ? schedule.getEndTime() : LocalTime.of(18, 0);
+        LocalTime start = schedule.getStartTime();
         LocalTime lunchStart = schedule.getLunchStart() != null ? schedule.getLunchStart() : LocalTime.of(12, 0);
         LocalTime lunchEnd = schedule.getLunchEnd() != null ? schedule.getLunchEnd() : LocalTime.of(13, 30);
+        LocalTime end = schedule.getEndTime();
+        int lateTol = schedule.getLateTolerance() == null ? 0 : schedule.getLateTolerance();
+        int earlyTol = schedule.getEarlyTolerance() == null ? 0 : schedule.getEarlyTolerance();
 
-        record Slot(String label, String type, int index, LocalTime windowStart, LocalTime windowEnd) {}
-        Slot[] slots = {
-                new Slot("上班打卡", "IN",  0, startTime.minusMinutes(10),   startTime.plusMinutes(90)),
-                new Slot("午休下班", "OUT", 0, lunchStart.minusMinutes(10), lunchStart.plusMinutes(30)),
-                new Slot("午休上班", "IN",  1, lunchEnd.minusMinutes(10),   lunchEnd.plusMinutes(30)),
-                new Slot("下班打卡", "OUT", 1, endTime.minusMinutes(10),    endTime.plusMinutes(30)),
-        };
+        // 工作时段：上班宽容起点 ~ 下班宽容终点；凌晨、深夜等非工作时段不可打卡
+        LocalTime morningOpen = start.minusMinutes(lateTol);
+        LocalTime eveningClose = end.plusMinutes(earlyTol);
+        if (now.isBefore(morningOpen) || now.isAfter(eveningClose)) {
+            throw new RuntimeException("当前不在可打卡时段（" + morningOpen + " ~ " + eveningClose + "），暂不可打卡");
+        }
 
-        for (Slot slot : slots) {
-            boolean alreadyDone = switch (slot.type) {
-                case "IN"  -> slot.index < inCount;
-                case "OUT" -> slot.index < outCount;
-                default -> false;
-            };
-            if (alreadyDone) continue;
+        // 按排班锚点划分当前窗口应打的槽位：上午上班(IN1)、午休下班(OUT1)、下午上班(IN2)、傍晚下班(OUT2)
+        String windowType;
+        int targetInIdx = -1;
+        int targetOutIdx = -1;
+        if (now.isBefore(lunchStart)) {
+            windowType = "IN";
+            targetInIdx = 0;
+        } else if (now.isBefore(lunchEnd)) {
+            windowType = "OUT";
+            targetOutIdx = 0;
+        } else if (now.isBefore(end)) {
+            windowType = "IN";
+            targetInIdx = 1;
+        } else {
+            windowType = "OUT";
+            targetOutIdx = 1;
+        }
 
-            if (!now.isBefore(slot.windowStart()) && !now.isAfter(slot.windowEnd())) {
-                return slot.type();
+        // 槽位顺序校验：后一个槽位以前一个槽位已打卡为前提，避免下午/傍晚重复补打
+        if ("IN".equals(windowType)) {
+            if (targetInIdx == 1 && inCount < 1) {
+                throw new RuntimeException("上午上班卡尚未打卡，请先提交补卡申请补齐上午卡");
+            }
+        } else {
+            if (targetOutIdx == 0 && inCount < 1) {
+                throw new RuntimeException("请先完成上班打卡，再打午休下班卡");
+            }
+            if (targetOutIdx == 1 && outCount < 1) {
+                throw new RuntimeException("午休下班卡尚未打卡，请先提交补卡申请补齐午休卡");
             }
         }
 
-        StringBuilder allWindows = new StringBuilder();
-        for (Slot slot : slots) {
-            allWindows.append("\n  ").append(slot.label()).append("：")
-                    .append(slot.windowStart()).append(" ~ ").append(slot.windowEnd());
+        String deduced;
+        if ("IN".equals(requestedType) || "OUT".equals(requestedType)) {
+            // 前端槽位必须与当前排班窗口一致，避免把上班/下班卡打错时段
+            if (!requestedType.equals(windowType)) {
+                throw new RuntimeException("当前不是" + ("IN".equals(windowType) ? "上班" : "下班") + "打卡时段，请按排班时间打卡");
+            }
+            deduced = requestedType;
+        } else {
+            deduced = windowType;
         }
-        throw new RuntimeException("当前不在任何打卡时间段内，今日可打卡窗口：" + allWindows);
+
+        // 同方向已打满（IN 两张 / OUT 两张）时拦截重复打卡
+        if ("IN".equals(deduced) && inCount >= 2) {
+            throw new RuntimeException("今日上班卡已打满，请勿重复打卡");
+        }
+        if ("OUT".equals(deduced) && outCount >= 2) {
+            throw new RuntimeException("今日下班卡已打满，请勿重复打卡");
+        }
+        return deduced;
     }
 
     private void recalculateAttendance(Long userId, LocalDate date) {

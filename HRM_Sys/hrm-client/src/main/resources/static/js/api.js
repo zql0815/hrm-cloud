@@ -204,6 +204,9 @@
     function attendanceToday(userId) {
         return http.get('/attendance/today', { params: { userId: userId } });
     }
+    function attendanceSchedule(userId) {
+        return http.get('/attendance/schedule', { params: { userId: userId } });
+    }
     function attendanceRange(userId, start, end) {
         return http.get('/attendance/range', { params: { userId: userId, start: start, end: end } });
     }
@@ -270,6 +273,13 @@
     }
     function messageDeleteAll(userId) {
         return http.delete('/message/all', { params: { userId: userId } });
+    }
+
+    function noticePublished() {
+        return http.get('/notice/published');
+    }
+    function noticeDetail(id) {
+        return http.get('/notice/' + id);
     }
 
     // 补卡
@@ -366,6 +376,7 @@
         clockAdd: clockAdd,
         clockList: clockList,
         attendanceToday: attendanceToday,
+        attendanceSchedule: attendanceSchedule,
         attendanceRange: attendanceRange,
         attendanceSummary: attendanceSummary,
         attendanceRecalc: attendanceRecalc,
@@ -401,6 +412,8 @@
         messageRead: messageRead,
         messageReadAll: messageReadAll,
         messageDelete: messageDelete,
-        messageDeleteAll: messageDeleteAll
+        messageDeleteAll: messageDeleteAll,
+        noticePublished: noticePublished,
+        noticeDetail: noticeDetail
     };
 })();

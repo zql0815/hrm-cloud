@@ -40,4 +40,8 @@
         DELETE FROM sys_message WHERE receiver_id = #{receiverId}
     </delete>
 
+    <delete id="deleteByBizTypeAndBizId">
+        DELETE FROM sys_message WHERE biz_type = #{bizType} AND biz_id = #{bizId}
+    </delete>
+
 </mapper>

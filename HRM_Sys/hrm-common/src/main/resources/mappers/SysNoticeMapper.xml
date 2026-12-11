@@ -15,17 +15,20 @@
         <result property="createTime" column="create_time"/>
     </resultMap>
 
+    <sql id="NoticeCols">
+        n.id, n.title, n.content, n.notice_type, n.publish_status, n.publish_time,
+        n.create_by, u.real_name AS create_by_name, n.create_time
+    </sql>
+
     <select id="selectAll" resultMap="NoticeResultMap">
-        SELECT n.id, n.title, n.content, n.notice_type, n.publish_status, n.publish_time,
-               n.create_by, u.real_name AS create_by_name, n.create_time
+        SELECT <include refid="NoticeCols"/>
         FROM sys_notice n
         LEFT JOIN sys_user u ON n.create_by = u.id
         ORDER BY n.publish_time DESC, n.id DESC
     </select>
 
     <select id="selectPublished" resultMap="NoticeResultMap">
-        SELECT n.id, n.title, n.content, n.notice_type, n.publish_status, n.publish_time,
-               n.create_by, u.real_name AS create_by_name, n.create_time
+        SELECT <include refid="NoticeCols"/>
         FROM sys_notice n
         LEFT JOIN sys_user u ON n.create_by = u.id
         WHERE n.publish_status = 1
@@ -34,8 +37,7 @@
     </select>
 
     <select id="selectById" resultMap="NoticeResultMap">
-        SELECT n.id, n.title, n.content, n.notice_type, n.publish_status, n.publish_time,
-               n.create_by, u.real_name AS create_by_name, n.create_time
+        SELECT <include refid="NoticeCols"/>
         FROM sys_notice n
         LEFT JOIN sys_user u ON n.create_by = u.id
         WHERE n.id = #{id}
@@ -65,7 +67,7 @@
 
     <update id="updateStatus">
         UPDATE sys_notice SET publish_status = #{status},
-            publish_time = <if test="status == 1">NOW()</if><if test="status == 0">publish_time</if>
+            publish_time = <choose><when test="status == 1">NOW()</when><otherwise>publish_time</otherwise></choose>
         WHERE id = #{id}
     </update>
 

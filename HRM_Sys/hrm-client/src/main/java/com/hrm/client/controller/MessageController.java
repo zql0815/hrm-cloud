@@ -6,12 +6,13 @@ import com.hrm.common.mapper.SysMessageMapper;
 import com.hrm.common.mapper.SysUserMapper;
 import com.hrm.client.service.ApprovalNotifyService;
 import com.hrm.client.service.SsePushService;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
 
 @RestController
 @RequestMapping("/message")
@@ -75,6 +76,7 @@ public class MessageController {
     }
 
     @PostMapping("/internal/notify")
+    @Transactional
     public ResponseResult<Void> notify(@RequestBody Map<String, Object> params) {
         Long receiverId = Long.valueOf(params.get("receiverId").toString());
         System.out.println("[MSG] 收到内部通知 -> receiverId=" + receiverId + " params=" + params);
@@ -89,26 +91,20 @@ public class MessageController {
         messageMapper.insert(msg);
         System.out.println("[MSG] 消息入库成功 id=" + msg.getId());
 
-        Map<String, Object> push = new HashMap<>();
-        push.put("id", msg.getId());
-        push.put("title", msg.getTitle());
-        push.put("content", msg.getContent());
-        push.put("msgType", msg.getMsgType());
-        push.put("bizType", msg.getBizType());
-        push.put("bizId", msg.getBizId());
-        push.put("unread", messageMapper.countUnread(receiverId));
-        ssePushService.push(receiverId, push);
-        System.out.println("[MSG] SSE推送 -> userId=" + receiverId + " unread=" + push.get("unread"));
-
         if ("APPROVE".equalsIgnoreCase(msg.getMsgType()) || "REJECT".equalsIgnoreCase(msg.getMsgType())) {
             String action = "APPROVE".equalsIgnoreCase(msg.getMsgType()) ? "APPROVE" : "REJECT";
             approvalNotifyService.sendApprovalEmail(receiverId, msg.getBizType(), action, msg.getContent());
         }
 
+        final Long msgId = msg.getId();
+        final Map<String, Object> pushPayload = buildNotifyPush(msg, receiverId);
+        pushAfterCommit(receiverId, pushPayload, msgId);
+
         return ResponseResult.success(null);
     }
 
     @PostMapping("/internal/broadcast")
+    @Transactional
     public ResponseResult<Map<String, Integer>> broadcast(@RequestBody Map<String, Object> params) {
         String title = (String) params.getOrDefault("title", "系统公告");
         String content = (String) params.getOrDefault("content", "");
@@ -118,6 +114,8 @@ public class MessageController {
 
         List<Long> userIds = sysUserMapper.selectAllIds();
         int count = 0;
+
+        Map<Long, List<Long>> userIdToMsgIds = new HashMap<>();
         for (Long userId : userIds) {
             SysMessage msg = new SysMessage();
             msg.setReceiverId(userId);
@@ -127,22 +125,137 @@ public class MessageController {
             msg.setBizType(bizType);
             msg.setBizId(bizId);
             messageMapper.insert(msg);
+            userIdToMsgIds.computeIfAbsent(userId, k -> new ArrayList<>()).add(msg.getId());
+            count++;
+        }
+        System.out.println("[MSG] 公告入库完成 -> title=" + title + " 共 " + count + " 人");
 
+        List<Map<String, Object>> pushPayloads = new ArrayList<>();
+        for (Map.Entry<Long, List<Long>> entry : userIdToMsgIds.entrySet()) {
             Map<String, Object> push = new HashMap<>();
-            push.put("id", msg.getId());
             push.put("title", title);
             push.put("content", content);
             push.put("msgType", msgType);
             push.put("bizType", bizType);
             push.put("bizId", bizId);
-            push.put("unread", messageMapper.countUnread(userId));
             push.put("popup", true);
-            ssePushService.push(userId, push);
-            count++;
+            push.put("_receiverId", entry.getKey());
+            push.put("_firstMsgId", entry.getValue().get(0));
+            pushPayloads.add(push);
         }
-        System.out.println("[MSG] 公告广播完成 -> title=" + title + " 共推 " + count + " 人");
+        broadcastAfterCommit(pushPayloads);
+
         Map<String, Integer> result = new HashMap<>();
         result.put("count", count);
         return ResponseResult.success(result);
+    }
+
+    @DeleteMapping("/internal/business")
+    @Transactional
+    public ResponseResult<Map<String, Integer>> deleteByBiz(@RequestParam String bizType,
+                                                            @RequestParam Long bizId) {
+        int count = messageMapper.deleteByBizTypeAndBizId(bizType, bizId);
+        List<Long> allUserIds = sysUserMapper.selectAllIds();
+
+        List<Map<String, Object>> pushPayloads = new ArrayList<>();
+        for (Long uid : allUserIds) {
+            Map<String, Object> push = new HashMap<>();
+            push.put("action", "biz_deleted");
+            push.put("bizType", bizType);
+            push.put("bizId", bizId);
+            push.put("_receiverId", uid);
+            pushPayloads.add(push);
+        }
+
+        broadcastAfterCommitWithUnread(pushPayloads);
+
+        System.out.println("[MSG] 删除业务关联消息 -> bizType=" + bizType + " bizId=" + bizId + " count=" + count);
+        Map<String, Integer> result = new HashMap<>();
+        result.put("count", count);
+        return ResponseResult.success(result);
+    }
+
+    private Map<String, Object> buildNotifyPush(SysMessage msg, Long receiverId) {
+        Map<String, Object> push = new HashMap<>();
+        push.put("id", msg.getId());
+        push.put("title", msg.getTitle());
+        push.put("content", msg.getContent());
+        push.put("msgType", msg.getMsgType());
+        push.put("bizType", msg.getBizType());
+        push.put("bizId", msg.getBizId());
+        push.put("_receiverId", receiverId);
+        return push;
+    }
+
+    private void pushAfterCommit(Long receiverId, Map<String, Object> push, Long msgId) {
+        if (TransactionSynchronizationManager.isActualTransactionActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    Map<String, Object> finalPush = new HashMap<>(push);
+                    finalPush.put("unread", messageMapper.countUnread(receiverId));
+                    ssePushService.push(receiverId, finalPush);
+                    System.out.println("[MSG] afterCommit SSE推送 -> userId=" + receiverId + " msgId=" + msgId + " unread=" + finalPush.get("unread"));
+                }
+            });
+        } else {
+            push.put("unread", messageMapper.countUnread(receiverId));
+            ssePushService.push(receiverId, push);
+        }
+    }
+
+    private void broadcastAfterCommit(List<Map<String, Object>> pushPayloads) {
+        if (TransactionSynchronizationManager.isActualTransactionActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    for (Map<String, Object> p : pushPayloads) {
+                        Long uid = (Long) p.remove("_receiverId");
+                        Long firstMsgId = (Long) p.remove("_firstMsgId");
+                        p.put("id", firstMsgId);
+                        p.put("unread", messageMapper.countUnread(uid));
+                        try {
+                            ssePushService.push(uid, p);
+                        } catch (Exception ex) {
+                            System.err.println("[MSG] afterCommit SSE推送失败 -> userId=" + uid + " err=" + ex.getMessage());
+                        }
+                    }
+                    System.out.println("[MSG] afterCommit 公告广播完成 -> 共推 " + pushPayloads.size() + " 人");
+                }
+            });
+        } else {
+            for (Map<String, Object> p : pushPayloads) {
+                Long uid = (Long) p.remove("_receiverId");
+                Long firstMsgId = (Long) p.remove("_firstMsgId");
+                p.put("id", firstMsgId);
+                p.put("unread", messageMapper.countUnread(uid));
+                ssePushService.push(uid, p);
+            }
+        }
+    }
+
+    private void broadcastAfterCommitWithUnread(List<Map<String, Object>> pushPayloads) {
+        if (TransactionSynchronizationManager.isActualTransactionActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    for (Map<String, Object> p : pushPayloads) {
+                        Long uid = (Long) p.remove("_receiverId");
+                        p.put("unread", messageMapper.countUnread(uid));
+                        try {
+                            ssePushService.push(uid, p);
+                        } catch (Exception ex) {
+                            System.err.println("[MSG] afterCommit biz_deleted推送失败 -> userId=" + uid + " err=" + ex.getMessage());
+                        }
+                    }
+                }
+            });
+        } else {
+            for (Map<String, Object> p : pushPayloads) {
+                Long uid = (Long) p.remove("_receiverId");
+                p.put("unread", messageMapper.countUnread(uid));
+                ssePushService.push(uid, p);
+            }
+        }
     }
 }

@@ -212,6 +212,12 @@
                 '/system/schedule': '/pages/sys/schedule.html',
                 '/system/userSchedule': '/pages/sys/schedule.html',
                 '/emp/attendance': '/pages/emp/attendance.html',
+                '/attendance/clock': '/pages/emp/attendance.html',
+                '/attendance/log': '/pages/emp/clockLog.html',
+                '/attendance/schedule': '/pages/sys/schedule.html',
+                '/attendance/calendar': '/pages/emp/workCalendar.html',
+                '/approval/my': '/pages/emp/approval.html',
+                '/notice': '/pages/sys/notice.html',
                 '/emp/workCalendar': '/pages/emp/workCalendar.html',
                 '/system/file': '/pages/sys/file.html',
                 '/system/log': '/pages/sys/log.html',
@@ -261,7 +267,7 @@
             const hasVisibleChildren = (menu) => !!(menu.children && menu.children.length);
 
             const rawPageSrc = computed(() => {
-                const byPath = guessPage(activeMenu.value) || pageMap[activeMenu.value];
+                const byPath = pageMap[activeMenu.value] || guessPage(activeMenu.value);
                 if (byPath) return byPath;
                 const menu = findMenuByName(menuTree.value, activeMenu.value);
                 if (menu) {
