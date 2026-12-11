@@ -1106,18 +1106,48 @@ if (!ghost || !cv) { done(); return; }
                             var baseSz = 1.35 + (1 - lv) * 2.0 + rnd(pt.d + 11) * 0.5;
                             pt.sz = baseSz; pt.mn = baseSz * 0.85; pt.mx = baseSz * 1.15;
                         }
+                        faceAt = performance.now();   /* 人像到位，解除悬停 */
                     };
-                    var t0 = performance.now();
-                    /* 聚合完成后把画布裁成圆：方阵收成圆盘，再缩成头像大小 */
-                    setTimeout(function () { cv.style.borderRadius = '50%'; }, HOLD);
                     var PRE = 30, IN = 1800, HOLD = PRE + IN + 80, SHRINK = 420, ENDSHR = HOLD + SHRINK, CROSS = 160, LEAVE = ENDSHR + CROSS + 100;
                     var SWEEP0 = HOLD - 380, SWEEP_MS = 340;
                     var dot = 7.4;
                     var running = true;
+                    var t0 = performance.now();
+                    /* 冷启动时 /system/user 要 2~3 秒才回头像，若照原时钟跑完，
+                       点阵会变成一张"没有脸"的灰圆——看着就像动画被吞了。
+                       所以人像没回来前，在"成形"那一刻原地悬停，最多等 HOLD_WAIT，之后照常继续 */
+                    var HOLD_WAIT = 1600;
+                    var faceAt = 0, shift = 0, freezeAcc = 0, lastNow = 0;
+                    var hitRound = false, hitGhost = false, hitFly = false;
 
                     var frame = function (now) {
                         if (!running) return;
-                        var t = now - t0;
+                        var t = now - t0 - shift;
+                        /* 人像没到就先停在成形状态，别把"没脸"的圆送出去 */
+                        if (!faceAt && t > HOLD - 80 && freezeAcc < HOLD_WAIT) {
+                            var dd = lastNow ? (now - lastNow) : 0;
+                            shift += dd; freezeAcc += dd; t = HOLD - 80;
+                        }
+                        lastNow = now;
+                        /* 时间轴节点统一在帧里触发：悬停时它们跟着一起延后，不会提前抢跑 */
+                        if (!hitRound && t >= HOLD) { hitRound = true; cv.style.borderRadius = '50%'; }
+                        if (!hitGhost && t >= ENDSHR) {
+                            hitGhost = true;
+                            ghost.style.transition = 'opacity .18s linear';
+                            ghost.style.opacity = '1';
+                        }
+                        if (!hitFly && t >= LEAVE) {
+                            hitFly = true;
+                            ghost.style.transition =
+                                'left .9s cubic-bezier(.45, 0, .15, 1),'
+                                + 'top .9s cubic-bezier(.45, 0, .15, 1),'
+                                + 'width .9s cubic-bezier(.45, 0, .15, 1),'
+                                + 'height .9s cubic-bezier(.45, 0, .15, 1)';
+                            ghost.style.left = r.left + 'px';
+                            ghost.style.top = r.top + 'px';
+                            ghost.style.width = w0 + 'px';
+                            ghost.style.height = w0 + 'px';
+                        }
                         var p2 = Math.max(0, Math.min(1, (t - HOLD) / SHRINK));
                         var e2 = p2 * p2 * (3 - 2 * p2);
                         var sc = 1 + (K - 1) * e2;
@@ -1191,28 +1221,15 @@ if (!ghost || !cv) { done(); return; }
                             g2.fillRect(-320, sy - 7, 640, 14);
                             g2.restore();
                         }
-                        if (t >= ENDSHR + CROSS) { running = false; cv.style.opacity = '0'; return; }
+                        if (t >= LEAVE + 1000) {
+                            running = false;
+                            cv.style.opacity = '0';
+                            done();
+                            return;
+                        }
                         requestAnimationFrame(frame);
                     };
                     requestAnimationFrame(frame);
-
-                    /* 圆收满的那一刻把真头像换上去，随后飞回右上角 */
-                    setTimeout(function () {
-                        ghost.style.transition = 'opacity .18s linear';
-                        ghost.style.opacity = '1';
-                    }, ENDSHR);
-                    setTimeout(function () {
-                        ghost.style.transition =
-                            'left .9s cubic-bezier(.45, 0, .15, 1),'
-                            + 'top .9s cubic-bezier(.45, 0, .15, 1),'
-                            + 'width .9s cubic-bezier(.45, 0, .15, 1),'
-                            + 'height .9s cubic-bezier(.45, 0, .15, 1)';
-                        ghost.style.left = r.left + 'px';
-                        ghost.style.top = r.top + 'px';
-                        ghost.style.width = w0 + 'px';
-                        ghost.style.height = w0 + 'px';
-                    }, LEAVE);
-                    setTimeout(done, LEAVE + 1000);
                 };
 
                 /* 拿到头像源就回填明暗色相，只做一次 */
@@ -1457,8 +1474,12 @@ if (!ghost || !cv) { done(); return; }
                 this.me = {
                     id: this.userId,
                     realName: sessionStorage.getItem('realName') || payload.realName || '',
-                    username: sessionStorage.getItem('username') || payload.username || ''
+                    username: sessionStorage.getItem('username') || payload.username || '',
+                    /* 头像先用上次缓存的：冷启动 /system/user 要 2~3 秒，
+                       等它回来入场动画早就跑完了，点阵只能显示一张没脸的灰圆 */
+                    avatar: sessionStorage.getItem('avatar') || ''
                 };
+                if (this.me.avatar) { try { (new Image()).src = this.me.avatar; } catch (e) { /* ignore */ } }
 
                 this.loadOrg();
                 this.loadApplies();
@@ -1512,12 +1533,13 @@ if (!ghost || !cv) { done(); return; }
                 this.loadUser().then(function () { setTimeout(start, 40); }, start);
                 setTimeout(start, 80);
 
-                /* 兜底：入场若因异常没走到收尾，3 秒后强制撤掉遮罩，避免一直灰着 */
+                /* 兜底：入场若因异常没走到收尾，9 秒后强制撤掉遮罩，避免一直灰着
+                   （入场本身最长约 5 秒：成形后最多还会等人像 1.6 秒） */
                 setTimeout(function () {
                     var app = document.getElementById('app');
                     if (app) app.classList.remove('introing');
                     if (this.introLeaving !== true) this.introLeaving = true;
-                }.bind(this), 4200);
+                }.bind(this), 9000);
             },
             toLogin: function () {
                 var self = this;
@@ -2654,7 +2676,10 @@ if (!ghost || !cv) { done(); return; }
                 var self = this;
                 API.uploadAvatar(file).then(function (res) {
                     var url = (res && (res.avatar || res.url)) || '';
-                    if (url) self.me = Object.assign({}, self.me, { avatar: url });
+                    if (url) {
+                        self.me = Object.assign({}, self.me, { avatar: url });
+                        try { sessionStorage.setItem('avatar', url); } catch (e) { /* ignore */ }
+                    }
                     self.toast('头像已更新', 'ok');
                     self.loadUser();
                 }).catch(function (e) {
