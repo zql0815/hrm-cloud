@@ -109,9 +109,16 @@
 
                 messages: [],
                 msgDrawer: false,
+                msgTab: 'all',
                 msgUnread: 0,
                 msgEventSource: null,
-                noticePopup: null
+                /* 公告弹窗：noticeQueue 排队，noticePopup 是当前正在展示的那条 */
+                noticePopup: null,
+                noticeQueue: [],
+                noticeCache: {},
+                /* 本轮已弹过的公告 id，避免轮询/SSE 重复弹 */
+                noticeSeen: {},
+                noticeDismissed: 0
             };
         },
 
@@ -485,6 +492,59 @@
                 var pending = this.allApplies().filter(function (a) { return a.st.code === 'pending'; }).length;
                 if (pending) parts.push(pending + ' 条申请在审批中');
                 return parts.join('，') + '。';
+            },
+
+            /* ---------- 消息中心 ---------- */
+            msgNoticeList: function () {
+                return this.messages.filter(function (m) { return m.bizType === 'NOTICE'; });
+            },
+            msgApproveList: function () {
+                var keys = { OVERTIME: 1, TRIP: 1, LEAVE: 1, CLOCK_REPAIR: 1 };
+                return this.messages.filter(function (m) { return !!keys[m.bizType]; });
+            },
+            msgTopNotice: function () {
+                var list = this.msgNoticeList;
+                return list.length ? list[0] : null;
+            },
+            msgNoticeUnread: function () {
+                return this.msgNoticeList.filter(function (m) { return !m.isRead; }).length;
+            },
+            msgReadCount: function () {
+                return this.messages.filter(function (m) { return m.isRead; }).length;
+            },
+            msgFiltered: function () {
+                var tab = this.msgTab;
+                var topId = this.msgTopNotice ? this.msgTopNotice.id : null;
+                var list;
+                if (tab === 'approve') {
+                    list = this.msgApproveList;
+                } else if (tab === 'notice') {
+                    list = this.msgNoticeList;
+                } else {
+                    list = this.messages;
+                }
+                if (tab !== 'approve') {
+                    list = list.filter(function (m) { return m.id !== topId; });
+                }
+                return list;
+            },
+
+            /* 当前公告正文：纯文本自动分段，已是 HTML 就直接用 */
+            noticeHtml: function () {
+                var p = this.noticePopup;
+                if (!p) return '';
+                var c = (p.content || '').replace(/\r\n/g, '\n').trim();
+                if (!c) return '<p>（这条公告没有正文）</p>';
+                if (/<[a-z][\s\S]*>/i.test(c)) return c;
+                return c.split(/\n+/).map(function (line) {
+                    return '<p>' + line.replace(/&/g, '&amp;').replace(/</g, '&lt;') + '</p>';
+                }).join('');
+            },
+            noticeCount: function () {
+                return this.noticeDismissed + (this.noticePopup ? 1 : 0) + this.noticeQueue.length;
+            },
+            noticeIndex: function () {
+                return this.noticeDismissed + 1;
             },
 
             /* ---------- 申请列表 ---------- */
@@ -1187,6 +1247,7 @@ if (!ghost || !cv) { done(); return; }
                 this.loadAttendance();
                 this.loadCalendar();
                 this.loadMessages();
+                this.loadNoticeCache();
                 if (this.page === 'calendar') this.loadCalendar();
                 this.connectSSE();
 
@@ -2305,7 +2366,217 @@ if (!ghost || !cv) { done(); return; }
                         return m;
                     });
                     self.msgUnread = self.messages.filter(function (m) { return !m.isRead; }).length;
+                    self.syncNoticeQueue();
                 }).catch(function () {});
+            },
+
+            /* ---------- 公告弹窗 ---------- */
+            readAcks: function () {
+                try { return JSON.parse(localStorage.getItem('hrm_notice_ack') || '[]') || []; }
+                catch (e) { return []; }
+            },
+            ackNoticeId: function (id) {
+                if (id == null) return;
+                var list = this.readAcks();
+                if (list.indexOf(String(id)) >= 0) return;
+                list.push(String(id));
+                /* 只留最近 100 条，避免 localStorage 无限膨胀 */
+                if (list.length > 100) list = list.slice(list.length - 100);
+                try { localStorage.setItem('hrm_notice_ack', JSON.stringify(list)); } catch (e) {}
+            },
+
+            /* 把消息里未读、且用户没点过「我知道了」的公告排队弹出 */
+            syncNoticeQueue: function () {
+                var self = this;
+                var acks = this.readAcks();
+                var freshest = this.msgNoticeList.filter(function (m) {
+                    if (m.isRead) return false;
+                    if (acks.indexOf(String(m.bizId != null ? m.bizId : m.id)) >= 0) return false;
+                    return !self.noticeSeen[m.id];
+                });
+                if (!freshest.length) return;
+                /* 从旧到新依次弹，最新的排在最后一个 */
+                freshest.reverse().forEach(function (m) {
+                    self.noticeSeen[m.id] = true;
+                    self.enqueueNotice(self.buildNotice(m));
+                });
+            },
+
+            /* 首次进入时把公告详情缓存下来，弹窗才能显示发布人与完整正文 */
+            loadNoticeCache: function () {
+                var self = this;
+                API.noticePublished().then(function (list) {
+                    var retry = [];
+                    (list || []).forEach(function (n) {
+                        if (!n || n.id == null) return;
+                        if (n.content || n.publisher) {
+                            self.noticeCache[n.id] = n;
+                        } else {
+                            retry.push(n.id);
+                        }
+                    });
+                    retry.forEach(function (id) { self.fillNoticeDetail(id); });
+                }).catch(function () {});
+            },
+            fillNoticeDetail: function (id) {
+                var self = this;
+                if (id == null || this.noticeCache['_d' + id]) return;
+                this.noticeCache['_d' + id] = 1;
+                API.noticeDetail(id).then(function (n) {
+                    if (n && n.id != null) self.noticeCache[n.id] = n;
+                }).catch(function () {});
+            },
+
+            msgNoticeTag: function (m) {
+                if (!m) return '公告';
+                var raw = m.title || '';
+                var hit = raw.match(/^(.+?)[：:]/);
+                if (hit) return hit[1].trim();
+                var c = m.bizId != null ? this.noticeCache[m.bizId] : null;
+                return (c && c.noticeType) || '公告';
+            },
+            msgNoticeTitle: function (m) {
+                if (!m) return '';
+                var raw = m.title || '';
+                var hit = raw.match(/^(.+?)[：:]/);
+                var t = hit ? raw.substring(hit[0].length).trim() : raw;
+                var c = m.bizId != null ? this.noticeCache[m.bizId] : null;
+                if (c && c.title) t = c.title;
+                return t || '系统公告';
+            },
+            msgNoticeText: function (m) {
+                if (!m) return '';
+                var c = m.bizId != null ? this.noticeCache[m.bizId] : null;
+                var txt = (c && c.content) || m.content || '';
+                txt = String(txt).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+                return txt;
+            },
+
+            buildNotice: function (m) {
+                var c = m.bizId != null ? this.noticeCache[m.bizId] : null;
+                var tag = this.msgNoticeTag(m);
+                var ctype = (c && c.noticeType) || tag;
+                var time = (c && (c.publishTime || c.createTime)) || m.createTime;
+                return {
+                    id: m.id,
+                    bizId: m.bizId,
+                    tag: tag,
+                    title: this.msgNoticeTitle(m),
+                    content: (c && c.content) || m.content || '',
+                    publisher: (c && (c.createBy || c.publisher)) || '',
+                    time: time ? fmtDT(time) : '',
+                    urgent: /重要|紧急/.test(ctype),
+                    fresh: true
+                };
+            },
+
+            enqueueNotice: function (n) {
+                if (!n) return;
+                if (this.noticePopup && this.noticePopup.id === n.id) return;
+                this.noticeQueue.push(n);
+                if (!this.noticePopup) this.showNextNotice();
+            },
+            showNextNotice: function () {
+                if (!this.noticeQueue.length) { this.noticePopup = null; return; }
+                var next = this.noticeQueue.shift();
+                this.noticePopup = next;
+                if (next.bizId != null && !this.noticeCache[next.bizId]) {
+                    var self = this;
+                    this.fillNoticeDetail(next.bizId);
+                    API.noticeDetail(next.bizId).then(function (d) {
+                        if (!d || d.id == null) return;
+                        self.noticeCache[d.id] = d;
+                        if (self.noticePopup && self.noticePopup.bizId === d.id) {
+                            self.noticePopup.title = d.title || self.noticePopup.title;
+                            self.noticePopup.content = d.content || self.noticePopup.content;
+                            self.noticePopup.publisher = d.createBy || self.noticePopup.publisher;
+                            self.noticePopup.urgent = /重要|紧急/.test(d.noticeType || self.noticePopup.tag);
+                        }
+                    }).catch(function () {});
+                }
+            },
+            /* 稍后再看：这次不弹了，下次登录还会弹（未读状态保留） */
+            snoozeNotice: function () {
+                if (!this.noticePopup) return;
+                this.noticeDismissed++;
+                this.noticePopup = null;
+                this.showNextNotice();
+            },
+            /* 我知道了：标记已读并记住，以后不再弹 */
+            ackNotice: function () {
+                var p = this.noticePopup;
+                if (!p) return;
+                this.ackNoticeId(p.bizId != null ? p.bizId : p.id);
+                var self = this;
+                if (p.id != null) {
+                    API.messageRead(p.id).then(function () {
+                        var m = self.messages.filter(function (x) { return x.id === p.id; })[0];
+                        if (m && !m.isRead) {
+                            m.isRead = true;
+                            self.msgUnread = Math.max(0, self.msgUnread - 1);
+                        }
+                    }).catch(function () {});
+                }
+                this.noticeDismissed++;
+                this.noticePopup = null;
+                this.showNextNotice();
+            },
+
+            /* 消息中心里点公告卡：弹窗看一眼，不跳转 */
+            openNotice: function (m) {
+                if (!m) return;
+                var self = this;
+                this.markOneRead(m);
+                var n = this.buildNotice(m);
+                /* 已读的公告在弹窗里不再显示「刚刚发布」 */
+                n.fresh = !m.isRead;
+                this.noticeQueue = [];
+                this.noticeDismissed = 0;
+                this.noticePopup = n;
+                if (m.bizId != null && !this.noticeCache[m.bizId]) {
+                    API.noticeDetail(m.bizId).then(function (d) {
+                        if (!d || d.id == null) return;
+                        self.noticeCache[d.id] = d;
+                        if (self.noticePopup && self.noticePopup.bizId === d.id) {
+                            self.noticePopup.title = d.title || self.noticePopup.title;
+                            self.noticePopup.content = d.content || self.noticePopup.content;
+                            self.noticePopup.publisher = d.createBy || self.noticePopup.publisher;
+                        }
+                    }).catch(function () {});
+                }
+            },
+
+            /* 审批消息点进去，直接打开对应申请详情 */
+            openApplyFromMessage: function (msg) {
+                var map = { OVERTIME: 'overtime', TRIP: 'trip', LEAVE: 'leave', CLOCK_REPAIR: 'repair' };
+                var type = map[msg.bizType] || 'overtime';
+                var self = this;
+                this.msgDrawer = false;
+                this.go('apply');
+                this.applyTab = type;
+                var tryOpen = function () {
+                    var list = self.rowsOf(type) || [];
+                    var hit = list.filter(function (r) { return String(r.id) === String(msg.bizId); })[0];
+                    if (!hit) return false;
+                    self.openDetail(self.decorateRow(hit));
+                    return true;
+                };
+                if (tryOpen()) return;
+                /* 列表还没拉到，等接口回来再打开 */
+                this.loadApplies();
+                var tries = 0;
+                var timer = setInterval(function () {
+                    tries++;
+                    if (tryOpen() || tries > 12) clearInterval(timer);
+                }, 250);
+            },
+
+            deleteReadMessages: function () {
+                var self = this;
+                API.messageDeleteRead(this.userId).then(function () {
+                    self.messages = self.messages.filter(function (m) { return !m.isRead; });
+                    self.toast('已删除已读消息', 'ok');
+                }).catch(function () { self.toast('删除失败', 'err'); });
             },
 
             connectSSE: function () {
@@ -2322,15 +2593,23 @@ if (!ghost || !cv) { done(); return; }
                         self.msgUnread = data.unread != null ? data.unread : (self.msgUnread + 1);
                         if (data.bizType === 'NOTICE' || data.popup) {
                             var rawTitle = data.title || '系统公告';
-                            var tag = '系统公告';
+                            var tag = '公告';
                             var titleOnly = rawTitle;
-                            var m = rawTitle.match(/^(.+?)[：:]/);
-                            if (m) { tag = m[1].trim(); titleOnly = rawTitle.substring(m[0].length).trim(); }
-                            self.noticePopup = {
+                            var hit = rawTitle.match(/^(.+?)[：:]/);
+                            if (hit) { tag = hit[1].trim(); titleOnly = rawTitle.substring(hit[0].length).trim(); }
+                            var fresh = {
+                                id: 'sse-' + Date.now(),
+                                bizId: data.bizId,
                                 tag: tag,
                                 title: titleOnly,
-                                content: data.content || ''
+                                content: data.content || '',
+                                publisher: data.senderName || '',
+                                time: '刚刚',
+                                urgent: /重要|紧急/.test(tag),
+                                fresh: true
                             };
+                            if (data.bizId != null) self.fillNoticeDetail(data.bizId);
+                            self.enqueueNotice(fresh);
                         } else {
                             self.toast(data.title || '您有一条新消息', 'ok');
                         }
@@ -2347,14 +2626,8 @@ if (!ghost || !cv) { done(); return; }
             },
 
             openMessages: function () {
+                /* 不再一打开就全部已读：公告要留给「稍后再看」，已读由用户自己点 */
                 this.msgDrawer = true;
-                if (this.msgUnread > 0) {
-                    var self = this;
-                    API.messageReadAll(this.userId).then(function () {
-                        self.messages.forEach(function (m) { m.isRead = true; });
-                        self.msgUnread = 0;
-                    }).catch(function () {});
-                }
             },
 
             markOneRead: function (msg) {
@@ -2368,10 +2641,14 @@ if (!ghost || !cv) { done(); return; }
 
             clickMessage: function (msg) {
                 this.markOneRead(msg);
+                /* 公告：只在弹窗里看一眼，不跳转 */
+                if (msg.bizType === 'NOTICE') {
+                    this.openNotice(msg);
+                    return;
+                }
                 if (msg.bizType === 'OVERTIME' || msg.bizType === 'TRIP'
                         || msg.bizType === 'LEAVE' || msg.bizType === 'CLOCK_REPAIR') {
-                    this.msgDrawer = false;
-                    this.go('apply');
+                    this.openApplyFromMessage(msg);
                 }
             },
 

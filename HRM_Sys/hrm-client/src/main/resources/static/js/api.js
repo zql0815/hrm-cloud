@@ -269,6 +269,17 @@
     function messageDeleteAll(userId) {
         return http.delete('/message/all', { params: { userId: userId } });
     }
+    function messageDeleteRead(userId) {
+        return http.delete('/message/read', { params: { userId: userId } });
+    }
+
+    // 公告
+    function noticePublished() {
+        return http.get('/notice/published');
+    }
+    function noticeDetail(id) {
+        return http.get('/notice/' + id);
+    }
 
     // 补卡
     function repairApply(apply) {
@@ -399,6 +410,9 @@
         messageRead: messageRead,
         messageReadAll: messageReadAll,
         messageDelete: messageDelete,
-        messageDeleteAll: messageDeleteAll
+        messageDeleteAll: messageDeleteAll,
+        messageDeleteRead: messageDeleteRead,
+        noticePublished: noticePublished,
+        noticeDetail: noticeDetail
     };
 })();

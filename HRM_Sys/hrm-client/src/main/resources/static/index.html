@@ -4,10 +4,10 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>HRM · 员工门户</title>
-    <link rel="stylesheet" href="/css/portal.css?v=20261212r">
+    <link rel="stylesheet" href="/css/portal.css?v=20261212s">
     <script src="/vendor/vue.global.prod.js"></script>
     <script src="/vendor/axios.min.js"></script>
-    <script src="/js/api.js?v=20261212r"></script>
+    <script src="/js/api.js?v=20261212s"></script>
 </head>
 <body>
 <div id="app" v-cloak class="introing">
@@ -993,24 +993,57 @@
                 <div>
                     <div class="drawer-title">消息中心</div>
                     <div class="drawer-sub">
-                        共 {{ messages.length }} 条 · 未读 <b>{{ msgUnread }}</b> 条
+                        未读 <b>{{ msgUnread }}</b> 条 · 其中公告 <b>{{ msgNoticeUnread }}</b> 条
                     </div>
                 </div>
                 <button class="drawer-close" @click="msgDrawer = false">×</button>
             </div>
+
+            <div class="msg-tabs">
+                <button class="msg-tab" :class="{ on: msgTab === 'all' }" @click="msgTab = 'all'">
+                    全部<em>{{ messages.length }}</em>
+                </button>
+                <button class="msg-tab" :class="{ on: msgTab === 'notice' }" @click="msgTab = 'notice'">
+                    公告<em>{{ msgNoticeList.length }}</em>
+                </button>
+                <button class="msg-tab" :class="{ on: msgTab === 'approve' }" @click="msgTab = 'approve'">
+                    审批<em>{{ msgApproveList.length }}</em>
+                </button>
+                <button class="msg-clear" v-if="msgReadCount > 0" @click="deleteReadMessages" title="删除已读消息">
+                    清已读
+                </button>
+            </div>
+
             <div class="drawer-body msg-body">
-                <div v-if="messages.length === 0" class="msg-empty">
+                <!-- 公告置顶卡 -->
+                <div v-if="msgTopNotice && msgTab !== 'approve'" class="msg-notice-card" @click="openNotice(msgTopNotice)">
+                    <div class="mnc-head">
+                        <span class="mnc-tag">{{ msgNoticeTag(msgTopNotice) }}</span>
+                        <span class="mnc-new" v-if="!msgTopNotice.isRead">未读</span>
+                    </div>
+                    <div class="mnc-title">{{ msgNoticeTitle(msgTopNotice) }}</div>
+                    <div class="mnc-text">{{ msgNoticeText(msgTopNotice) }}</div>
+                    <div class="mnc-foot">
+                        <span class="mnc-time">{{ msgTopNotice.createTime ? fmtDT(msgTopNotice.createTime) : '' }}</span>
+                        <span class="mnc-link">查看<svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></span>
+                    </div>
+                </div>
+
+                <div v-if="msgFiltered.length === 0 && (msgTab === 'approve' || !msgTopNotice)" class="msg-empty">
                     <svg viewBox="0 0 24 24"><rect x="4" y="6" width="16" height="12" rx="2"></rect><path d="M4 9l8 5 8-5"></path></svg>
                     <div>暂无消息</div>
                     <div class="msg-empty-sub">审批结果、系统通知都会出现在这里</div>
                 </div>
 
-                <div v-for="m in messages" :key="m.id"
-                     class="msg-item" :class="{ unread: !m.isRead }"
+                <div v-for="m in msgFiltered" :key="m.id"
+                     class="msg-item" :class="{ unread: !m.isRead, 'is-notice': m.bizType === 'NOTICE' }"
                      @click="clickMessage(m)">
                     <div class="msg-dot" v-if="!m.isRead"></div>
-                    <div class="msg-ico" :class="'ico-' + (m.msgType || 'SYSTEM').toLowerCase()">
-                        <svg v-if="m.msgType === 'APPROVE'" viewBox="0 0 24 24">
+                    <div class="msg-ico" :class="'ico-' + (m.bizType === 'NOTICE' ? 'notice' : (m.msgType || 'SYSTEM').toLowerCase())">
+                        <svg v-if="m.bizType === 'NOTICE'" viewBox="0 0 24 24">
+                            <path d="M3 11l18-5v12L3 14v-3z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/>
+                        </svg>
+                        <svg v-else-if="m.msgType === 'APPROVE'" viewBox="0 0 24 24">
                             <path d="M5 12l5 5L20 7"></path>
                         </svg>
                         <svg v-else-if="m.msgType === 'REJECT'" viewBox="0 0 24 24">
@@ -1022,10 +1055,16 @@
                         </svg>
                     </div>
                     <div class="msg-main">
-                        <div class="msg-title" :class="{ bold: !m.isRead }">{{ m.title }}</div>
-                        <div class="msg-content">{{ m.content }}</div>
-                        <div class="msg-time">{{ m.createTime ? fmtDT(m.createTime) : '' }}</div>
+                        <div class="msg-title" :class="{ bold: !m.isRead }">{{ m.bizType === 'NOTICE' ? msgNoticeTitle(m) : m.title }}</div>
+                        <div class="msg-content">{{ m.bizType === 'NOTICE' ? msgNoticeText(m) : m.content }}</div>
+                        <div class="msg-time">
+                            {{ m.createTime ? fmtDT(m.createTime) : '' }}
+                            <span class="msg-jump" v-if="m.bizType !== 'NOTICE' && m.bizId">查看详情 ›</span>
+                        </div>
                     </div>
+                    <button class="msg-del" @click.stop="deleteMessage(m, $event)" title="删除这条消息">
+                        <svg viewBox="0 0 24 24"><path d="M6 7h12M9 7V5h6v2M8 7l1 12h6l1-12"/></svg>
+                    </button>
                 </div>
             </div>
         </aside>
@@ -1046,31 +1085,51 @@
     </div>
 
     <!-- ==================== 公告弹窗 ==================== -->
-    <div class="notice-popup-mask" v-if="noticePopup" @click.self="noticePopup = null">
-        <div class="notice-popup">
-            <div class="notice-popup-head">
-                <div class="notice-popup-badge">
-                    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l18-5v12L3 14v-3z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/></svg>
+    <div class="np-mask" v-if="noticePopup" @click.self="snoozeNotice()">
+        <div class="np-card" :class="{ 'is-urgent': noticePopup.urgent }">
+            <div class="np-line"></div>
+            <div class="np-head">
+                <div class="np-badge">
+                    <svg viewBox="0 0 24 24"><path d="M3 11l18-5v12L3 14v-3z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/></svg>
                 </div>
-                <div class="notice-popup-info">
-                    <div class="notice-popup-tag">{{ noticePopup.tag || '系统公告' }}</div>
-                    <div class="notice-popup-title">{{ noticePopup.title }}</div>
+                <div class="np-main">
+                    <div class="np-tags">
+                        <span class="np-tag" :class="{ urgent: noticePopup.urgent }">{{ noticePopup.tag || '系统公告' }}</span>
+                        <span class="np-new" v-if="noticePopup.fresh"><i></i>刚刚发布</span>
+                    </div>
+                    <div class="np-title">{{ noticePopup.title }}</div>
+                    <div class="np-meta">
+                        <span v-if="noticePopup.publisher">发布人 <b>{{ noticePopup.publisher }}</b></span>
+                        <span v-if="noticePopup.time">{{ noticePopup.time }}</span>
+                    </div>
                 </div>
-                <button class="notice-popup-close" @click="noticePopup = null">
-                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                <button class="np-close" @click="snoozeNotice()">
+                    <svg viewBox="0 0 24 24"><path d="M18 6L6 18M6 6l12 12"/></svg>
                 </button>
             </div>
-            <div class="notice-popup-body">
-                <div class="notice-popup-content">{{ noticePopup.content }}</div>
+            <div class="np-body">
+                <div class="np-rule"></div>
+                <div class="np-text" v-html="noticeHtml"></div>
             </div>
-            <div class="notice-popup-foot">
-                <button class="notice-popup-btn-cancel" @click="noticePopup = null">稍后查看</button>
-                <button class="notice-popup-btn-ok" @click="noticePopup = null">我已阅读</button>
+            <div class="np-foot">
+                <div class="np-page" v-if="noticeCount > 1">
+                    <span>{{ noticeIndex }} / {{ noticeCount }}</span>
+                    <span class="np-dots">
+                        <i v-for="n in noticeCount" :key="'np' + n" :class="{ on: n === noticeIndex }"></i>
+                    </span>
+                </div>
+                <div class="np-page" v-else><span>公告</span></div>
+                <div class="np-btns">
+                    <button class="np-btn ghost" v-if="!noticePopup.urgent" @click="snoozeNotice()">稍后再看</button>
+                    <button class="np-btn ink" @click="ackNotice()">
+                        <svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7"/></svg>我知道了
+                    </button>
+                </div>
             </div>
         </div>
     </div>
 </div>
 
-<script src="/js/app.js?v=20261212r"></script>
+<script src="/js/app.js?v=20261212s"></script>
 </body>
 </html>

@@ -40,4 +40,8 @@
         DELETE FROM sys_message WHERE receiver_id = #{receiverId}
     </delete>
 
+    <delete id="deleteReadByReceiver">
+        DELETE FROM sys_message WHERE receiver_id = #{receiverId} AND is_read = 1
+    </delete>
+
 </mapper>

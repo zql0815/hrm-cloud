@@ -69,6 +69,13 @@ public class MessageController {
         return ResponseResult.success(null);
     }
 
+    /** 只清已读：未读的公告/审批结果保留，避免误删还没看的 */
+    @DeleteMapping("/read")
+    public ResponseResult<Void> deleteRead(@RequestParam Long userId) {
+        messageMapper.deleteReadByReceiver(userId);
+        return ResponseResult.success(null);
+    }
+
     @GetMapping("/sse")
     public SseEmitter sse(@RequestParam Long userId) {
         return ssePushService.connect(userId);
