@@ -41,12 +41,6 @@
                         <span class="notice-title-cell">{{ row.title }}</span>
                     </template>
                 </el-table-column>
-                <el-table-column prop="noticeType" label="类型" width="100" align="center">
-                    <template #default="{ row }">
-                        <el-tag v-if="row.noticeType" size="small">{{ row.noticeType }}</el-tag>
-                        <span v-else>-</span>
-                    </template>
-                </el-table-column>
                 <el-table-column prop="content" label="内容" min-width="260">
                     <template #default="{ row }">
                         <el-tooltip :content="row.content" placement="top" :show-after="300">
@@ -100,14 +94,6 @@
         <el-form ref="formRef" :model="form" :rules="formRules" label-width="80px">
             <el-form-item label="标题" prop="title">
                 <el-input v-model="form.title" placeholder="请输入公告标题" maxlength="100" show-word-limit></el-input>
-            </el-form-item>
-            <el-form-item label="类型">
-                <el-select v-model="form.noticeType" placeholder="请选择类型" style="width:100%" clearable>
-                    <el-option label="通知" value="通知"></el-option>
-                    <el-option label="公告" value="公告"></el-option>
-                    <el-option label="重要" value="重要"></el-option>
-                    <el-option label="维护" value="维护"></el-option>
-                </el-select>
             </el-form-item>
             <el-form-item label="内容" prop="content">
                 <el-input

@@ -4,10 +4,10 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>HRM · 员工门户</title>
-    <link rel="stylesheet" href="/css/portal.css?v=20261212s">
+    <link rel="stylesheet" href="/css/portal.css?v=20261212t">
     <script src="/vendor/vue.global.prod.js"></script>
     <script src="/vendor/axios.min.js"></script>
-    <script src="/js/api.js?v=20261212s"></script>
+    <script src="/js/api.js?v=20261212t"></script>
 </head>
 <body>
 <div id="app" v-cloak class="introing">
@@ -1017,7 +1017,7 @@
                 <!-- 公告置顶卡 -->
                 <div v-if="msgTopNotice && msgTab !== 'approve'" class="msg-notice-card" @click="openNotice(msgTopNotice)">
                     <div class="mnc-head">
-                        <span class="mnc-tag">{{ msgNoticeTag(msgTopNotice) }}</span>
+                        <span class="mnc-tag">公告</span>
                         <span class="mnc-new" v-if="!msgTopNotice.isRead">未读</span>
                     </div>
                     <div class="mnc-title">{{ msgNoticeTitle(msgTopNotice) }}</div>
@@ -1093,8 +1093,8 @@
                 </div>
                 <div class="np-main">
                     <div class="np-tags">
-                        <span class="np-tag" :class="{ urgent: noticePopup.urgent }">{{ noticePopup.tag || '系统公告' }}</span>
                         <span class="np-new" v-if="noticePopup.fresh"><i></i>刚刚发布</span>
+                        <span class="np-new quiet" v-else><i></i>公司公告</span>
                     </div>
                     <div class="np-title">{{ noticePopup.title }}</div>
                     <div class="np-meta">
@@ -1129,6 +1129,6 @@
     </div>
 </div>
 
-<script src="/js/app.js?v=20261212s"></script>
+<script src="/js/app.js?v=20261212t"></script>
 </body>
 </html>

@@ -128,6 +128,8 @@
                 noticeCache: {},
                 /* 本轮已弹过的公告 id，避免轮询/SSE 重复弹 */
                 noticeSeen: {},
+                /* 本轮已关闭（我知道了/稍后再看）的公告，列表刷新时不再弹第二次 */
+                noticeHandled: {},
                 noticeDismissed: 0
             };
         },
@@ -559,7 +561,7 @@
                 return this.messages.filter(function (m) { return m.bizType === 'NOTICE'; });
             },
             msgApproveList: function () {
-                var keys = { OVERTIME: 1, TRIP: 1, LEAVE: 1, CLOCK_REPAIR: 1 };
+                var keys = { OVERTIME: 1, TRIP: 1, LEAVE: 1, CLOCK_REPAIR: 1, TRIP_REIMBURSE: 1, RESIGNATION: 1 };
                 return this.messages.filter(function (m) { return !!keys[m.bizType]; });
             },
             msgTopNotice: function () {
@@ -2481,6 +2483,20 @@ if (!ghost || !cv) { done(); return; }
                 try { localStorage.setItem('hrm_notice_ack', JSON.stringify(list)); } catch (e) {}
             },
 
+            /* 一条公告的唯一标识：优先用业务 id，SSE 实时推来的还没落库时用消息 id */
+            noticeKey: function (n) {
+                if (!n) return '';
+                return n.bizId != null ? ('b' + n.bizId) : ('m' + n.id);
+            },
+            /* 这条公告是否已经在弹 / 在队列里 / 这一轮已经处理过 */
+            noticeBusy: function (n) {
+                var k = this.noticeKey(n);
+                if (!k) return false;
+                if (this.noticeHandled[k]) return true;
+                if (this.noticePopup && this.noticeKey(this.noticePopup) === k) return true;
+                return this.noticeQueue.some(function (q) { return this.noticeKey(q) === k; }, this);
+            },
+
             /* 把消息里未读、且用户没点过「我知道了」的公告排队弹出 */
             syncNoticeQueue: function () {
                 var self = this;
@@ -2488,7 +2504,12 @@ if (!ghost || !cv) { done(); return; }
                 var freshest = this.msgNoticeList.filter(function (m) {
                     if (m.isRead) return false;
                     if (acks.indexOf(String(m.bizId != null ? m.bizId : m.id)) >= 0) return false;
-                    return !self.noticeSeen[m.id];
+                    if (self.noticeSeen[m.id]) return false;
+                    /* 刚被 SSE 弹过/正在弹/排队中的，不要因为列表刷新再排一次 */
+                    if (self.noticeHandled['b' + m.bizId] || self.noticeHandled['m' + m.id]) return false;
+                    if (self.noticePopup && String(self.noticePopup.bizId) === String(m.bizId)) return false;
+                    if (self.noticeQueue.some(function (q) { return String(q.bizId) === String(m.bizId); })) return false;
+                    return true;
                 });
                 if (!freshest.length) return;
                 /* 从旧到新依次弹，最新的排在最后一个 */
@@ -2561,7 +2582,7 @@ if (!ghost || !cv) { done(); return; }
                     content: (c && c.content) || m.content || '',
                     publisher: (c && (c.createByName || c.publisher)) || '',
                     time: time ? fmtDT(time) : '',
-                    urgent: /重要|紧急/.test(ctype),
+                    urgent: false,
                     /* 登录后补弹的历史公告不写「刚刚发布」，只有 SSE 实时推来的才算新 */
                     fresh: false
                 };
@@ -2569,7 +2590,8 @@ if (!ghost || !cv) { done(); return; }
 
             enqueueNotice: function (n) {
                 if (!n) return;
-                if (this.noticePopup && this.noticePopup.id === n.id) return;
+                if (this.noticeBusy(n)) return;
+                if (this.noticePopup && String(this.noticePopup.bizId) === String(n.bizId) && n.bizId != null) return;
                 this.noticeQueue.push(n);
                 if (!this.noticePopup) this.showNextNotice();
             },
@@ -2595,6 +2617,7 @@ if (!ghost || !cv) { done(); return; }
             /* 稍后再看：这次不弹了，下次登录还会弹（未读状态保留） */
             snoozeNotice: function () {
                 if (!this.noticePopup) return;
+                this.noticeHandled[this.noticeKey(this.noticePopup)] = 1;
                 this.noticeDismissed++;
                 this.noticePopup = null;
                 this.showNextNotice();
@@ -2603,16 +2626,25 @@ if (!ghost || !cv) { done(); return; }
             ackNotice: function () {
                 var p = this.noticePopup;
                 if (!p) return;
+                this.noticeHandled[this.noticeKey(p)] = 1;
                 this.ackNoticeId(p.bizId != null ? p.bizId : p.id);
                 var self = this;
-                if (p.id != null) {
-                    API.messageRead(p.id).then(function () {
-                        var m = self.messages.filter(function (x) { return x.id === p.id; })[0];
-                        if (m && !m.isRead) {
-                            m.isRead = true;
-                            self.msgUnread = Math.max(0, self.msgUnread - 1);
-                        }
+                /* SSE 实时推来的那条消息 id 是临时的，落库后靠 bizId 找真正的消息去标已读 */
+                var target = this.messages.filter(function (x) {
+                    if (p.id != null && x.id === p.id) return true;
+                    return p.bizId != null && String(x.bizType) === 'NOTICE' && String(x.bizId) === String(p.bizId);
+                })[0];
+                var mark = function (m) {
+                    if (!m || m.isRead) return;
+                    API.messageRead(m.id).then(function () {
+                        m.isRead = true;
+                        self.msgUnread = Math.max(0, self.msgUnread - 1);
                     }).catch(function () {});
+                };
+                if (target) {
+                    mark(target);
+                } else if (typeof p.id === 'number') {
+                    mark({ id: p.id, isRead: false });
                 }
                 this.noticeDismissed++;
                 this.noticePopup = null;
@@ -2717,12 +2749,12 @@ if (!ghost || !cv) { done(); return; }
                             var fresh = {
                                 id: 'sse-' + Date.now(),
                                 bizId: data.bizId,
-                                tag: tag,
+                                tag: '公告',
                                 title: titleOnly,
                                 content: data.content || '',
                                 publisher: data.senderName || '',
                                 time: '刚刚',
-                                urgent: /重要|紧急/.test(tag),
+                                urgent: false,
                                 fresh: true
                             };
                             if (data.bizId != null) self.fillNoticeDetail(data.bizId);
