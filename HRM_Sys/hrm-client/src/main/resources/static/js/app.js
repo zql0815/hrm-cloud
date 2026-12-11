@@ -94,6 +94,7 @@
                 })(),
                 calRecords: [],
                 calLoading: false,
+                calShifts: {},
 
                 nowTick: Date.now(),
 
@@ -308,7 +309,7 @@
             calSummary: function () {
                 var s = { work: 0, rest: 0, holiday: 0, adjust: 0 };
                 this.calCells.forEach(function (c) {
-                    if (c.empty) return;
+                    if (c.out) return;
                     if (c.type === 1) s.work++;
                     else if (c.type === 0) s.rest++;
                     else if (c.type === 2) s.holiday++;
@@ -385,6 +386,7 @@
                 var now = new Date(this.nowTick);
                 var todayStr = ymd(now);
                 var map = this.calMap;
+                var shifts = this.calShifts || {};
                 var att = {};
                 if (this.calMonth === todayStr.slice(0, 7)) {
                     this.monthDays.forEach(function (d) { if (d.day) att[d.day] = d; });
@@ -393,8 +395,14 @@
                 this.monthDays.forEach(function (d) { if (d.workHours > maxH) maxH = d.workHours; });
                 var cells = [];
                 var i, day;
+                /* 首行前面补上个月的日期，末尾补下个月的，保证每一行都是满的 */
+                var prevTotal = new Date(y, m - 1, 0).getDate();
                 for (i = 0; i < lead; i++) {
-                    cells.push({ day: '', cls: 'cal-empty', label: '', tip: '', bar: 0, today: false });
+                    cells.push({
+                        day: prevTotal - lead + 1 + i, cls: '', out: true,
+                        label: '', tip: '', shift: '', shiftName: '', weekLabel: '',
+                        bar: 0, today: false
+                    });
                 }
                 for (day = 1; day <= total; day++) {
                     var key = y + '-' + pad(m) + '-' + pad(day);
@@ -425,9 +433,31 @@
                     } else if (a && type !== 0 && type !== 2) {
                         tip += ' · 未打卡';
                     }
+                    /* 班次：直接用后端算好的排班（已结合工作日历判断休息） */
+                    var sr = shifts[key];
+                    var shift = '', shiftName = '';
+                    if (sr) {
+                        if (!sr.rest && sr.startTime) {
+                            shift = String(sr.startTime).slice(0, 5) + '-' + String(sr.endTime).slice(0, 5);
+                            shiftName = sr.scheduleName || '';
+                            tip += ' · ' + (sr.scheduleName || '排班') + ' ' + shift;
+                        } else if (sr.restLabel) {
+                            tip += ' · ' + sr.restLabel;
+                        }
+                    }
                     cells.push({
                         day: day, cls: cls, label: label, tip: tip,
+                        shift: shift, shiftName: shiftName,
+                        weekLabel: ['周日', '周一', '周二', '周三', '周四', '周五', '周六'][w],
                         bar: bar, today: key === todayStr
+                    });
+                }
+                var trail = (7 - (cells.length % 7)) % 7;
+                for (i = 1; i <= trail; i++) {
+                    cells.push({
+                        day: i, cls: '', out: true,
+                        label: '', tip: '', shift: '', shiftName: '', weekLabel: '',
+                        bar: 0, today: false
                     });
                 }
                 return cells;
@@ -439,7 +469,7 @@
             calStats: function () {
                 var work = 0, rest = 0, holiday = 0;
                 this.calCells.forEach(function (c) {
-                    if (!c.day) return;
+                    if (!c.day || c.out) return;
                     if (c.cls === 'cal-holiday') holiday++;
                     else if (c.cls === 'cal-rest') rest++;
                     else work++;
@@ -1461,6 +1491,14 @@ if (!ghost || !cv) { done(); return; }
                 this.connectSSE();
 
                 var self = this;
+                /* 兜底：后端重启等原因导致 SSE 断开时，切回本页会重新对一次日历，避免看到旧数据 */
+                document.addEventListener('visibilitychange', function () {
+                    if (!document.hidden && self.page === 'attendance') self.loadCalendar();
+                });
+                /* 兜底：停留在考勤页时每 30 秒静默对一次，SSE 万一没到也不会一直看旧数据 */
+                setInterval(function () {
+                    if (!document.hidden && self.page === 'attendance') self.loadCalendar();
+                }, 30000);
                 setInterval(function () { self.nowTick = Date.now(); }, 1000);
                 setInterval(function () { self.loadApplies(); }, 10000);
                 /* 兜底轮询：SSE 正常时消息是秒级到的，这里只在断线时补漏，10 秒一次 */
@@ -1632,11 +1670,24 @@ if (!ghost || !cv) { done(); return; }
                 var self = this;
                 if (!self.calMonth) return;
                 self.calLoading = true;
-                API.workCalendarMonth(self.calMonth).then(function (list) {
-                    self.calRecords = (list || []).filter(function (r) { return r && r.calendarDate; });
-                }).catch(function () {
-                    self.calRecords = [];
-                }).then(function () {
+                var reqs = [
+                    API.workCalendarMonth(self.calMonth).then(function (list) {
+                        self.calRecords = (list || []).filter(function (r) { return r && r.calendarDate; });
+                    }).catch(function () {
+                        self.calRecords = [];
+                    })
+                ];
+                /* 排班一起取：日历只管哪天休，排班才知道几点上班 */
+                if (self.userId) {
+                    reqs.push(API.scheduleMonth(self.userId, self.calMonth).then(function (list) {
+                        var map = {};
+                        (list || []).forEach(function (d) { if (d && d.date) map[d.date] = d; });
+                        self.calShifts = map;
+                    }).catch(function () {
+                        self.calShifts = {};
+                    }));
+                }
+                Promise.all(reqs).then(function () {
                     self.calLoading = false;
                 });
             },
@@ -2942,6 +2993,16 @@ if (!ghost || !cv) { done(); return; }
                     var url = '/message/sse?userId=' + this.userId;
                     var es = new EventSource(url);
                     es.addEventListener('hello', function () {});
+                    es.addEventListener('calendar', function (ev) {
+                        /* 管理员刚改了工作日历：重拉日历与排班，页面不用刷；
+                           改的不是当前看的月份就不打扰 */
+                        var d = {};
+                        try { d = JSON.parse(ev.data); } catch (e) { d = {}; }
+                        console.log('[SSE calendar] 收到推送:', ev.data);
+                        if (d.yearMonth && self.calMonth && d.yearMonth !== self.calMonth) return;
+                        self.loadCalendar();
+                        if (self.page === 'attendance') self.toast('工作日历已更新', 'ok');
+                    });
                     es.addEventListener('notify', function (ev) {
                         var data = {};
                         try { data = JSON.parse(ev.data); } catch (e) { data = { title: ev.data }; }
