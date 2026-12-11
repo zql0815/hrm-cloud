@@ -220,6 +220,16 @@
         return http.post('/attendance/recalc', null, { params: { userId: userId, date: date } });
     }
 
+    // 我的排班（按日期区间逐天返回当天班次）
+    function scheduleWeek(userId, startDate, endDate) {
+        return http.get('/userSchedule/week', { params: { userId: userId, startDate: startDate, endDate: endDate } });
+    }
+
+    // 我的排班（整月，给考勤页日历用）
+    function scheduleMonth(userId, yearMonth) {
+        return http.get('/userSchedule/month', { params: { userId: userId, yearMonth: yearMonth } });
+    }
+
     // 工作日历（排班）：返回该用户部门生效的日历记录（部门覆盖全局，只有被调整过的日期才有记录）
     function workCalendarMonth(yearMonth) {
         return http.get('/workCalendar/month', { params: { yearMonth: yearMonth } });
@@ -395,6 +405,8 @@
         attendanceRange: attendanceRange,
         attendanceSummary: attendanceSummary,
         attendanceRecalc: attendanceRecalc,
+        scheduleWeek: scheduleWeek,
+        scheduleMonth: scheduleMonth,
         workCalendarMonth: workCalendarMonth,
         leaveApply: leaveApply,
         leaveMine: leaveMine,
