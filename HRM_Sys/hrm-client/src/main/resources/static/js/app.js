@@ -2376,10 +2376,38 @@ if (!ghost || !cv) { done(); return; }
 
             clickMessage: function (msg) {
                 this.markOneRead(msg);
-                if (msg.bizType === 'OVERTIME' || msg.bizType === 'TRIP'
-                        || msg.bizType === 'LEAVE' || msg.bizType === 'CLOCK_REPAIR') {
+                var tabMap = {
+                    OVERTIME: 'overtime',
+                    TRIP: 'trip',
+                    LEAVE: 'leave',
+                    CLOCK_REPAIR: 'repair',
+                    RESIGNATION: 'resignation'
+                };
+                var tab = tabMap[msg.bizType];
+                if (tab) {
                     this.msgDrawer = false;
+                    this.applyTab = tab;
                     this.go('apply');
+                    var self = this;
+                    var openDetailForMsg = function () {
+                        var listMap = {
+                            overtime: self.overtime,
+                            trip: self.trip,
+                            leave: self.leave,
+                            repair: self.repair,
+                            resignation: self.resignation
+                        };
+                        var list = listMap[tab] || [];
+                        var raw = (Array.isArray(list) ? list : []).find(function (item) {
+                            return String(item.id) === String(msg.bizId);
+                        });
+                        if (raw) {
+                            var row = self.decorateRow(raw);
+                            self.openDetail(row);
+                        }
+                    };
+                    openDetailForMsg();
+                    setTimeout(openDetailForMsg, 400);
                 }
             },
 
