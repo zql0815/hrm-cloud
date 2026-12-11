@@ -1,13 +1,13 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="zh-CN">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>HRM · 员工门户</title>
-    <link rel="stylesheet" href="/css/portal.css?v=20261212a6">
+    <link rel="stylesheet" href="/css/portal.css?v=20261212a7">
     <script src="/vendor/vue.global.prod.js"></script>
     <script src="/vendor/axios.min.js"></script>
-    <script src="/js/api.js?v=20261212a6"></script>
+    <script src="/js/api.js?v=20261212a7"></script>
 </head>
 <body>
 <div id="app" v-cloak class="introing">
@@ -1087,7 +1087,7 @@
     <!-- ==================== 公告弹窗 ==================== -->
     <div class="np-mask" v-if="noticePopup" @click.self="snoozeNotice()">
         <div class="np-dialog" :class="{ 'is-urgent': noticePopup.urgent }" role="dialog" aria-modal="true" aria-label="公司公告">
-            <button class="np-x" @click="snoozeNotice()" aria-label="关闭">
+            <button class="np-x" @click="snoozeNotice()" aria-label="关闭，稍后再看" title="关闭，稍后再看">
                 <svg viewBox="0 0 24 24"><path d="M18 6L6 18M6 6l12 12"/></svg>
             </button>
             <div class="np-head">
@@ -1109,7 +1109,6 @@
                 <span class="np-page" v-if="noticeCount > 1">{{ noticeIndex }} / {{ noticeCount }}</span>
                 <span class="np-page" v-else></span>
                 <div class="np-btns">
-                    <button class="np-btn ghost" v-if="!noticePopup.urgent" @click="snoozeNotice()">稍后再看</button>
                     <button class="np-btn ink" @click="ackNotice()">我知道了</button>
                 </div>
             </div>
@@ -1117,6 +1116,6 @@
     </div>
 </div>
 
-<script src="/js/app.js?v=20261212a6"></script>
+<script src="/js/app.js?v=20261212a7"></script>
 </body>
 </html>
