@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="zh-CN">
 <head>
     <meta charset="UTF-8">
@@ -783,11 +783,11 @@
                         <template v-if="drawer.type === 'overtime' || drawer.type === 'reedit_overtime'">
                             <div class="field">
                                 <label>开始时间</label>
-                                <input type="datetime-local" v-model="form.startTime">
+                                <input type="datetime-local" v-model="form.startTime" :min="todayMin" @keydown.prevent>
                             </div>
                             <div class="field">
                                 <label>结束时间</label>
-                                <input type="datetime-local" v-model="form.endTime">
+                                <input type="datetime-local" v-model="form.endTime" :min="todayMin" @keydown.prevent>
                             </div>
                             <div class="field">
                                 <label>加班地点</label>
@@ -815,11 +815,11 @@
                             </div>
                             <div class="field">
                                 <label>开始时间</label>
-                                <input type="datetime-local" v-model="form.startTime" @input="onTripTimeChange">
+                                <input type="datetime-local" v-model="form.startTime" :min="todayMin" @keydown.prevent @input="onTripTimeChange">
                             </div>
                             <div class="field">
                                 <label>结束时间</label>
-                                <input type="datetime-local" v-model="form.endTime" @input="onTripTimeChange">
+                                <input type="datetime-local" v-model="form.endTime" :min="todayMin" @keydown.prevent @input="onTripTimeChange">
                             </div>
                             <div class="field">
                                 <label>出差天数</label>
@@ -919,11 +919,11 @@
                             </div>
                             <div class="field">
                                 <label>开始时间</label>
-                                <input type="datetime-local" v-model="form.startTime" @input="onLeaveTimeChange">
+                                <input type="datetime-local" v-model="form.startTime" :min="todayMin" @keydown.prevent @input="onLeaveTimeChange">
                             </div>
                             <div class="field">
                                 <label>结束时间</label>
-                                <input type="datetime-local" v-model="form.endTime" @input="onLeaveTimeChange">
+                                <input type="datetime-local" v-model="form.endTime" :min="todayMin" @keydown.prevent @input="onLeaveTimeChange">
                             </div>
                         </template>
 
@@ -932,7 +932,7 @@
                             <div class="field">
                                 <label>补卡日期</label>
                                 <input type="date" v-model="form.repairDate"
-                                       :min="repairDateRange.minDate" :max="repairDateRange.maxDate">
+                                       :min="repairDateRange.minDate" :max="repairDateRange.maxDate" @keydown.prevent>
                             </div>
                             <div class="field">
                                 <label>补卡时段 <span style="color:var(--ink-3);font-size:10px">（灰色为已过或不可补）</span></label>
@@ -963,11 +963,11 @@
                             </div>
                             <div class="field">
                                 <label>申请日期</label>
-                                <input type="date" v-model="form.applyDate">
+                                <input type="date" v-model="form.applyDate" :min="todayMinDate" @keydown.prevent>
                             </div>
                             <div class="field">
                                 <label>期望离职日期</label>
-                                <input type="date" v-model="form.expectLeaveDate">
+                                <input type="date" v-model="form.expectLeaveDate" :min="todayMinDate" @keydown.prevent>
                             </div>
                         </template>
 

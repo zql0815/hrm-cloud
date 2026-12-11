@@ -170,6 +170,10 @@
                 var d = new Date(this.nowTick);
                 return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + 'T00:00';
             },
+            todayMinDate: function () {
+                var d = new Date(this.nowTick);
+                return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+            },
             currentClock: function () {
                 var d = new Date(this.nowTick);
                 return hm(d) + ':' + pad(d.getSeconds());
@@ -1338,23 +1342,42 @@ if (!ghost || !cv) { done(); return; }
                     this._pendingSuppressId = rid;
                     this.openCreate(p.type);
                     var raw = p.raw || {};
-                    var initFmt = function (v) {
-                        var d = toDate(v);
-                        if (!d) return '';
+                    var todayTs = new Date(); todayTs.setHours(0, 0, 0, 0);
+                    var fmt = function (d) {
                         var pad = function (x) { return x < 10 ? '0' + x : '' + x; };
                         return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate())
                             + 'T' + pad(d.getHours()) + ':' + pad(d.getMinutes());
                     };
-                    var initDate = function (v) {
-                        var d = toDate(v);
+                    var clampDt = function (dStr, fallbackH, fallbackM) {
+                        var d = toDate(dStr);
                         if (!d) return '';
+                        if (d.getTime() < todayTs.getTime()) {
+                            d = new Date(todayTs.getTime());
+                            d.setHours(fallbackH, fallbackM, 0, 0);
+                        }
+                        return fmt(d);
+                    };
+                    var clampD = function (dStr) {
+                        var d = toDate(dStr);
+                        if (!d) return '';
+                        if (d.getTime() < todayTs.getTime()) {
+                            d = new Date(todayTs.getTime());
+                        }
                         var pad = function (x) { return x < 10 ? '0' + x : '' + x; };
                         return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
                     };
-                    this.form.title = raw.title || '';
+                    var isRepair = (p.type === 'repair');
+                    var typeTitleMap = { overtime: '加班申请', trip: '出差申请', leave: '请假申请', repair: '补卡申请', resignation: '离职申请', reimburse: '报销申请' };
+                    this.form.title = typeTitleMap[p.type] || '申请';
                     this.form.reason = raw.reason || '';
-                    this.form.startTime = initFmt(raw.startTime);
-                    this.form.endTime = initFmt(raw.endTime);
+                    var sStr = clampDt(raw.startTime, 9, 0);
+                    var eStr = clampDt(raw.endTime, 17, 0);
+                    if (sStr && eStr && new Date(eStr).getTime() <= new Date(sStr).getTime()) {
+                        var sd = new Date(sStr); sd.setHours(sd.getHours() + 8);
+                        eStr = fmt(sd);
+                    }
+                    this.form.startTime = sStr;
+                    this.form.endTime = eStr;
                     this.form.overtimeHours = raw.overtimeHours || '';
                     this.form.overtimeLocation = raw.overtimeLocation || '';
                     this.form.destination = raw.destination || '';
@@ -1365,11 +1388,19 @@ if (!ghost || !cv) { done(); return; }
                     this.form.totalDay = raw.totalDay || '';
                     this.form.workDay = raw.workDay || raw.totalDay || '';
                     this.form.clockType = raw.clockType || 'IN';
-                    this.form.targetClockTime = initFmt(raw.targetClockTime);
-                    this.form.repairDate = initDate(raw.targetClockTime);
+                    this.form.targetClockTime = isRepair ? (function () {
+                        var d = toDate(raw.targetClockTime); if (!d) return '';
+                        var pad = function (x) { return x < 10 ? '0' + x : '' + x; };
+                        return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + 'T' + pad(d.getHours()) + ':' + pad(d.getMinutes());
+                    })() : clampDt(raw.targetClockTime, false);
+                    this.form.repairDate = isRepair ? (function () {
+                        var d = toDate(raw.targetClockTime); if (!d) return '';
+                        var pad = function (x) { return x < 10 ? '0' + x : '' + x; };
+                        return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+                    })() : clampD(raw.targetClockTime);
                     this.form.resignType = raw.resignType || '主动辞职';
-                    this.form.applyDate = initDate(raw.applyDate);
-                    this.form.expectLeaveDate = initDate(raw.expectLeaveDate);
+                    this.form.applyDate = clampD(raw.applyDate);
+                    this.form.expectLeaveDate = clampD(raw.expectLeaveDate);
                 } else if (p.kind === 'pending') {
                     this.applyTab = p.type;
                     this.go('apply');
@@ -2022,12 +2053,13 @@ if (!ghost || !cv) { done(); return; }
                     invoices: [], remark: ''
                 };
                 this.drawer = { type: type, title: m.title, sub: m.sub };
+                var self = this;
                 if (type === 'overtime' || type === 'reedit_overtime' || type === 'trip' || type === 'reedit_trip' || type === 'leave' || type === 'reedit_leave') {
                     this.$nextTick(function () {
                         var inputs = document.querySelectorAll('input[type="datetime-local"]');
-                        var today = todayStr() + 'T00:00';
+                        var todayMinVal = todayStr() + 'T00:00';
                         for (var i = 0; i < inputs.length; i++) {
-                            inputs[i].min = today;
+                            var finalMin = todayMinVal;
                             if (type === 'overtime' || type === 'reedit_overtime') {
                                 var now = new Date();
                                 var dow = now.getDay();
@@ -2035,10 +2067,23 @@ if (!ghost || !cv) { done(); return; }
                                 monday.setDate(now.getDate() - (dow === 0 ? 6 : dow - 1));
                                 var friday = new Date(monday);
                                 friday.setDate(monday.getDate() + 4);
-                                var weekMin = monday.getFullYear() + '-' + pad(monday.getMonth() + 1) + '-' + pad(monday.getDate()) + 'T00:00';
+                                finalMin = monday.getFullYear() + '-' + pad(monday.getMonth() + 1) + '-' + pad(monday.getDate()) + 'T00:00';
                                 var weekMax = friday.getFullYear() + '-' + pad(friday.getMonth() + 1) + '-' + pad(friday.getDate()) + 'T23:59';
-                                inputs[i].min = weekMin;
                                 inputs[i].max = weekMax;
+                            }
+                            inputs[i].min = finalMin;
+                            if (inputs[i].value && inputs[i].value < finalMin) {
+                                inputs[i].value = finalMin;
+                            }
+                        }
+                    });
+                } else if (type === 'resignation' || type === 'reedit_resignation') {
+                    this.$nextTick(function () {
+                        var todayMinVal = todayStr();
+                        var dateInputs = document.querySelectorAll('input[type="date"]');
+                        for (var i = 0; i < dateInputs.length; i++) {
+                            if (dateInputs[i].value && dateInputs[i].value < todayMinVal) {
+                                dateInputs[i].value = todayMinVal;
                             }
                         }
                     });
@@ -2371,8 +2416,28 @@ if (!ghost || !cv) { done(); return; }
                 var type = this.drawer.type;
                 var payload = null;
                 var call = null;
+                var todayStart = new Date(); todayStart.setHours(0, 0, 0, 0);
+                var checkDt = function (val, label) {
+                    if (!val) return;
+                    var t = new Date(val).getTime();
+                    if (t < todayStart.getTime()) {
+                        self.toast(label + '不能早于今天', 'err');
+                        throw new Error(label + '不能早于今天');
+                    }
+                };
+                var checkD = function (val, label) {
+                    if (!val) return;
+                    var d = new Date(val + 'T00:00:00');
+                    if (d.getTime() < todayStart.getTime()) {
+                        self.toast(label + '不能早于今天', 'err');
+                        throw new Error(label + '不能早于今天');
+                    }
+                };
 
+                try {
                 if (type === 'overtime') {
+                    checkDt(f.startTime, '加班开始时间');
+                    checkDt(f.endTime, '加班结束时间');
                     if (!f.startTime || !f.endTime) { this.toast('请选择加班起止时间', 'err'); return; }
                     if (new Date(f.endTime) <= new Date(f.startTime)) { this.toast('结束时间必须晚于开始时间', 'err'); return; }
                     var hours = Math.max(0, (new Date(f.endTime) - new Date(f.startTime)) / 3600000);
@@ -2387,6 +2452,8 @@ if (!ghost || !cv) { done(); return; }
                     };
                     call = API.overtimeApply(payload);
                 } else if (type === 'trip') {
+                    checkDt(f.startTime, '出差开始时间');
+                    checkDt(f.endTime, '出差结束时间');
                     if (!f.startTime || !f.endTime) { this.toast('请选择出差起止时间', 'err'); return; }
                     var days = Math.max(0.5, Math.round(this._calcWorkMinutes(f.startTime, f.endTime) / 540 * 10) / 10);
                     payload = {
@@ -2404,6 +2471,8 @@ if (!ghost || !cv) { done(); return; }
                     };
                     call = API.tripApply(payload);
                 } else if (type === 'leave') {
+                    checkDt(f.startTime, '请假开始时间');
+                    checkDt(f.endTime, '请假结束时间');
                     if (!f.startTime || !f.endTime) { this.toast('请选择请假起止时间', 'err'); return; }
                     var leaveDays = Math.max(0.5, Math.round(this._calcWorkMinutes(f.startTime, f.endTime) / 540 * 10) / 10);
                     payload = {
@@ -2417,6 +2486,8 @@ if (!ghost || !cv) { done(); return; }
                     };
                     call = API.leaveApply(payload);
                 } else if (type === 'resignation') {
+                    checkD(f.applyDate, '申请日期');
+                    checkD(f.expectLeaveDate, '期望离职日期');
                     if (!f.expectLeaveDate) { this.toast('请选择期望离职日期', 'err'); return; }
                     payload = {
                         userId: Number(this.userId),
@@ -2456,6 +2527,9 @@ if (!ghost || !cv) { done(); return; }
                         reason: f.reason
                     };
                     call = API.repairApply(payload);
+                }
+                } catch (e) {
+                    return;
                 }
 
                 this.submitting = true;
@@ -2579,11 +2653,26 @@ if (!ghost || !cv) { done(); return; }
                 var type = this.drawer.innerType;
                 if (!f.id) { this.toast('缺少记录 ID', 'err'); return; }
                 if (!f.title) { this.toast('请先填写申请标题', 'err'); return; }
+                var todayStart = new Date(); todayStart.setHours(0, 0, 0, 0);
+                var checkDt = function (val, label) {
+                    if (!val) return;
+                    var t = new Date(val).getTime();
+                    if (t < todayStart.getTime()) { self.toast(label + '不能早于今天', 'err'); return true; }
+                    return false;
+                };
+                var checkD = function (val, label) {
+                    if (!val) return;
+                    var d = new Date(val + 'T00:00:00');
+                    if (d.getTime() < todayStart.getTime()) { self.toast(label + '不能早于今天', 'err'); return true; }
+                    return false;
+                };
 
                 var payload = null;
                 var call = null;
 
                 if (type === 'overtime') {
+                    if (checkDt(f.startTime, '加班开始时间')) return;
+                    if (checkDt(f.endTime, '加班结束时间')) return;
                     if (!f.startTime || !f.endTime) { this.toast('请选择加班起止时间', 'err'); return; }
                     if (new Date(f.endTime) <= new Date(f.startTime)) { this.toast('结束时间必须晚于开始时间', 'err'); return; }
                     var hours = Math.max(0, (new Date(f.endTime) - new Date(f.startTime)) / 3600000);
@@ -2599,6 +2688,8 @@ if (!ghost || !cv) { done(); return; }
                     };
                     call = API.overtimeReedit(payload);
                 } else if (type === 'trip') {
+                    if (checkDt(f.startTime, '出差开始时间')) return;
+                    if (checkDt(f.endTime, '出差结束时间')) return;
                     if (!f.startTime || !f.endTime) { this.toast('请选择出差起止时间', 'err'); return; }
                     var days = Math.max(0.5, Math.round(this._calcWorkMinutes(f.startTime, f.endTime) / 540 * 10) / 10);
                     payload = {
@@ -2617,6 +2708,8 @@ if (!ghost || !cv) { done(); return; }
                     };
                     call = API.tripReedit(payload);
                 } else if (type === 'leave') {
+                    if (checkDt(f.startTime, '请假开始时间')) return;
+                    if (checkDt(f.endTime, '请假结束时间')) return;
                     if (!f.startTime || !f.endTime) { this.toast('请选择请假起止时间', 'err'); return; }
                     var leaveDays = Math.max(0.5, Math.round(this._calcWorkMinutes(f.startTime, f.endTime) / 540 * 10) / 10);
                     payload = {
@@ -2631,6 +2724,8 @@ if (!ghost || !cv) { done(); return; }
                     };
                     call = API.leaveReedit(payload);
                 } else if (type === 'resignation') {
+                    if (checkD(f.applyDate, '申请日期')) return;
+                    if (checkD(f.expectLeaveDate, '期望离职日期')) return;
                     if (!f.expectLeaveDate) { this.toast('请选择期望离职日期', 'err'); return; }
                     payload = {
                         id: f.id,
