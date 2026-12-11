@@ -6,4 +6,5 @@ import java.util.List;
 
 public interface SysPostService {
     List<SysPost> getAll();
+    List<SysPost> getByDeptId(Long deptId);
 }

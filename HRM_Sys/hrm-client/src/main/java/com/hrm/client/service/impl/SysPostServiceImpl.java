@@ -19,4 +19,9 @@ public class SysPostServiceImpl implements SysPostService {
     public List<SysPost> getAll() {
         return sysPostMapper.selectAll();
     }
+
+    @Override
+    public List<SysPost> getByDeptId(Long deptId) {
+        return sysPostMapper.selectList(deptId, null, null);
+    }
 }

@@ -4,11 +4,8 @@ import com.hrm.common.dto.ResponseResult;
 import com.hrm.common.entity.SysNotice;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.ParameterizedTypeReference;
-import org.springframework.http.HttpEntity;
-import org.springframework.http.HttpHeaders;
-import org.springframework.http.HttpMethod;
-import org.springframework.http.MediaType;
-import org.springframework.http.ResponseEntity;
+import org.springframework.http.*;
+import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestTemplate;
 
@@ -28,6 +25,7 @@ public class NoticeBroadcastService {
     private String clientBaseUrl;
 
     /** 发布公告：入库到每个员工的消息中心，并在同一个事务提交后推 SSE */
+    @Async
     public void broadcast(SysNotice notice) {
         if (notice == null || notice.getId() == null) return;
         try {
