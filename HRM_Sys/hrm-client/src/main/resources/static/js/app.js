@@ -1327,7 +1327,21 @@ if (!ghost || !cv) { done(); return; }
                 var self = this;
                 setInterval(function () { self.nowTick = Date.now(); }, 1000);
                 setInterval(function () { self.loadApplies(); }, 10000);
-                setInterval(function () { self.loadMessages(); }, 60000);
+                /* 兜底轮询：SSE 正常时消息是秒级到的，这里只在断线时补漏，10 秒一次 */
+                setInterval(function () { if (!document.hidden) self.loadMessages(); }, 10000);
+                /* 连接看门狗：EventSource 静默死掉时浏览器不会报错，这里每 10 秒自检一次 */
+                setInterval(function () {
+                    if (document.hidden) return;
+                    var es = self.msgEventSource;
+                    if (!es || es.readyState === 2) self.connectSSE();
+                }, 10000);
+                /* 切回标签页立刻同步一次，不用等轮询 */
+                document.addEventListener('visibilitychange', function () {
+                    if (document.hidden) return;
+                    self.loadMessages();
+                    var es = self.msgEventSource;
+                    if (!es || es.readyState === 2) self.connectSSE();
+                });
 
                 /* 等用户信息（含头像）与字体都就绪再开始入场，位置才量得准 */
                 var started = false;
@@ -2768,7 +2782,8 @@ if (!ghost || !cv) { done(); return; }
                     es.onerror = function () {
                         try { es.close(); } catch (e) {}
                         self.msgEventSource = null;
-                        setTimeout(function () { self.connectSSE(); }, 8000);
+                        /* 1.5 秒就重连，别等太久（原来 8 秒，断线期间只能靠轮询） */
+                        setTimeout(function () { self.connectSSE(); }, 1500);
                     };
                     this.msgEventSource = es;
                 } catch (e) {}

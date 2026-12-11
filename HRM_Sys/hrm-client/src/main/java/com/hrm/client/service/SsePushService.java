@@ -1,16 +1,52 @@
 package com.hrm.client.service;
 
+import jakarta.annotation.PostConstruct;
+import jakarta.annotation.PreDestroy;
 import org.springframework.stereotype.Service;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 import java.io.IOException;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.TimeUnit;
 
 @Service
 public class SsePushService {
 
     private final Map<Long, SseEmitter> emitters = new ConcurrentHashMap<>();
+
+    /* 心跳：每 15 秒给所有连接发一次注释帧。
+       作用有两个：一是让 Nginx/浏览器/系统代理别把长连接判成空闲掐掉；
+       二是写失败就能立刻发现这条连接已经死了，及时清掉，避免“看着在线其实收不到”。 */
+    private final ScheduledExecutorService heartbeat =
+            Executors.newSingleThreadScheduledExecutor(r -> {
+                Thread t = new Thread(r, "sse-heartbeat");
+                t.setDaemon(true);
+                return t;
+            });
+
+    @PostConstruct
+    public void startHeartbeat() {
+        heartbeat.scheduleAtFixedRate(() -> {
+            if (emitters.isEmpty()) return;
+            emitters.forEach((userId, emitter) -> {
+                try {
+                    emitter.send(SseEmitter.event().comment("ping"));
+                } catch (Exception e) {
+                    emitters.remove(userId);
+                    try { emitter.complete(); } catch (Exception ignored) {}
+                    System.out.println("[SSE] 心跳失败，清理用户 " + userId + " 的僵尸连接");
+                }
+            });
+        }, 15, 15, TimeUnit.SECONDS);
+    }
+
+    @PreDestroy
+    public void stopHeartbeat() {
+        heartbeat.shutdownNow();
+    }
 
     public SseEmitter connect(Long userId) {
         disconnect(userId);
