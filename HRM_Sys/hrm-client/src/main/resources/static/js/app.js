@@ -2969,14 +2969,16 @@ if (!ghost || !cv) { done(); return; }
                     var es = new EventSource(url);
                     es.addEventListener('hello', function () {});
                     es.addEventListener('calendar', function (ev) {
-                        /* 管理员刚改了工作日历：重拉日历与排班，页面不用刷；
-                           改的不是当前看的月份就不打扰 */
+                        /* 管理员刚改了工作日历或排班：重拉日历与排班，页面不用刷；
+                           改的不是当前看的月份就不打扰（排班不带月份，一律刷新） */
                         var d = {};
                         try { d = JSON.parse(ev.data); } catch (e) { d = {}; }
                         console.log('[SSE calendar] 收到推送:', ev.data);
                         if (d.yearMonth && self.calMonth && d.yearMonth !== self.calMonth) return;
                         self.loadCalendar();
-                        if (self.page === 'attendance') self.toast('工作日历已更新', 'ok');
+                        if (self.page === 'attendance') {
+                            self.toast(d.source === 'schedule' ? '排班已更新' : '工作日历已更新', 'ok');
+                        }
                     });
                     es.addEventListener('notify', function (ev) {
                         var data = {};

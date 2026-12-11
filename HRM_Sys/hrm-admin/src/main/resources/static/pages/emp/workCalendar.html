@@ -253,7 +253,7 @@
         <div class="ed-opts">
             <div v-for="o in options" :key="o.v"
                  class="ed-opt" :class="{ on: form.type === o.v }"
-                 @click="form.type = o.v">
+                 @click="pickType(o.v)">
                 <b>{{ o.label }}</b>
                 <small>{{ o.desc }}</small>
             </div>
@@ -475,6 +475,14 @@
                 editVisible.value = true;
             }
 
+            /* 切换工作日/休息日时把备注清空：否则上一种类型的备注（比如「公司冬游」）会带到新类型上 */
+            function pickType(v) {
+                if (form.type !== v) {
+                    form.remark = '';
+                }
+                form.type = v;
+            }
+
             async function save() {
                 if (!editing.value || !canSave.value) return;
                 saving.value = true;
@@ -561,7 +569,7 @@
                 cells, stat,
                 shift, gotoMonth, onScopeChange,
                 editVisible, saving, editing, form, options, editDateText, curRemark,
-                canRestore, canSave, openEdit, save, restore,
+                canRestore, canSave, openEdit, pickType, save, restore,
                 pubStatus, pubState, publishing, publish
             };
         }

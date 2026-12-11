@@ -120,7 +120,7 @@ img { max-width: 100%; }
 .rail-nav {
     display: flex;
     flex-direction: column;
-    gap: 6px;
+    gap: 22px;
     flex: 1;
 }
 
@@ -157,25 +157,6 @@ img { max-width: 100%; }
     z-index: 40;
 }
 .rail-btn:hover::after { opacity: 1; transform: translateY(-50%) translateX(0); }
-
-.rail-foot { margin-top: auto; }
-.rail-ava {
-    width: 34px;
-    height: 34px;
-    border-radius: 50%;
-    background: #DDDDD8;
-    color: #55554F;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 12px;
-    font-weight: 600;
-    overflow: hidden;
-    cursor: pointer;
-    transition: box-shadow .2s ease;
-}
-.rail-ava:hover { box-shadow: 0 0 0 3px #E4E4DF; }
-.rail-ava img { width: 100%; height: 100%; object-fit: cover; }
 
 /* ===================== 主区 ===================== */
 .page {
@@ -1236,9 +1217,6 @@ img { max-width: 100%; }
 .hero-ava { transition: transform .3s cubic-bezier(.34, 1.56, .64, 1), box-shadow .3s ease; }
 .hero-ava:hover { transform: scale(1.07); box-shadow: 0 4px 16px rgba(0, 0, 0, .12); }
 
-.rail-ava { transition: transform .3s cubic-bezier(.34, 1.56, .64, 1), box-shadow .2s ease; }
-.rail-ava:hover { transform: scale(1.08); }
-
 /* 卡片悬停更明显 */
 .card:hover { transform: translateY(-3px) scale(1.004); box-shadow: 0 12px 32px rgba(0, 0, 0, .07); }
 
@@ -1288,7 +1266,6 @@ img { max-width: 100%; }
     }
     .rail-logo { margin: 0 6px 0 0; }
     .rail-nav { flex-direction: row; gap: 4px; flex: 1; }
-    .rail-foot { margin: 0 0 0 6px; }
     .rail-btn::after { display: none; }
 
     .page { padding: 14px 14px 24px; width: 100%; max-width: 100%; }
@@ -1685,7 +1662,6 @@ img { max-width: 100%; }
     grid-template-columns: repeat(7, 1fr);
     gap: 4px;
     width: 100%;
-    max-width: 760px;
 }
 .cal-week { margin-bottom: 8px; }
 .cal-week span {
@@ -1696,30 +1672,78 @@ img { max-width: 100%; }
 }
 .cal-cell {
     position: relative;
-    aspect-ratio: 1 / .78;
-    border-radius: 10px;
+    min-height: 108px;
+    border-radius: 14px;
     background: #fff;
     border: 0;
-    box-shadow: inset 0 0 0 1px #F1F1EE;
+    box-shadow: inset 0 0 0 1px #EDEDE8;
     display: flex;
     flex-direction: column;
-    align-items: center;
-    text-align: center;
-    padding: 10px 4px 8px;
+    align-items: stretch;
+    text-align: left;
+    padding: 10px 11px 11px;
     cursor: pointer;
     overflow: hidden;
-    transition: background .16s ease, box-shadow .16s ease;
+    transition: background .16s ease, box-shadow .16s ease, transform .16s ease;
 }
 .cal-cell:hover {
     background: #FAFAF8;
+    transform: translateY(-1px);
+}
+.cal-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 15px;
+    gap: 4px;
+}
+.cal-wd {
+    font-size: 10.5px;
+    color: #A8ADB4;
+    letter-spacing: .3px;
+}
+.cal-today {
+    font-size: 9px;
+    font-weight: 600;
+    line-height: 1.5;
+    color: #fff;
+    background: #1F2328;
+    border-radius: 20px;
+    padding: 1px 6px;
+    flex: none;
 }
 .cal-num {
-    font-size: 15px;
-    font-weight: 500;
-    line-height: 1.1;
+    margin-top: 6px;
+    font-size: 22px;
+    font-weight: 600;
+    line-height: 1.05;
     color: #191B1F;
     font-variant-numeric: tabular-nums;
-    letter-spacing: -.02em;
+    letter-spacing: -.03em;
+}
+.cal-foot {
+    margin-top: auto;
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 6px;
+    min-width: 0;
+}
+.cal-name {
+    font-size: 10.5px;
+    font-weight: 600;
+    line-height: 1.25;
+    color: #3A3D42;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.cal-time {
+    font-size: 9.5px;
+    line-height: 1.25;
+    color: #A8ADB4;
+    white-space: nowrap;
+    flex: none;
 }
 .cal-tag {
     margin-top: auto;
@@ -1744,21 +1768,27 @@ img { max-width: 100%; }
 
 .cal-cell.cal-work { background: #fff; }
 .cal-cell.cal-work .cal-num { color: #191B1F; }
-.cal-cell.cal-rest { background: #fff; box-shadow: inset 0 0 0 1px #F4F4F1; }
-.cal-cell.cal-rest .cal-num { color: #C4C8CE; }
-.cal-cell.cal-rest .cal-tag { color: #C6CAD0; font-size: 9.5px; font-weight: 600; }
+.cal-cell.cal-rest { background: #F7F7F3; box-shadow: inset 0 0 0 1px #EFEFEA; }
+.cal-cell.cal-rest .cal-num { color: #B9BDC3; }
+.cal-cell.cal-rest .cal-name { color: #B0B5BB; font-weight: 500; }
 .cal-cell.cal-holiday { background: #FFFBEF; box-shadow: inset 0 0 0 1px #EBD08F; }
 .cal-cell.cal-holiday .cal-num { color: #A87C12; font-weight: 600; }
+.cal-cell.cal-holiday .cal-name,
 .cal-cell.cal-holiday .cal-tag { color: #B08420; font-weight: 600; }
 .cal-cell.cal-adjust { background: #F7FAFF; box-shadow: inset 0 0 0 1px #C9DAF3; }
 .cal-cell.cal-adjust .cal-num { color: #2C64C8; font-weight: 600; }
+.cal-cell.cal-adjust .cal-name,
 .cal-cell.cal-adjust .cal-tag { color: #2C64C8; font-weight: 600; }
 .cal-cell.cal-empty {
     background: transparent;
     cursor: default;
     box-shadow: none;
 }
-.cal-cell.cal-empty:hover { background: transparent; box-shadow: none; }
+.cal-cell.cal-empty:hover { background: transparent; box-shadow: none; transform: none; }
+/* 上/下个月的占位格：只留一个浅浅的数字，不画卡片 */
+.cal-cell.is-out { background: transparent; box-shadow: none; cursor: default; }
+.cal-cell.is-out:hover { background: transparent; transform: none; }
+.cal-cell.is-out .cal-num { color: #DADCE0; font-weight: 500; font-size: 20px; }
 .cal-cell.is-today { box-shadow: inset 0 0 0 1.5px #1F2328; }
 .cal-cell.is-today .cal-num { color: #0E1013; font-weight: 700; }
 
@@ -1861,7 +1891,8 @@ img { max-width: 100%; }
 
 @media (max-width: 720px) {
     .att-kpi { grid-template-columns: repeat(2, 1fr); }
-    .cal-cell { aspect-ratio: 1 / 1; padding: 6px 7px; border-radius: 11px; }
+    .cal-cell { min-height: 82px; padding: 7px 7px 8px; border-radius: 11px; }
+    .cal-num { font-size: 18px; }
     .cal-tag { font-size: 9px; }
     .cal-count { margin-left: 0; width: 100%; }
 }

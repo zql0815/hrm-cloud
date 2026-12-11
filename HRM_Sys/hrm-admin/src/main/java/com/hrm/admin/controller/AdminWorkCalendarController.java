@@ -11,7 +11,9 @@ import com.hrm.common.mapper.SysUserMapper;
 import com.hrm.common.mapper.SysWorkCalendarMapper;
 import com.hrm.common.mapper.SysWorkCalendarPublishMapper;
 import com.hrm.common.utils.WorkCalendarSnapshot;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.client.RestTemplate;
 
 import java.time.LocalDate;
 import java.time.YearMonth;
@@ -35,6 +37,12 @@ public class AdminWorkCalendarController {
     private final SysDeptMapper sysDeptMapper;
     private final SysUserMapper sysUserMapper;
     private final AdminDataScope adminDataScope;
+
+    /* 员工端门户地址：日历改完顺手通知它推 SSE，在线员工页面不用刷就能变 */
+    private final RestTemplate restTemplate = new RestTemplate();
+
+    @Value("${hrm.client.base-url:http://localhost:8080}")
+    private String clientBaseUrl;
 
     public AdminWorkCalendarController(SysWorkCalendarMapper sysWorkCalendarMapper,
                                        SysWorkCalendarPublishMapper sysWorkCalendarPublishMapper,
@@ -137,6 +145,7 @@ public class AdminWorkCalendarController {
         data.put("days", effective.size());
         data.put("publishTime", saved == null || saved.getPublishTime() == null ? null : saved.getPublishTime().format(TIME_FMT));
         data.put("publishBy", saved == null ? null : saved.getPublishBy());
+        notifyClient(yearMonth, targetDeptId);
         return ResponseResult.success(data);
     }
 
@@ -192,6 +201,7 @@ public class AdminWorkCalendarController {
             sysWorkCalendarMapper.insert(calendar);
         }
         refreshPublish(calendar.getCalendarDate().toString().substring(0, 7), deptId);
+        notifyClient(calendar.getCalendarDate().toString().substring(0, 7), deptId);
         return ResponseResult.success(null);
     }
 
@@ -206,6 +216,7 @@ public class AdminWorkCalendarController {
         }
         sysWorkCalendarMapper.deleteByDateAndDept(LocalDate.parse(date), targetDeptId);
         refreshPublish(date.substring(0, 7), targetDeptId);
+        notifyClient(date.substring(0, 7), targetDeptId);
         return ResponseResult.success(null);
     }
 
@@ -239,6 +250,22 @@ public class AdminWorkCalendarController {
             update.setPublishBy(p.getPublishBy() == null || p.getPublishBy().isBlank()
                     ? "系统自动同步" : p.getPublishBy());
             sysWorkCalendarPublishMapper.update(update);
+        }
+    }
+
+    /**
+     * 通知员工端门户：日历变了，让它给在线员工广播一条 SSE，页面不刷也能更新。
+     * 门户没起来或网络不通都不影响管理端保存，只打日志。
+     */
+    private void notifyClient(String yearMonth, Long deptId) {
+        try {
+            Map<String, Object> body = new HashMap<>();
+            body.put("yearMonth", yearMonth);
+            body.put("deptId", deptId);
+            restTemplate.postForObject(clientBaseUrl + "/message/internal/calendar", body, String.class);
+            System.out.println("[CAL] 已通知员工端刷新日历 -> " + yearMonth + " dept=" + deptId);
+        } catch (Exception e) {
+            System.out.println("[CAL] 通知员工端失败（不影响保存）: " + e.getMessage());
         }
     }
 

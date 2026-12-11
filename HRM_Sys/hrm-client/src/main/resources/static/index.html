@@ -4,10 +4,10 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>HRM · 员工门户</title>
-    <link rel="stylesheet" href="/css/portal.css?v=20261212a8">
+    <link rel="stylesheet" href="/css/portal.css?v=20261212b2">
     <script src="/vendor/vue.global.prod.js"></script>
     <script src="/vendor/axios.min.js"></script>
-    <script src="/js/api.js?v=20261212a8"></script>
+    <script src="/js/api.js?v=20261212b2"></script>
 </head>
 <body>
 <div id="app" v-cloak class="introing">
@@ -80,13 +80,6 @@
                     <span v-if="msgUnread > 0" class="rail-badge">{{ msgUnread > 99 ? '99+' : msgUnread }}</span>
                 </button>
             </nav>
-
-            <div class="rail-foot">
-                <div class="rail-ava" title="我的资料" @click="go('profile')">
-                    <img v-if="me.avatar" :src="me.avatar" alt="">
-                    <span v-else>{{ initials }}</span>
-                </div>
-            </div>
         </aside>
 
         <!-- ================= 主区 ================= -->
@@ -507,12 +500,25 @@
 
                             <div class="cal-grid">
                                 <div class="cal-cell" v-for="(c, i) in calCells" :key="'cc' + i"
-                                     :class="[c.cls, { 'is-today': c.today }]"
+                                     :class="[c.cls, { 'is-today': c.today, 'is-out': c.out }]"
                                      :title="c.tip"
                                      @click="pickDay(c)">
-                                    <span class="cal-num">{{ c.day }}</span>
-                                    <span class="cal-tag" v-if="c.label">{{ c.label }}</span>
-                                    <span class="cal-bar" v-if="c.bar" :style="{ height: c.bar + 'px' }"></span>
+                                    <template v-if="c.out">
+                                        <span class="cal-num">{{ c.day }}</span>
+                                    </template>
+                                    <template v-else>
+                                        <div class="cal-top">
+                                            <span class="cal-wd">{{ c.weekLabel }}</span>
+                                            <span class="cal-today" v-if="c.today">今天</span>
+                                        </div>
+                                        <span class="cal-num">{{ c.day }}</span>
+                                        <div class="cal-foot" v-if="c.shiftName || c.shift || c.label">
+                                            <span class="cal-name" v-if="c.shiftName">{{ c.shiftName }}</span>
+                                            <span class="cal-name" v-else-if="c.label">{{ c.label }}</span>
+                                            <span class="cal-time" v-if="c.shift">{{ c.shift }}</span>
+                                        </div>
+                                        <span class="cal-bar" v-if="c.bar" :style="{ height: c.bar + 'px' }"></span>
+                                    </template>
                                 </div>
                             </div>
 
@@ -1116,6 +1122,6 @@
     </div>
 </div>
 
-<script src="/js/app.js?v=20261212a8"></script>
+<script src="/js/app.js?v=20261212b2"></script>
 </body>
 </html>

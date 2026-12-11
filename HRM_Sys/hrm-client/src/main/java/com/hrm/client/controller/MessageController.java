@@ -157,6 +157,19 @@ public class MessageController {
         return ResponseResult.success(result);
     }
 
+    /** 管理员端改了工作日历后调用：向所有在线员工广播 calendar 事件，前端收到后重拉日历 */
+    @PostMapping("/internal/calendar")
+    public ResponseResult<Void> internalCalendar(@RequestBody(required = false) Map<String, Object> params) {
+        Map<String, Object> payload = new HashMap<>();
+        payload.put("yearMonth", params == null ? null : params.get("yearMonth"));
+        payload.put("deptId", params == null ? null : params.get("deptId"));
+        payload.put("source", params == null ? "calendar" : params.getOrDefault("source", "calendar"));
+        payload.put("ts", System.currentTimeMillis());
+        System.out.println("[MSG] 收到工作日历变更 -> " + payload);
+        ssePushService.broadcast("calendar", payload);
+        return ResponseResult.success(null);
+    }
+
     @DeleteMapping("/internal/business")
     @Transactional
     public ResponseResult<Map<String, Integer>> deleteByBiz(@RequestParam String bizType,

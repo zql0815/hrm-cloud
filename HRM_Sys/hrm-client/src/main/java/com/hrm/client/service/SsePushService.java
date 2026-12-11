@@ -93,4 +93,25 @@ public class SsePushService {
             System.out.println("[SSE] 推送失败 -> 用户 " + userId + " error=" + e.getMessage() + "，已移除连接");
         }
     }
+
+    /* 广播：给所有在线用户推一个自定义事件（比如工作日历变更）。
+       没有指定收件人的场景用它，前端对应 addEventListener(事件名)。 */
+    public void broadcast(String eventName, Object payload) {
+        if (emitters.isEmpty()) {
+            System.out.println("[SSE] 广播跳过：" + eventName + "，当前无在线用户");
+            return;
+        }
+        int ok = 0;
+        for (Map.Entry<Long, SseEmitter> entry : emitters.entrySet()) {
+            try {
+                entry.getValue().send(SseEmitter.event().name(eventName).data(payload));
+                ok++;
+            } catch (Exception e) {
+                emitters.remove(entry.getKey());
+                try { entry.getValue().complete(); } catch (Exception ignored) {}
+                System.out.println("[SSE] 广播失败，清理用户 " + entry.getKey() + " error=" + e.getMessage());
+            }
+        }
+        System.out.println("[SSE] 广播 " + eventName + " 完成，成功 " + ok + " 人，payload=" + payload);
+    }
 }
