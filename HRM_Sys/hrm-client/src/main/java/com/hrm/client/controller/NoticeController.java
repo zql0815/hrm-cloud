@@ -25,7 +25,7 @@ public class NoticeController {
         return ResponseResult.success(noticeMapper.selectPublished());
     }
 
-    /** 公告详情：消息里只带 bizId，弹面板时用它取标题/正文/发布人 */
+/** 公告详情：消息里只带 bizId，弹面板时用它取标题/正文/发布人 */
     @GetMapping("/{id}")
     public ResponseResult<SysNotice> detail(@PathVariable("id") Long id) {
         SysNotice notice = noticeMapper.selectById(id);

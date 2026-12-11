@@ -3,8 +3,11 @@ package com.hrm.client.controller;
 import com.hrm.client.service.LeaveApplyService;
 import com.hrm.common.dto.ResponseResult;
 import com.hrm.common.entity.LeaveApply;
+import lombok.SneakyThrows;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
 
+import java.util.Base64;
 import java.util.List;
 
 @RestController
@@ -74,6 +77,37 @@ public class LeaveApplyController {
         return ResponseResult.success(null);
     }
 
+    /**
+     * 上传医院诊断证明（与头像一致：multipart 收文件 → 转 dataURL 入库）。
+     */
+    @PostMapping("/cert")
+    @SneakyThrows
+    public ResponseResult<String> uploadCert(@RequestParam("id") Integer id,
+                                             @RequestPart("file") MultipartFile file) {
+        String contentType = file.getContentType();
+        String fname = file.getOriginalFilename() == null ? "" : file.getOriginalFilename().toLowerCase();
+        boolean byMime = contentType != null && contentType.startsWith("image/");
+        boolean byExt = fname.endsWith(".png") || fname.endsWith(".jpg") || fname.endsWith(".jpeg")
+                || fname.endsWith(".gif") || fname.endsWith(".bmp") || fname.endsWith(".webp");
+        if (!byMime && !byExt) {
+            return ResponseResult.failure("请上传图片文件（JPG / PNG）");
+        }
+        if (file.getSize() > 5 * 1024 * 1024) {
+            return ResponseResult.failure("图片不能超过 5MB");
+        }
+        if (contentType == null || !contentType.startsWith("image/")) {
+            contentType = byExt ? guessMime(fname) : "image/png";
+        }
+        byte[] bytes = file.getBytes();
+        String dataUrl = "data:" + contentType + ";base64," + Base64.getEncoder().encodeToString(bytes);
+        try {
+            leaveApplyService.updateCert(id, dataUrl);
+        } catch (RuntimeException e) {
+            return ResponseResult.failure(e.getMessage());
+        }
+        return ResponseResult.success(dataUrl);
+    }
+
     @PutMapping("/cert")
     public ResponseResult<Void> updateCert(@RequestParam("id") Integer id,
                                           @RequestParam("medicalCertUrl") String medicalCertUrl) {
@@ -83,5 +117,13 @@ public class LeaveApplyController {
             return ResponseResult.failure(e.getMessage());
         }
         return ResponseResult.success(null);
+    }
+
+    private String guessMime(String name) {
+        if (name.endsWith(".jpg") || name.endsWith(".jpeg")) return "image/jpeg";
+        if (name.endsWith(".gif")) return "image/gif";
+        if (name.endsWith(".bmp")) return "image/bmp";
+        if (name.endsWith(".webp")) return "image/webp";
+        return "image/png";
     }
 }

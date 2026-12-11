@@ -15,6 +15,47 @@
         SELECT * FROM resignation_apply WHERE user_id = #{userId} AND is_deleted = 0 ORDER BY create_time DESC
     </select>
 
+    <select id="selectList" resultType="com.hrm.common.entity.ResignationApply">
+        SELECT DISTINCT r.*
+        FROM resignation_apply r
+        LEFT JOIN sys_user u ON r.user_id = u.id AND u.is_deleted = 0
+        <where>
+            r.is_deleted = 0
+            <if test="auditStatus != null and auditStatus != ''">
+                AND r.audit_status = #{auditStatus}
+            </if>
+            <if test="resignType != null and resignType != ''">
+                AND r.resign_type = #{resignType}
+            </if>
+            <if test="userId != null">
+                AND r.user_id = #{userId}
+            </if>
+            <if test="deptId != null">
+                AND u.dept_id = #{deptId}
+            </if>
+            <if test="startDate != null and startDate != ''">
+                AND DATE(r.create_time) &gt;= #{startDate}
+            </if>
+            <if test="endDate != null and endDate != ''">
+                AND DATE(r.create_time) &lt;= #{endDate}
+            </if>
+        </where>
+        ORDER BY r.create_time DESC
+    </select>
+
+    <select id="selectStats" resultType="java.util.HashMap">
+        SELECT
+            COUNT(*) AS total,
+            SUM(CASE WHEN audit_status = 'PENDING' THEN 1 ELSE 0 END) AS pending,
+            SUM(CASE WHEN audit_status = 'approved' THEN 1 ELSE 0 END) AS approved,
+            SUM(CASE WHEN audit_status = 'rejected' THEN 1 ELSE 0 END) AS rejected,
+            SUM(CASE WHEN resign_type LIKE '%主动%' OR resign_type = '主动离职' THEN 1 ELSE 0 END) AS active_resign,
+            SUM(CASE WHEN resign_type LIKE '%被动%' OR resign_type = '被动离职' OR resign_type = '辞退' THEN 1 ELSE 0 END) AS passive_resign,
+            SUM(CASE WHEN resign_type LIKE '%合同%' OR resign_type = '合同到期' THEN 1 ELSE 0 END) AS contract_expire
+        FROM resignation_apply
+        WHERE is_deleted = 0
+    </select>
+
     <insert id="insert" parameterType="com.hrm.common.entity.ResignationApply"
             useGeneratedKeys="true" keyProperty="id">
         INSERT INTO resignation_apply

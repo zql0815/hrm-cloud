@@ -43,14 +43,17 @@ public class AttendanceClockLogController {
         if (loc == null || loc.trim().isEmpty()) {
             String ip = request.getRemoteAddr();
             System.out.println("[IP] request.getRemoteAddr()=" + ip);
-            if (ip == null || ip.isEmpty() || ip.equals("::1") || ip.equals("0:0:0:0:0:0:0:1")) {
-                ip = "183.239.122.229";
-                System.out.println("[IP] localhost, 用真实IP=" + ip);
+            boolean isLocalhost = ip == null || ip.isEmpty()
+                    || ip.equals("::1") || ip.equals("0:0:0:0:0:0:0:1")
+                    || ip.startsWith("127.") || ip.startsWith("192.168.") || ip.startsWith("10.");
+            if (isLocalhost) {
+                loc = "本机";
+            } else {
+                String ipLoc = resolveLocationByIp(ip);
+                loc = ipLoc != null ? ipLoc : loc;
             }
-            String ipLoc = resolveLocationByIp(ip);
-            loc = ipLoc != null ? ipLoc : "IP定位失败";
             attendanceClockLog.setLocation(loc);
-            System.out.println("[兜底] IP定位(" + ip + ") => " + loc);
+            System.out.println("[兜底] => " + loc);
         }
         System.out.println("最终存入: [" + attendanceClockLog.getLocation() + "]");
         System.out.println("===============================");

@@ -16,6 +16,15 @@
     function ymdHms(d) { return ymdHm(d) + ':' + pad(d.getSeconds()); }
     function hm(d) { return pad(d.getHours()) + ':' + pad(d.getMinutes()); }
     function md(d) { return pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
+    // 把 "HH:mm:ss" 转成当天从 0 点起的分钟数
+    function hmToMin(v) {
+        if (v === null || v === undefined || v === '') return null;
+        var parts = String(v).trim().split(':');
+        var h = parseInt(parts[0], 10);
+        var m = parseInt(parts[1], 10) || 0;
+        if (isNaN(h)) return null;
+        return h * 60 + m;
+    }
 
     function toDate(v) {
         if (!v) return null;
@@ -72,6 +81,7 @@
                 overtime: [], trip: [], leave: [], repair: [],
 
                 todayAtt: null,
+                schedule: null,
                 todayLogs: [],
                 monthDays: [],
                 monthSummary: {},
@@ -153,7 +163,57 @@
                 return hm(d) + ':' + pad(d.getSeconds());
             },
 
+            // 当前时间落在排班的哪个槽位：IN1=上午上班 / OUT1=午休下班 / IN2=下午上班 / OUT2=傍晚下班 / closed=非打卡时段
+            // 规则与后端 deduceClockType 一致：上班宽容起点 ~ 下班宽容终点为可打卡区间，再按午休锚点划分槽位
+            currentSlot: function () {
+                var sch = this.schedule;
+                if (!sch) return 'closed';
+                var now = new Date(this.nowTick);
+                var nowMin = now.getHours() * 60 + now.getMinutes();
+                var start = hmToMin(sch.startTime);
+                var end = hmToMin(sch.endTime);
+                var lunchStart = hmToMin(sch.lunchStart);
+                var lunchEnd = hmToMin(sch.lunchEnd);
+                if (start === null || end === null) return 'closed';
+                if (lunchStart === null) lunchStart = 12 * 60;
+                if (lunchEnd === null) lunchEnd = 13 * 60 + 30;
+                var openMin = start - num(sch.lateTolerance);
+                var closeMin = end + num(sch.earlyTolerance);
+                if (nowMin < openMin || nowMin > closeMin) return 'closed';
+                if (nowMin < lunchStart) return 'IN1';
+                if (nowMin < lunchEnd) return 'OUT1';
+                if (nowMin < end) return 'IN2';
+                return 'OUT2';
+            },
+            // 当前槽位对应的打卡类型：IN / OUT / closed
+            currentWindow: function () {
+                var s = this.currentSlot;
+                if (s === 'IN1' || s === 'IN2') return 'IN';
+                if (s === 'OUT1' || s === 'OUT2') return 'OUT';
+                return 'closed';
+            },
+            // 当前窗口对应的槽位是否已打满
+            slotDone: function () {
+                switch (this.currentSlot) {
+                    case 'IN1': return this.clockInCount >= 1;
+                    case 'OUT1': return this.clockOutCount >= 1;
+                    case 'IN2': return this.clockInCount >= 2;
+                    case 'OUT2': return this.clockOutCount >= 2;
+                    default: return false;
+                }
+            },
+
             /* ---------- 今日打卡 ---------- */
+            clockInCount: function () {
+                return this.todayLogs.filter(function (l) { return l.clockType === 'IN'; }).length;
+            },
+            clockOutCount: function () {
+                return this.todayLogs.filter(function (l) { return l.clockType === 'OUT'; }).length;
+            },
+            // 两次上班卡 + 两次下班卡都打满，才算今日四次打卡完成
+            clockAllDone: function () {
+                return this.clockInCount >= 2 && this.clockOutCount >= 2;
+            },
             hasClockedIn: function () {
                 return this.todayLogs.some(function (l) { return l.clockType === 'IN'; });
             },
@@ -596,25 +656,36 @@
 
             /* ---------- 打卡按钮 ---------- */
             clockBtnState: function () {
-                if (this.hasClockedIn && this.hasClockedOut) return 'done';
-                if (this.hasClockedIn) return 'out';
-                return 'in';
+                if (this.clockAllDone) return 'done';
+                var win = this.currentWindow;
+                if (win === 'closed') return 'closed';
+                if (this.slotDone) return 'filled';
+                return win === 'OUT' ? 'out' : 'in';
             },
             clockBtnClass: function () {
-                return { out: this.clockBtnState === 'out', done: this.clockBtnState === 'done' };
+                return {
+                    out: this.clockBtnState === 'out',
+                    done: this.clockBtnState === 'done',
+                    closed: this.clockBtnState === 'closed' || this.clockBtnState === 'filled'
+                };
             },
             clockBtnText: function () {
                 if (this.clockBtnState === 'done') return '已完成';
+                if (this.clockBtnState === 'closed') return '暂不可打卡';
+                if (this.clockBtnState === 'filled') return '该时段已打卡';
                 if (this.clockBtnState === 'out') return '下班打卡';
                 return '上班打卡';
             },
             todayStatusText: function () {
                 if (this.clockBtnState === 'done') return '今日已完工';
+                if (this.clockBtnState === 'closed') return '非打卡时段';
+                if (this.clockBtnState === 'filled') return '本时段已打卡';
                 if (this.clockBtnState === 'out') return '在岗中';
                 return '未签到';
             },
             todayStatusTone: function () {
                 if (this.clockBtnState === 'done') return 'green';
+                if (this.clockBtnState === 'closed' || this.clockBtnState === 'filled') return 'gray';
                 if (this.clockBtnState === 'out') return 'blue';
                 return 'amber';
             },
@@ -1337,6 +1408,7 @@ if (!ghost || !cv) { done(); return; }
                 var end = ymd(now);
 
                 API.attendanceToday(this.userId).then(function (d) { self.todayAtt = d; }).catch(function () { });
+                API.attendanceSchedule(this.userId).then(function (s) { self.schedule = s; }).catch(function () { self.schedule = null; });
 
                 API.clockList(this.userId, ymd(now)).then(function (list) {
                     self.todayLogs = (list || []).map(function (l) {
@@ -1579,7 +1651,15 @@ if (!ghost || !cv) { done(); return; }
                     this.toast('今天的上下班卡都打过了');
                     return;
                 }
-                var type = state === 'out' ? 'OUT' : 'IN';
+                if (state === 'closed') {
+                    this.toast('当前不在可打卡时段，请按排班时间打卡');
+                    return;
+                }
+                if (state === 'filled') {
+                    this.toast('该时段已打卡，请勿重复打卡');
+                    return;
+                }
+                var type = this.currentWindow === 'OUT' ? 'OUT' : 'IN';
                 var now = new Date();
                 var payload = {
                     userId: Number(this.userId),
@@ -1679,7 +1759,15 @@ if (!ghost || !cv) { done(); return; }
                     initRepairDate = s;
                 } else if (type === 'resignation') {
                     initApplyDate = s;
-                    initExpectDate = s;
+                    var now = new Date();
+                    var noticeDays = 3;
+                    if (this.me && this.me.formalDate) {
+                        var fd = new Date(this.me.formalDate);
+                        if (fd <= now) noticeDays = 15;
+                    }
+                    var expectD = new Date(now.getTime() + noticeDays * 86400000);
+                    var pad2 = function (x) { return x < 10 ? '0' + x : '' + x; };
+                    initExpectDate = expectD.getFullYear() + '-' + pad2(expectD.getMonth() + 1) + '-' + pad2(expectD.getDate());
                 }
                 this.form = {
                     title: '', reason: '',
@@ -1791,6 +1879,7 @@ if (!ghost || !cv) { done(); return; }
                     certUploadable: canUploadCert,
                     certUrl: raw.medicalCertUrl || '',
                     certName: raw.medicalCertUrl ? '诊断证明图片' : '',
+                    certFile: null,
                     certDirty: false,
                     certUploading: false,
                     certLeaveId: raw.id
@@ -1984,6 +2073,7 @@ if (!ghost || !cv) { done(); return; }
                 if (!this.drawer) return;
                 this.drawer.certUrl = '';
                 this.drawer.certName = '';
+                this.drawer.certFile = null;
                 this.drawer.certDirty = false;
                 if (this.$refs.certInput) this.$refs.certInput.value = '';
             },
@@ -2003,24 +2093,30 @@ if (!ghost || !cv) { done(); return; }
                 var self = this;
                 if (!/^image\//.test(file.type)) { self.toast('只能上传图片（JPG / PNG）', 'err'); return; }
                 if (file.size > 5 * 1024 * 1024) { self.toast('图片不能超过 5MB', 'err'); return; }
+                if (!self.drawer) return;
+                // 保留原始文件用于上传（与头像一致：multipart 传文件，后端转 dataURL 存库）
+                self.drawer.certFile = file;
+                self.drawer.certName = file.name;
+                self.drawer.certDirty = true;
+                // 本地预览用 dataURL，不参与提交
                 var reader = new FileReader();
                 reader.onload = function (e) {
                     if (!self.drawer) return;
                     self.drawer.certUrl = e.target.result;
-                    self.drawer.certName = file.name;
-                    self.drawer.certDirty = true;
                 };
                 reader.readAsDataURL(file);
             },
             submitDetailCert: function () {
                 var self = this;
                 if (!this.drawer || this.drawer.certUploading) return;
-                if (!this.drawer.certUrl) { this.toast('请先选择图片', 'err'); return; }
+                if (!this.drawer.certFile) { this.toast('请先选择图片', 'err'); return; }
                 this.drawer.certUploading = true;
-                API.leaveUpdateCert(this.drawer.certLeaveId, this.drawer.certUrl).then(function () {
+                API.leaveUpdateCert(this.drawer.certLeaveId, this.drawer.certFile).then(function (dataUrl) {
                     if (self.drawer) {
                         self.drawer.certDirty = false;
                         self.drawer.certUploading = false;
+                        self.drawer.certFile = null;
+                        if (dataUrl) self.drawer.certUrl = dataUrl;
                         if (!self.drawer.certName) self.drawer.certName = '诊断证明图片';
                     }
                     self.toast('诊断证明已上传', 'ok');
@@ -2216,8 +2312,8 @@ if (!ghost || !cv) { done(); return; }
                     overtimeLocation: raw.overtimeLocation || '',
                     destination: raw.destination || '',
                     transportType: raw.transportType || '高铁',
-                    hotelFee: raw.hotelFee != null && raw.hotelFee !== "" ? roundFee(raw.hotelFee) : "0.00",
-                transportFee: raw.transportFee != null && raw.transportFee !== "" ? roundFee(raw.transportFee) : "0.00",
+                    hotelFee: raw.hotelFee != null && raw.hotelFee !== '' ? roundFee(raw.hotelFee) : '0.00',
+                    transportFee: raw.transportFee != null && raw.transportFee !== '' ? roundFee(raw.transportFee) : '0.00',
                     leaveType: raw.leaveType || '事假',
                     totalDay: raw.totalDay || '',
                     clockType: raw.clockType || 'IN',
@@ -2463,10 +2559,11 @@ if (!ghost || !cv) { done(); return; }
                     tag: tag,
                     title: this.msgNoticeTitle(m),
                     content: (c && c.content) || m.content || '',
-                    publisher: (c && (c.createBy || c.publisher)) || '',
+                    publisher: (c && (c.createByName || c.publisher)) || '',
                     time: time ? fmtDT(time) : '',
                     urgent: /重要|紧急/.test(ctype),
-                    fresh: true
+                    /* 登录后补弹的历史公告不写「刚刚发布」，只有 SSE 实时推来的才算新 */
+                    fresh: false
                 };
             },
 
@@ -2489,7 +2586,7 @@ if (!ghost || !cv) { done(); return; }
                         if (self.noticePopup && self.noticePopup.bizId === d.id) {
                             self.noticePopup.title = d.title || self.noticePopup.title;
                             self.noticePopup.content = d.content || self.noticePopup.content;
-                            self.noticePopup.publisher = d.createBy || self.noticePopup.publisher;
+                            self.noticePopup.publisher = d.createByName || self.noticePopup.publisher;
                             self.noticePopup.urgent = /重要|紧急/.test(d.noticeType || self.noticePopup.tag);
                         }
                     }).catch(function () {});
@@ -2540,7 +2637,7 @@ if (!ghost || !cv) { done(); return; }
                         if (self.noticePopup && self.noticePopup.bizId === d.id) {
                             self.noticePopup.title = d.title || self.noticePopup.title;
                             self.noticePopup.content = d.content || self.noticePopup.content;
-                            self.noticePopup.publisher = d.createBy || self.noticePopup.publisher;
+                            self.noticePopup.publisher = d.createByName || self.noticePopup.publisher;
                         }
                     }).catch(function () {});
                 }
@@ -2548,7 +2645,7 @@ if (!ghost || !cv) { done(); return; }
 
             /* 审批消息点进去，直接打开对应申请详情 */
             openApplyFromMessage: function (msg) {
-                var map = { OVERTIME: 'overtime', TRIP: 'trip', LEAVE: 'leave', CLOCK_REPAIR: 'repair' };
+                var map = { OVERTIME: 'overtime', TRIP: 'trip', LEAVE: 'leave', CLOCK_REPAIR: 'repair', RESIGNATION: 'resignation' };
                 var type = map[msg.bizType] || 'overtime';
                 var self = this;
                 this.msgDrawer = false;
@@ -2590,6 +2687,26 @@ if (!ghost || !cv) { done(); return; }
                         var data = {};
                         try { data = JSON.parse(ev.data); } catch (e) { data = { title: ev.data }; }
                         console.log('[SSE notify] raw data:', ev.data, 'parsed:', data);
+
+                        /* 后台把公告下线/删了：清掉这条消息，正在弹的也一起关掉 */
+                        if (data.action === 'biz_deleted') {
+                            var bType = data.bizType || 'NOTICE';
+                            var bId = data.bizId;
+                            self.messages = self.messages.filter(function (m) {
+                                return !(m.bizType === bType && String(m.bizId) === String(bId));
+                            });
+                            self.noticeQueue = self.noticeQueue.filter(function (n) {
+                                return String(n.bizId) !== String(bId);
+                            });
+                            if (self.noticePopup && String(self.noticePopup.bizId) === String(bId)) {
+                                self.noticePopup = null;
+                                self.showNextNotice();
+                            }
+                            self.msgUnread = data.unread != null ? data.unread
+                                : self.messages.filter(function (m) { return !m.isRead; }).length;
+                            return;
+                        }
+
                         self.msgUnread = data.unread != null ? data.unread : (self.msgUnread + 1);
                         if (data.bizType === 'NOTICE' || data.popup) {
                             var rawTitle = data.title || '系统公告';
@@ -2647,7 +2764,8 @@ if (!ghost || !cv) { done(); return; }
                     return;
                 }
                 if (msg.bizType === 'OVERTIME' || msg.bizType === 'TRIP'
-                        || msg.bizType === 'LEAVE' || msg.bizType === 'CLOCK_REPAIR') {
+                        || msg.bizType === 'LEAVE' || msg.bizType === 'CLOCK_REPAIR'
+                        || msg.bizType === 'RESIGNATION') {
                     this.openApplyFromMessage(msg);
                 }
             },

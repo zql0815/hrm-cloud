@@ -846,6 +846,8 @@ img { max-width: 100%; }
 .clock-btn:active { transform: scale(.98); }
 .clock-btn.out { background: linear-gradient(150deg, var(--orange-l), var(--orange)); }
 .clock-btn.done { background: var(--card-2); color: var(--ink-3); }
+.clock-btn.closed { background: var(--card-2); color: var(--ink-3); cursor: not-allowed; }
+.clock-btn.closed:hover { transform: none; box-shadow: none; }
 .clock-btn b { font-size: 15px; font-weight: 600; letter-spacing: -.01em; }
 .clock-btn small { font-size: 10.5px; opacity: .7; }
 .clock-btn .tick { font-size: 26px; line-height: 1; margin-bottom: 2px; }

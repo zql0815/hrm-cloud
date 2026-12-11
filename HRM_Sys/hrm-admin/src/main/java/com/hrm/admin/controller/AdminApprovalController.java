@@ -223,6 +223,11 @@ public class AdminApprovalController {
 
         triggerClockRecalcIfNeeded(h, oldStatus, afterStatus);
 
+        if ("RESIGNATION".equalsIgnoreCase(applyType) && "approved".equals(afterStatus)) {
+            deactivateResignedUser(h);
+            notifyHandoverPerson(h);
+        }
+
         if ("pending".equals(afterStatus) && nextAuditorId != null) {
             Map<String, Object> body = new HashMap<>();
             body.put("receiverId", nextAuditorId);
@@ -241,7 +246,51 @@ public class AdminApprovalController {
         }
     }
 
+    private void deactivateResignedUser(ApplyHolder h) {
+        if (h == null || h.userId == null) return;
+        SysUser user = userMapper.selectById(h.userId.intValue());
+        if (user == null) return;
+
+        LocalDate resignDate = h.expectLeaveDate != null ? h.expectLeaveDate : LocalDate.now();
+
+        SysUser update = new SysUser();
+        update.setId(user.getId());
+        update.setResignDate(resignDate);
+        update.setStatus(0);
+        userMapper.updateById(update);
+
+        userRoleMapper.deleteByUserId(user.getId().longValue());
+    }
+
+    private void notifyHandoverPerson(ApplyHolder h) {
+        if (h == null || h.handoverPersonId == null || h.userId == null) return;
+        SysUser applicant = userMapper.selectById(h.userId.intValue());
+        String applicantName = applicant != null && applicant.getRealName() != null
+                ? applicant.getRealName() : "离职员工";
+        LocalDate leaveDate = h.expectLeaveDate != null ? h.expectLeaveDate : LocalDate.now();
+        try {
+            Map<String, Object> body = new HashMap<>();
+            body.put("receiverId", h.handoverPersonId);
+            body.put("senderId", h.userId);
+            body.put("title", "工作交接通知");
+            body.put("content", applicantName + " 的离职申请已审批通过，离职日期：" + leaveDate
+                    + "，请及时与其完成工作交接");
+            body.put("msgType", "SYSTEM");
+            body.put("bizType", "RESIGNATION");
+            body.put("bizId", h.id);
+            HttpHeaders headers = new HttpHeaders();
+            headers.setContentType(MediaType.APPLICATION_JSON);
+            restTemplate.postForEntity(CLIENT_BASE + "/message/internal/notify",
+                    new HttpEntity<>(body, headers), String.class);
+        } catch (Exception e) {
+            System.err.println("[NOTIFY] 交接人通知失败 userId=" + h.handoverPersonId + " error=" + e.getMessage());
+        }
+    }
+
     private void doReject(String applyType, Long applyId, Long auditorId, String remark) {
+        if ("RESIGNATION".equalsIgnoreCase(applyType)) {
+            throw new RuntimeException("离职申请不支持驳回。根据《劳动合同法》，员工提前通知离职是法定权利，企业无权拒绝。如需沟通请联系申请人。");
+        }
         if (remark == null || remark.trim().isEmpty()) {
             throw new RuntimeException("驳回申请必须填写理由");
         }
@@ -512,6 +561,8 @@ public class AdminApprovalController {
                 h.auditStatus = r.getAuditStatus();
                 h.currentAuditorId = r.getCurrentAuditorId();
                 h.auditLevel = r.getAuditLevel();
+                h.expectLeaveDate = r.getExpectLeaveDate();
+                h.handoverPersonId = r.getHandoverPersonId();
                 return h;
             }
             case "TRIP_REIMBURSE": {
@@ -542,5 +593,7 @@ public class AdminApprovalController {
         LocalDateTime targetClockTime;
         LocalDateTime startTime;
         LocalDateTime endTime;
+        LocalDate expectLeaveDate;
+        Long handoverPersonId;
     }
 }

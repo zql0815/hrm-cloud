@@ -204,6 +204,9 @@
     function attendanceToday(userId) {
         return http.get('/attendance/today', { params: { userId: userId } });
     }
+    function attendanceSchedule(userId) {
+        return http.get('/attendance/schedule', { params: { userId: userId } });
+    }
     function attendanceRange(userId, start, end) {
         return http.get('/attendance/range', { params: { userId: userId, start: start, end: end } });
     }
@@ -241,8 +244,10 @@
     function leaveCancel(id) {
         return http.post('/leaveApply/cancel/' + id);
     }
-    function leaveUpdateCert(id, medicalCertUrl) {
-        return http.put('/leaveApply/cert', null, { params: { id: id, medicalCertUrl: medicalCertUrl } });
+    function leaveUpdateCert(id, file) {
+        var fd = new FormData();
+        fd.append('file', file);
+        return http.post('/leaveApply/cert?id=' + encodeURIComponent(id), fd, { headers: { 'Content-Type': 'multipart/form-data' } });
     }
 
     // 审批流（员工端只读自己的申请节点）
@@ -274,6 +279,13 @@
     }
 
     // 公告
+    function noticePublished() {
+        return http.get('/notice/published');
+    }
+    function noticeDetail(id) {
+        return http.get('/notice/' + id);
+    }
+
     function noticePublished() {
         return http.get('/notice/published');
     }
@@ -375,6 +387,7 @@
         clockAdd: clockAdd,
         clockList: clockList,
         attendanceToday: attendanceToday,
+        attendanceSchedule: attendanceSchedule,
         attendanceRange: attendanceRange,
         attendanceSummary: attendanceSummary,
         attendanceRecalc: attendanceRecalc,

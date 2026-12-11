@@ -1,8 +1,12 @@
 package com.hrm.client.controller;
 
 import com.hrm.client.service.AttendanceService;
+import com.hrm.client.service.SysScheduleService;
+import com.hrm.client.service.SysUserScheduleService;
 import com.hrm.common.dto.ResponseResult;
 import com.hrm.common.entity.Attendance;
+import com.hrm.common.entity.SysSchedule;
+import com.hrm.common.entity.SysUserSchedule;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.web.bind.annotation.*;
 
@@ -15,9 +19,24 @@ import java.util.Map;
 public class AttendanceController {
 
     private final AttendanceService attendanceService;
+    private final SysUserScheduleService sysUserScheduleService;
+    private final SysScheduleService sysScheduleService;
 
-    public AttendanceController(AttendanceService attendanceService) {
+    public AttendanceController(AttendanceService attendanceService,
+                                SysUserScheduleService sysUserScheduleService,
+                                SysScheduleService sysScheduleService) {
         this.attendanceService = attendanceService;
+        this.sysUserScheduleService = sysUserScheduleService;
+        this.sysScheduleService = sysScheduleService;
+    }
+
+    @GetMapping("/schedule")
+    public ResponseResult<SysSchedule> getTodaySchedule(@RequestParam("userId") Long userId) {
+        SysUserSchedule userSchedule = sysUserScheduleService.selectByUserAndDate(userId.intValue(), LocalDate.now());
+        if (userSchedule == null) {
+            return ResponseResult.success(null);
+        }
+        return ResponseResult.success(sysScheduleService.selectById(userSchedule.getScheduleId()));
     }
 
     @PostMapping("/recalc")

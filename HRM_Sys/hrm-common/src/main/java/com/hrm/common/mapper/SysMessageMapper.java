@@ -25,5 +25,7 @@ public interface SysMessageMapper {
 
     int deleteByReceiver(@Param("receiverId") Long receiverId);
 
-    int deleteReadByReceiver(@Param("receiverId") Long receiverId);
+int deleteReadByReceiver(@Param("receiverId") Long receiverId);
+
+    int deleteByBizTypeAndBizId(@Param("bizType") String bizType, @Param("bizId") Long bizId);
 }

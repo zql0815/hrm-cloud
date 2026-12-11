@@ -99,6 +99,43 @@
             transform: translateY(-1px);
             box-shadow: 0 6px 16px rgba(16, 185, 129, 0.4);
         }
+        /* 诊断证明缩略图：提示浮在图上，不额外占一行 */
+        .cert-thumb {
+            position: relative;
+            display: inline-block;
+            line-height: 0;
+        }
+        .cert-thumb img {
+            max-width: 380px;
+            max-height: 280px;
+            border: 1px solid #e5e7eb;
+            border-radius: 8px;
+            cursor: zoom-in;
+            display: block;
+            transition: box-shadow .2s ease, transform .2s ease;
+        }
+        .cert-thumb:hover img {
+            box-shadow: 0 6px 18px rgba(15, 23, 42, .18);
+            transform: translateY(-1px);
+        }
+        .cert-thumb .cert-tip {
+            position: absolute;
+            left: 8px;
+            bottom: 8px;
+            padding: 3px 9px;
+            font-size: 12px;
+            line-height: 1.4;
+            color: #fff;
+            background: rgba(15, 23, 42, .6);
+            border-radius: 6px;
+            opacity: 0;
+            transition: opacity .2s ease;
+            pointer-events: none;
+            white-space: nowrap;
+        }
+        .cert-thumb:hover .cert-tip {
+            opacity: 1;
+        }
     </style>
     <link rel="stylesheet" href="/css/admin.css">
 </head>
@@ -376,7 +413,7 @@
                 <el-select v-model="statusFilter" placeholder="全部状态" clearable style="width:140px">
                     <el-option label="待审批" value="pending"></el-option>
                     <el-option label="已通过" value="approved"></el-option>
-                    <el-option label="已驳回" value="rejected"></el-option>
+                    <el-option label="已撤回" value="withdrawn"></el-option>
                 </el-select>
                 <el-input v-model="keyword" placeholder="搜索标题 / 申请人" clearable style="width:220px"></el-input>
                 <el-button @click="loadResignation">刷新</el-button>
@@ -489,6 +526,15 @@
                 {{ detailRow.currentAuditorId ? nameOf(detailRow.currentAuditorId) : '—' }}
             </el-descriptions-item>
             <el-descriptions-item label="事由" :span="2">{{ detailRow.reason || '—' }}</el-descriptions-item>
+            <el-descriptions-item v-if="detailType === 'leave' && detailRow && detailRow.medicalCertUrl" label="医院诊断证明" :span="2">
+                <div class="cert-thumb">
+                    <img :src="detailRow.medicalCertUrl" @click="previewCert(detailRow.medicalCertUrl)">
+                    <div class="cert-tip">点击查看大图</div>
+                </div>
+            </el-descriptions-item>
+            <el-descriptions-item v-else-if="detailType === 'leave' && detailRow && detailRow.leaveType === '病假'" label="医院诊断证明" :span="2">
+                <span style="color:#94a3b8">员工尚未上传</span>
+            </el-descriptions-item>
         </el-descriptions>
 
         <div v-if="detailIsPending" style="margin-top:14px">
@@ -541,6 +587,10 @@
                 </div>
                 <span class="ad-id">#{{ detailRow.id }}</span>
                 <el-tag size="small" type="warning" effect="dark" round>待审批</el-tag>
+            </div>
+            <div v-if="detailType === 'resign'" style="background:#fef3c7;border:1px solid #fde68a;border-radius:8px;padding:10px 14px;margin-bottom:14px;font-size:12px;color:#92400e;display:flex;align-items:center;gap:8px">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+                根据《劳动合同法》，员工提前通知离职是法定权利，企业无权驳回。请审批通过后配合员工完成工作交接。
             </div>
             <div class="ad-info-grid" v-if="detailType === 'clock'">
                 <div class="ad-info-item">
@@ -691,23 +741,25 @@
         </div>
 
         <div class="ad-field">
-            <div class="ad-field-label">审批意见 <span class="ad-field-opt">（驳回必填）</span></div>
+            <div class="ad-field-label">审批意见 <span class="ad-field-opt">{{ detailType === 'resign' ? '（可选）' : (auditActionLabel + '必填' + '）') }}</span></div>
             <el-input
                 v-model="auditRemark"
                 type="textarea"
                 :rows="3"
-                placeholder="驳回时必须填写理由..."
+                :placeholder="detailType === 'resign' ? '可填写交接要求或注意事项（选填）' : (auditActionLabel + '时必须填写理由...')"
                 maxlength="200"
                 show-word-limit
                 resize="none" />
         </div>
 
         <div class="ad-actions">
-            <el-button class="ad-btn-reject" size="large" :loading="auditLoading" @click="submitAudit('reject')">
-                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>
-                驳回
-            </el-button>
-            <el-button class="ad-btn-approve" size="large" type="primary" :loading="auditLoading" @click="submitAudit('approve')">
+            <template v-if="detailType !== 'resign'">
+                <el-button class="ad-btn-reject" size="large" :loading="auditLoading" @click="submitAudit('reject')">
+                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>
+                    驳回
+                </el-button>
+            </template>
+            <el-button class="ad-btn-approve" size="large" type="primary" :loading="auditLoading" @click="submitAudit('approve')" :style="detailType === 'resign' ? 'flex:1.8' : ''">
                 <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
                 审批通过
             </el-button>
@@ -780,6 +832,7 @@
             const auditRemark = ref('');
             const auditForward = ref(false);
             const auditLoading = ref(false);
+            const auditActionLabel = computed(() => '审批');
 
             const actionLabelOf = (a) => ({
                 SUBMIT: '提交', PASS: '通过', REJECT: '驳回',
@@ -1063,6 +1116,10 @@
             const submitAudit = async (action) => {
                 if (!detailRow.value) return;
                 if (action === 'reject') {
+                    if (detailType.value === 'resign') {
+                        ElementPlus.ElMessage.warning('离职申请不支持驳回，请直接审批通过并配合工作交接');
+                        return;
+                    }
                     if (auditForward.value) {
                         ElementPlus.ElMessageBox.confirm(
                             '驳回操作不支持流转，已自动关闭流转开关，请填写审批意见后再提交。',
@@ -1137,7 +1194,7 @@
                 activeTab, statusFilter, keyword, loading, data,
                 detailVisible, detailTitle, detailRow, detailType, detailRecords,
                 detailIsPending, isCurrentUserAuditor,
-                auditVisible, auditRemark, auditForward, auditLoading,
+                auditVisible, auditRemark, auditForward, auditLoading, auditActionLabel,
                 isAdminHighest, hasLeaderRole, hasHrRole, currentUserRoleLabel, currentUserRoles,
                 leaveTypeLabel, resignTypeLabel, auditTypeLabel, auditTypeBadgeClass,
                 statusOf, tripStatusOf, dt, nameOf, rowsOf, counts, actionLabelOf, timelineTypeOf,

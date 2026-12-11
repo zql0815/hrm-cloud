@@ -134,10 +134,12 @@
     </el-dialog>
 </div>
 
-<script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
-<script src="https://unpkg.com/element-plus"></script>
-<script src="https://unpkg.com/element-plus/dist/locale/zh-cn.js"></script>
-<script src="https://unpkg.com/axios/dist/axios.min.js"></script>
+<script src="/js/authstore.js"></script>
+<script src="/js/guard.js"></script>
+<script src="/vendor/vue.global.js"></script>
+<script src="/vendor/element-plus.js"></script>
+<script src="/vendor/element-plus-zh-cn.js"></script>
+<script src="/vendor/axios.min.js"></script>
 <script>
     const { createApp, ref, reactive, onMounted } = Vue;
 
@@ -167,7 +169,7 @@
             };
 
             const axiosInstance = axios.create({
-                headers: { token: sessionStorage.getItem('token') || '' }
+                headers: { token: AuthStore.getItem('token') || '' }
             });
 
             const formatTime = (t) => {
@@ -234,7 +236,7 @@
                     if (isEdit.value) {
                         resp = await axiosInstance.put('/system/notice', payload);
                     } else {
-                        const userId = sessionStorage.getItem('userId');
+                        const userId = AuthStore.getItem('userId');
                         if (userId) payload.createBy = Number(userId);
                         resp = await axiosInstance.post('/system/notice', payload);
                     }
