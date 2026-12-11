@@ -1699,6 +1699,10 @@ if (!ghost || !cv) { done(); return; }
             /* ---------- 打卡 ---------- */
             doClock: function () {
                 var self = this;
+                if (this.clockBusy) {
+                    this.toast('正在打卡中，请勿重复点击');
+                    return;
+                }
                 var state = this.clockBtnState;
                 if (state === 'done') {
                     this.toast('今天的上下班卡都打过了');
@@ -1712,6 +1716,7 @@ if (!ghost || !cv) { done(); return; }
                     this.toast('该时段已打卡，请勿重复打卡');
                     return;
                 }
+                self.clockBusy = true;
                 var type = this.currentWindow === 'OUT' ? 'OUT' : 'IN';
                 var now = new Date();
                 var payload = {
@@ -1762,7 +1767,6 @@ if (!ghost || !cv) { done(); return; }
                 });
 
                 function sendClock() {
-                    self.clockBusy = true;
                     API.attendanceClock(payload).then(function () {
                         self.toast(type === 'IN' ? '上班打卡成功' : '下班打卡成功', 'ok');
                         self.loadAttendance();
