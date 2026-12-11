@@ -322,8 +322,10 @@
             const mergeExtMenus = (tree) => {
                 const out = (tree || []).slice();
                 const paths = new Set();
+                const names = new Set();
                 const walk = (arr) => arr.forEach(m => {
                     if (m.path) paths.add(m.path);
+                    if (m.menuName) names.add(m.menuName);
                     if (m.children) walk(m.children);
                 });
                 walk(out);
@@ -339,27 +341,41 @@
                 };
                 EXT_MENUS.forEach(ext => {
                     if (!ext.children) {
-                        if (!paths.has(ext.path)) out.unshift(ext);
+                        if (!paths.has(ext.path) && !names.has(ext.menuName)) out.unshift(ext);
                         return;
                     }
-                    const missing = ext.children.filter(c => !paths.has(c.path));
+                    const missing = ext.children.filter(c => !paths.has(c.path) && !names.has(c.menuName));
                     if (!missing.length) return;
-                    const existingParent = findMenuByName(out, ext.menuName);
-                    if (existingParent) {
-                        if (!existingParent.children) existingParent.children = [];
-                        existingParent.children.push(...missing);
-                    } else {
-                        out.push({ ...ext, children: missing });
+                    if (names.has(ext.menuName)) {
+                        const existingParent = findMenuByName(out, ext.menuName);
+                        if (existingParent) {
+                            if (!existingParent.children) existingParent.children = [];
+                            existingParent.children.push(...missing);
+                        }
+                        return;
                     }
+                    out.push({ ...ext, children: missing });
                 });
                 return out;
+            };
+
+            const REMOVE_MENU_NAMES = ['流程模板', '流程节点', '审批记录'];
+            const filterMenus = (arr) => {
+                return arr
+                    .filter(m => !REMOVE_MENU_NAMES.includes(m.menuName))
+                    .map(m => {
+                        if (m.children && m.children.length) {
+                            return { ...m, children: filterMenus(m.children) };
+                        }
+                        return m;
+                    });
             };
 
             const loadMenuTree = async () => {
                 try {
                     const { data } = await axiosInstance.get('/system/role/myMenuTree');
                     if (data.code === '200') {
-                        menuTree.value = mergeExtMenus(data.data || []);
+                        menuTree.value = mergeExtMenus(filterMenus(data.data || []));
                     } else {
                         menuTree.value = mergeExtMenus([]);
                     }
