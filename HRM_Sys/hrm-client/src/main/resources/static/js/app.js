@@ -83,6 +83,7 @@
                 todayAtt: null,
                 schedule: null,
                 todayLogs: [],
+                clockBusy: false,
                 monthDays: [],
                 monthSummary: {},
                 attOpen: false,
@@ -236,8 +237,15 @@
                 var outs = this.todayLogs.filter(function (l) { return l.clockType === 'OUT'; });
                 if (!ins.length) return null;
                 var start = ins[0].raw;
-                var end = outs.length ? outs[outs.length - 1].raw : new Date(this.nowTick);
-                return this.spanOf(start, end);
+                if (outs.length) {
+                    var end = outs[outs.length - 1].raw;
+                    var r = this.spanOf(start, end);
+                    r.label = hm(start) + '–' + hm(end);
+                    return r;
+                }
+                var r2 = this.spanOf(start, new Date(this.nowTick));
+                r2.label = hm(start) + ' 至今';
+                return r2;
             },
 
             otSpan: function () {
@@ -1172,7 +1180,7 @@ if (!ghost || !cv) { done(); return; }
                 var base = 8;
                 var l = this.clampPercent((s - base) / 14 * 100);
                 var r = this.clampPercent((e - base) / 14 * 100);
-                var w = Math.max(r - l, 4);
+                var w = Math.max(r - l, 8);
                 return { left: l, width: Math.min(w, 100 - l), label: hm(start) + '–' + hm(end) };
             },
             toast: function (msg, kind) {
@@ -1648,11 +1656,14 @@ if (!ghost || !cv) { done(); return; }
                 });
 
                 function sendClock() {
+                    self.clockBusy = true;
                     API.attendanceClock(payload).then(function () {
                         self.toast(type === 'IN' ? '上班打卡成功' : '下班打卡成功', 'ok');
                         self.loadAttendance();
                     }).catch(function (e) {
                         self.toast(e.message || '打卡失败，请稍后再试', 'err');
+                    }).finally(function () {
+                        self.clockBusy = false;
                     });
                 }
             },

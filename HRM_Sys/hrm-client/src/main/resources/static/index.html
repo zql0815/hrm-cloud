@@ -253,12 +253,14 @@
                         <div class="tl-grid"></div>
 
                         <div v-if="workSpan" class="tl-slot work"
-                             :style="{ left: workSpan.left + '%', width: workSpan.width + '%' }">
-                            在岗 {{ workSpan.label }}
+                             :style="{ left: workSpan.left + '%', width: workSpan.width + '%' }"
+                             :title="'在岗 ' + workSpan.label">
+                            <span class="tl-slot-label">在岗 {{ workSpan.label }}</span>
                         </div>
                         <div v-if="otSpan" class="tl-slot ot"
-                             :style="{ left: otSpan.left + '%', width: otSpan.width + '%' }">
-                            加班 {{ otSpan.label }}
+                             :style="{ left: otSpan.left + '%', width: otSpan.width + '%' }"
+                             :title="'加班 ' + otSpan.label">
+                            <span class="tl-slot-label">加班 {{ otSpan.label }}</span>
                         </div>
 
                         <div class="tl-now" :style="{ left: nowPercent + '%' }"></div>
