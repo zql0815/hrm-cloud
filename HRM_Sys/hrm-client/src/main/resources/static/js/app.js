@@ -1738,6 +1738,7 @@ if (!ghost || !cv) { done(); return; }
                     certUploadable: canUploadCert,
                     certUrl: raw.medicalCertUrl || '',
                     certName: raw.medicalCertUrl ? '诊断证明图片' : '',
+                    certFile: null,
                     certDirty: false,
                     certUploading: false,
                     certLeaveId: raw.id
@@ -1931,6 +1932,7 @@ if (!ghost || !cv) { done(); return; }
                 if (!this.drawer) return;
                 this.drawer.certUrl = '';
                 this.drawer.certName = '';
+                this.drawer.certFile = null;
                 this.drawer.certDirty = false;
                 if (this.$refs.certInput) this.$refs.certInput.value = '';
             },
@@ -1950,24 +1952,30 @@ if (!ghost || !cv) { done(); return; }
                 var self = this;
                 if (!/^image\//.test(file.type)) { self.toast('只能上传图片（JPG / PNG）', 'err'); return; }
                 if (file.size > 5 * 1024 * 1024) { self.toast('图片不能超过 5MB', 'err'); return; }
+                if (!self.drawer) return;
+                // 保留原始文件用于上传（与头像一致：multipart 传文件，后端转 dataURL 存库）
+                self.drawer.certFile = file;
+                self.drawer.certName = file.name;
+                self.drawer.certDirty = true;
+                // 本地预览用 dataURL，不参与提交
                 var reader = new FileReader();
                 reader.onload = function (e) {
                     if (!self.drawer) return;
                     self.drawer.certUrl = e.target.result;
-                    self.drawer.certName = file.name;
-                    self.drawer.certDirty = true;
                 };
                 reader.readAsDataURL(file);
             },
             submitDetailCert: function () {
                 var self = this;
                 if (!this.drawer || this.drawer.certUploading) return;
-                if (!this.drawer.certUrl) { this.toast('请先选择图片', 'err'); return; }
+                if (!this.drawer.certFile) { this.toast('请先选择图片', 'err'); return; }
                 this.drawer.certUploading = true;
-                API.leaveUpdateCert(this.drawer.certLeaveId, this.drawer.certUrl).then(function () {
+                API.leaveUpdateCert(this.drawer.certLeaveId, this.drawer.certFile).then(function (dataUrl) {
                     if (self.drawer) {
                         self.drawer.certDirty = false;
                         self.drawer.certUploading = false;
+                        self.drawer.certFile = null;
+                        if (dataUrl) self.drawer.certUrl = dataUrl;
                         if (!self.drawer.certName) self.drawer.certName = '诊断证明图片';
                     }
                     self.toast('诊断证明已上传', 'ok');

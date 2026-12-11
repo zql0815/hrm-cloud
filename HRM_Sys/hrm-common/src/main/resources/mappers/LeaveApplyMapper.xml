@@ -23,6 +23,7 @@
             <if test="currentAuditorId != null">current_auditor_id = #{currentAuditorId},</if>
             <if test="currentNodeId != null">current_node_id = #{currentNodeId},</if>
             <if test="auditLevel != null">audit_level = #{auditLevel},</if>
+            <if test="medicalCertUrl != null">medical_cert_url = #{medicalCertUrl},</if>
             <if test="updateTime != null">update_time = #{updateTime},</if>
         </set>
         WHERE id = #{id}

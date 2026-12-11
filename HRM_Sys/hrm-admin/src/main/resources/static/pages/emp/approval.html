@@ -99,6 +99,43 @@
             transform: translateY(-1px);
             box-shadow: 0 6px 16px rgba(16, 185, 129, 0.4);
         }
+        /* 诊断证明缩略图：提示浮在图上，不额外占一行 */
+        .cert-thumb {
+            position: relative;
+            display: inline-block;
+            line-height: 0;
+        }
+        .cert-thumb img {
+            max-width: 380px;
+            max-height: 280px;
+            border: 1px solid #e5e7eb;
+            border-radius: 8px;
+            cursor: zoom-in;
+            display: block;
+            transition: box-shadow .2s ease, transform .2s ease;
+        }
+        .cert-thumb:hover img {
+            box-shadow: 0 6px 18px rgba(15, 23, 42, .18);
+            transform: translateY(-1px);
+        }
+        .cert-thumb .cert-tip {
+            position: absolute;
+            left: 8px;
+            bottom: 8px;
+            padding: 3px 9px;
+            font-size: 12px;
+            line-height: 1.4;
+            color: #fff;
+            background: rgba(15, 23, 42, .6);
+            border-radius: 6px;
+            opacity: 0;
+            transition: opacity .2s ease;
+            pointer-events: none;
+            white-space: nowrap;
+        }
+        .cert-thumb:hover .cert-tip {
+            opacity: 1;
+        }
     </style>
     <link rel="stylesheet" href="/css/admin.css">
 </head>
@@ -489,6 +526,15 @@
                 {{ detailRow.currentAuditorId ? nameOf(detailRow.currentAuditorId) : '—' }}
             </el-descriptions-item>
             <el-descriptions-item label="事由" :span="2">{{ detailRow.reason || '—' }}</el-descriptions-item>
+            <el-descriptions-item v-if="detailType === 'leave' && detailRow && detailRow.medicalCertUrl" label="医院诊断证明" :span="2">
+                <div class="cert-thumb">
+                    <img :src="detailRow.medicalCertUrl" @click="previewCert(detailRow.medicalCertUrl)">
+                    <div class="cert-tip">点击查看大图</div>
+                </div>
+            </el-descriptions-item>
+            <el-descriptions-item v-else-if="detailType === 'leave' && detailRow && detailRow.leaveType === '病假'" label="医院诊断证明" :span="2">
+                <span style="color:#94a3b8">员工尚未上传</span>
+            </el-descriptions-item>
         </el-descriptions>
 
         <div v-if="detailIsPending" style="margin-top:14px">

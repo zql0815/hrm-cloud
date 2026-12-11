@@ -241,8 +241,10 @@
     function leaveCancel(id) {
         return http.post('/leaveApply/cancel/' + id);
     }
-    function leaveUpdateCert(id, medicalCertUrl) {
-        return http.put('/leaveApply/cert', null, { params: { id: id, medicalCertUrl: medicalCertUrl } });
+    function leaveUpdateCert(id, file) {
+        var fd = new FormData();
+        fd.append('file', file);
+        return http.post('/leaveApply/cert?id=' + encodeURIComponent(id), fd, { headers: { 'Content-Type': 'multipart/form-data' } });
     }
 
     // 审批流（员工端只读自己的申请节点）
