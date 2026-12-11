@@ -102,6 +102,7 @@
                 drawer: null,
             certDragOver: false,
                 form: {},
+                _suppressedRejectIds: JSON.parse((localStorage.getItem('hrm_suppressed_reject_ids') || '[]')),
                 submitting: false,
 
                 toasts: [],
@@ -515,28 +516,30 @@
                 var list = [];
                 if (!this.hasClockedIn) {
                     list.push({
+                        kind: 'clock',
                         mark: '卡', bg: '#E9F0FE', fg: '#2459BF',
                         title: '今天还没上班打卡',
-                        desc: '上班时间 09:00，现在还没记录',
-                        go: 'attendance'
+                        desc: '上班时间 09:00，现在还没记录'
                     });
                 }
                 var rejects = this.allApplies().filter(function (a) { return a.st.code === 'reject'; });
                 rejects.slice(0, 2).forEach(function (a) {
                     list.push({
-                        mark: '驳', bg: '#FBEBEE', fg: '#AE3549',
+                        kind: 'reject',
+                        type: a.type,
+                        raw: a.raw,
                         title: a.title || '有一条申请被驳回',
-                        desc: '可以修改后重新提交',
-                        go: 'apply'
+                        desc: '可以修改后重新提交'
                     });
                 });
                 var pending = this.allApplies().filter(function (a) { return a.st.code === 'pending'; });
                 if (!rejects.length && pending.length) {
                     list.push({
-                        mark: '审', bg: '#FDF3E2', fg: '#9C6414',
+                        kind: 'pending',
+                        type: pending[0].type,
+                        raw: pending[0].raw,
                         title: pending[0].title || '申请正在审批中',
-                        desc: '共 ' + pending.length + ' 条等待审批人处理',
-                        go: 'apply'
+                        desc: '共 ' + pending.length + ' 条等待审批人处理'
                     });
                 }
                 return list;
@@ -1272,6 +1275,96 @@ if (!ghost || !cv) { done(); return; }
                 if (page === 'calendar') this.loadCalendar();
                 window.scrollTo({ top: 0, behavior: 'smooth' });
             },
+
+            handleFirstPendingGo: function () {
+                var p = this.firstPending;
+                if (!p) return;
+                if (p.kind === 'clock') {
+                    this.go('attendance');
+                } else if (p.kind === 'reject') {
+                    var rid = p.raw && p.raw.id;
+                    this._pendingSuppressId = rid;
+                    this.openCreate(p.type);
+                    var raw = p.raw || {};
+                    var initFmt = function (v) {
+                        var d = toDate(v);
+                        if (!d) return '';
+                        var pad = function (x) { return x < 10 ? '0' + x : '' + x; };
+                        return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate())
+                            + 'T' + pad(d.getHours()) + ':' + pad(d.getMinutes());
+                    };
+                    var initDate = function (v) {
+                        var d = toDate(v);
+                        if (!d) return '';
+                        var pad = function (x) { return x < 10 ? '0' + x : '' + x; };
+                        return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+                    };
+                    this.form.title = raw.title || '';
+                    this.form.reason = raw.reason || '';
+                    this.form.startTime = initFmt(raw.startTime);
+                    this.form.endTime = initFmt(raw.endTime);
+                    this.form.overtimeHours = raw.overtimeHours || '';
+                    this.form.overtimeLocation = raw.overtimeLocation || '';
+                    this.form.destination = raw.destination || '';
+                    this.form.transportType = raw.transportType || '高铁';
+                    this.form.hotelFee = raw.hotelFee != null && raw.hotelFee !== '' ? this.roundFee(raw.hotelFee) : '0.00';
+                    this.form.transportFee = raw.transportFee != null && raw.transportFee !== '' ? this.roundFee(raw.transportFee) : '0.00';
+                    this.form.leaveType = raw.leaveType || '事假';
+                    this.form.totalDay = raw.totalDay || '';
+                    this.form.workDay = raw.workDay || raw.totalDay || '';
+                    this.form.clockType = raw.clockType || 'IN';
+                    this.form.targetClockTime = initFmt(raw.targetClockTime);
+                    this.form.repairDate = initDate(raw.targetClockTime);
+                    this.form.resignType = raw.resignType || '主动辞职';
+                    this.form.applyDate = initDate(raw.applyDate);
+                    this.form.expectLeaveDate = initDate(raw.expectLeaveDate);
+                } else if (p.kind === 'pending') {
+                    this.applyTab = p.type;
+                    this.go('apply');
+                    var self = this;
+                    var tryOpen = function () {
+                        var tabRows = self.rowsOf(p.type);
+                        var found = (tabRows || []).find(function (r) {
+                            return String(r.id) === String(p.raw && p.raw.id);
+                        });
+                        if (found) {
+                            self.openDetail(self.decorateRow(found));
+                            return true;
+                        }
+                        return false;
+                    };
+                    if (!tryOpen()) setTimeout(tryOpen, 400);
+                } else {
+                    this.go('apply');
+                }
+            },
+
+            handleFirstPendingSee: function () {
+                var p = this.firstPending;
+                if (!p) { this.go('apply'); return; }
+                if (p.kind === 'clock') {
+                    this.go('attendance');
+                    return;
+                }
+                this.applyTab = p.type;
+                this.go('apply');
+                if (p.raw && p.raw.id) {
+                    var self = this;
+                    var tryOpen = function () {
+                        var tabRows = self.rowsOf(p.type);
+                        var found = (tabRows || []).find(function (r) {
+                            return String(r.id) === String(p.raw && p.raw.id);
+                        });
+                        if (found) {
+                            self.openDetail(self.decorateRow(found));
+                            return true;
+                        }
+                        return false;
+                    };
+                    if (!tryOpen()) setTimeout(tryOpen, 400);
+                }
+            },
+
             closeAskLater: function () {
                 var self = this;
                 setTimeout(function () { self.askOpen = false; }, 140);
@@ -1664,6 +1757,12 @@ if (!ghost || !cv) { done(); return; }
                 push(this.repair, 'repair');
                 push(this.resignation, 'resignation');
                 out.sort(function (a, b) { return b.at - a.at; });
+                var suppressed = this._suppressedRejectIds || [];
+                if (suppressed.length) {
+                    out = out.filter(function (item) {
+                        return suppressed.indexOf(item.raw && item.raw.id) === -1;
+                    });
+                }
                 return out;
             },
             switchApplyTab: function (k) {
@@ -2286,6 +2385,12 @@ if (!ghost || !cv) { done(); return; }
                     self.toast('提交成功，等待审批', 'ok');
                     self.drawer = null;
                     self.applyTab = type;
+                    var sid = self._pendingSuppressId;
+                    self._pendingSuppressId = null;
+                    if (sid && self._suppressedRejectIds.indexOf(sid) === -1) {
+                        self._suppressedRejectIds.push(sid);
+                        localStorage.setItem('hrm_suppressed_reject_ids', JSON.stringify(self._suppressedRejectIds));
+                    }
                     self.loadApplies();
                 }).catch(function (e) {
                     self.toast(e.message || '提交失败', 'err');
@@ -2372,8 +2477,8 @@ if (!ghost || !cv) { done(); return; }
                     overtimeLocation: raw.overtimeLocation || '',
                     destination: raw.destination || '',
                     transportType: raw.transportType || '高铁',
-                    hotelFee: raw.hotelFee != null && raw.hotelFee !== '' ? roundFee(raw.hotelFee) : '0.00',
-                    transportFee: raw.transportFee != null && raw.transportFee !== '' ? roundFee(raw.transportFee) : '0.00',
+                    hotelFee: raw.hotelFee != null && raw.hotelFee !== '' ? this.roundFee(raw.hotelFee) : '0.00',
+                    transportFee: raw.transportFee != null && raw.transportFee !== '' ? this.roundFee(raw.transportFee) : '0.00',
                     leaveType: raw.leaveType || '事假',
                     totalDay: raw.totalDay || '',
                     clockType: raw.clockType || 'IN',
