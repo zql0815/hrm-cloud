@@ -1333,12 +1333,31 @@ if (!ghost || !cv) { done(); return; }
                         var root = flat.filter(function (d) { return !d.parentId || d.parentId === 0; })[0];
                         self.activeDept = (root || flat[0]).id;
                     }
+                    self.loadPostsByDept(self.activeDept);
                 }).catch(function () { self.depts = []; });
-                API.postList().then(function (list) {
-                    self.posts = (list || []).map(function (p) {
-                        return { id: p.id !== undefined ? p.id : p.postId, postName: p.postName };
-                    });
-                }).catch(function () { self.posts = []; });
+            },
+            loadPostsByDept: function (deptId) {
+                var self = this;
+                var visited = {};
+                function fetchOne(id) {
+                    if (!id || visited[id]) { self.posts = []; return; }
+                    visited[id] = true;
+                    API.postListByDept(id).then(function (list) {
+                        if (list && list.length) {
+                            self.posts = list.map(function (p) {
+                                return { id: p.id !== undefined ? p.id : p.postId, postName: p.postName };
+                            });
+                            return;
+                        }
+                        var parent = self.deptById(id);
+                        if (parent && parent.parentId) {
+                            fetchOne(parent.parentId);
+                        } else {
+                            self.posts = [];
+                        }
+                    }).catch(function () { self.posts = []; });
+                }
+                fetchOne(deptId);
             },
             loadApplies: function () {
                 var self = this;
@@ -1585,6 +1604,7 @@ if (!ghost || !cv) { done(); return; }
             },
             pickDept: function (d) {
                 this.activeDept = d.id;
+                this.loadPostsByDept(d.id);
                 if (d.hasChild) {
                     this.expanded = Object.assign({}, this.expanded, { [d.id]: !this.expanded[d.id] });
                 }

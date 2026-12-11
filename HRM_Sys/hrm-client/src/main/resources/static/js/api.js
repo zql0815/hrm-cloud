@@ -135,6 +135,9 @@
     function postList() {
         return http.get('/system/post/list');
     }
+    function postListByDept(deptId) {
+        return http.get('/system/post/byDept', { params: { deptId: deptId } });
+    }
 
     // 加班
     function overtimeAll() {
@@ -356,6 +359,7 @@
         uploadAvatar: uploadAvatar,
         deptList: deptList,
         postList: postList,
+        postListByDept: postListByDept,
         overtimeAll: overtimeAll,
         overtimeMine: overtimeMine,
         overtimeDetail: overtimeDetail,
