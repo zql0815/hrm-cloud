@@ -121,6 +121,8 @@
                 msgDrawer: false,
                 msgTab: 'all',
                 msgUnread: 0,
+            /* 二次确认弹层：{title, text, okText, resolve} */
+            confirmBox: null,
                 msgEventSource: null,
                 /* 公告弹窗：noticeQueue 排队，noticePopup 是当前正在展示的那条 */
                 noticePopup: null,
@@ -566,7 +568,11 @@
             },
             msgTopNotice: function () {
                 var list = this.msgNoticeList;
-                return list.length ? list[0] : null;
+                if (!list.length) return null;
+                /* 取时间最新的一条（不依赖接口返回顺序） */
+                return list.slice().sort(function (a, b) {
+                    return String(b.createTime || '').localeCompare(String(a.createTime || ''));
+                })[0];
             },
             msgNoticeUnread: function () {
                 return this.msgNoticeList.filter(function (m) { return !m.isRead; }).length;
@@ -576,7 +582,8 @@
             },
             msgFiltered: function () {
                 var tab = this.msgTab;
-                var topId = this.msgTopNotice ? this.msgTopNotice.id : null;
+                var top = this.msgTopNotice;
+                var topKey = (tab !== 'approve' && top) ? String(top.bizId != null ? top.bizId : top.id) : null;
                 var list;
                 if (tab === 'approve') {
                     list = this.msgApproveList;
@@ -585,10 +592,15 @@
                 } else {
                     list = this.messages;
                 }
-                if (tab !== 'approve') {
-                    list = list.filter(function (m) { return m.id !== topId; });
-                }
-                return list;
+                /* 同一条公告可能既有实时消息又有入库消息，按 bizId 去重；置顶卡已经展示过的那条不再重复 */
+                var seen = {};
+                return list.filter(function (m) {
+                    var key = String(m.bizId != null ? (m.bizType + '-' + m.bizId) : ('id-' + m.id));
+                    if (seen[key]) return false;
+                    seen[key] = 1;
+                    if (topKey && String(m.bizId != null ? m.bizId : m.id) === topKey) return false;
+                    return true;
+                });
             },
 
             /* 当前公告正文：纯文本自动分段，已是 HTML 就直接用 */
@@ -2714,6 +2726,31 @@ if (!ghost || !cv) { done(); return; }
                 }, 250);
             },
 
+            /* 统一的二次确认：返回 Promise，用户点“确定”才 resolve(true) */
+            askConfirm: function (title, text, okText) {
+                var self = this;
+                return new Promise(function (resolve) {
+                    self.confirmBox = { title: title, text: text, okText: okText, resolve: resolve };
+                });
+            },
+            closeConfirm: function (ok) {
+                var box = this.confirmBox;
+                this.confirmBox = null;
+                if (box && box.resolve) box.resolve(!!ok);
+            },
+            askClearRead: function () {
+                var self = this;
+                var n = this.msgReadCount;
+                if (!n) return;
+                this.askConfirm('清空已读消息', '将删除 ' + n + ' 条已读消息，未读消息不受影响。删除后无法恢复。', '删除 ' + n + ' 条')
+                    .then(function (ok) { if (ok) self.deleteReadMessages(); });
+            },
+            askDeleteMessage: function (msg) {
+                var self = this;
+                this.askConfirm('删除这条消息', '「' + (msg.bizType === 'NOTICE' ? this.msgNoticeTitle(msg) : msg.title) + '」删除后无法恢复。', '删除')
+                    .then(function (ok) { if (ok) self.deleteMessage(msg); });
+            },
+
             deleteReadMessages: function () {
                 var self = this;
                 API.messageDeleteRead(this.userId).then(function () {
@@ -2794,6 +2831,11 @@ if (!ghost || !cv) { done(); return; }
                 this.msgDrawer = true;
             },
 
+            closeMessages: function () {
+                this.confirmBox = null;
+                this.msgDrawer = false;
+            },
+
             markOneRead: function (msg) {
                 if (!msg || msg.isRead) return;
                 var self = this;
@@ -2814,11 +2856,13 @@ if (!ghost || !cv) { done(); return; }
                         || msg.bizType === 'LEAVE' || msg.bizType === 'CLOCK_REPAIR'
                         || msg.bizType === 'RESIGNATION') {
                     this.openApplyFromMessage(msg);
+                    return;
                 }
+                /* 出差报销这类暂时没有对应列表页，别让用户点了没反应 */
+                this.toast('该类型申请暂不支持跳转，请到「我的申请」查看', '');
             },
 
-            deleteMessage: function (msg, ev) {
-                if (ev) ev.stopPropagation();
+            deleteMessage: function (msg) {
                 var self = this;
                 API.messageDelete(msg.id).then(function () {
                     self.messages = self.messages.filter(function (m) { return m.id !== msg.id; });

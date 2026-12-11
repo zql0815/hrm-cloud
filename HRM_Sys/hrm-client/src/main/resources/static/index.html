@@ -4,10 +4,10 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>HRM · 员工门户</title>
-    <link rel="stylesheet" href="/css/portal.css?v=20261212u">
+    <link rel="stylesheet" href="/css/portal.css?v=20261212v">
     <script src="/vendor/vue.global.prod.js"></script>
     <script src="/vendor/axios.min.js"></script>
-    <script src="/js/api.js?v=20261212u"></script>
+    <script src="/js/api.js?v=20261212v"></script>
 </head>
 <body>
 <div id="app" v-cloak class="introing">
@@ -995,7 +995,7 @@
                         未读 <b>{{ msgUnread }}</b> 条 · 其中公告 <b>{{ msgNoticeUnread }}</b> 条
                     </div>
                 </div>
-                <button class="drawer-close" @click="msgDrawer = false">×</button>
+                <button class="drawer-close" @click="closeMessages">×</button>
             </div>
 
             <div class="msg-tabs">
@@ -1008,37 +1008,36 @@
                 <button class="msg-tab" :class="{ on: msgTab === 'approve' }" @click="msgTab = 'approve'">
                     审批<em>{{ msgApproveList.length }}</em>
                 </button>
-                <button class="msg-clear" v-if="msgReadCount > 0" @click="deleteReadMessages" title="删除已读消息">
-                    清已读
+                <button class="msg-clear" v-if="msgReadCount > 0" @click="askClearRead" title="删除已读消息">
+                    清已读<em v-if="msgReadCount">{{ msgReadCount }}</em>
                 </button>
             </div>
 
             <div class="drawer-body msg-body">
-                <!-- 公告置顶卡 -->
+                <!-- 最新公告卡：全部是公告，不再挂类型标签 -->
                 <div v-if="msgTopNotice && msgTab !== 'approve'" class="msg-notice-card" @click="openNotice(msgTopNotice)">
-                    <div class="mnc-head">
-                        <span class="mnc-tag">公告</span>
-                        <span class="mnc-new" v-if="!msgTopNotice.isRead">未读</span>
-                    </div>
                     <div class="mnc-title">{{ msgNoticeTitle(msgTopNotice) }}</div>
                     <div class="mnc-text">{{ msgNoticeText(msgTopNotice) }}</div>
                     <div class="mnc-foot">
-                        <span class="mnc-time">{{ msgTopNotice.createTime ? fmtDT(msgTopNotice.createTime) : '' }}</span>
+                        <span class="mnc-time">
+                            {{ msgTopNotice.createTime ? fmtDT(msgTopNotice.createTime) : '' }}
+                            <span class="mnc-new" v-if="!msgTopNotice.isRead">未读</span>
+                        </span>
                         <span class="mnc-link">查看<svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></span>
                     </div>
                 </div>
 
-                <div v-if="msgFiltered.length === 0 && (msgTab === 'approve' || !msgTopNotice)" class="msg-empty">
+                <div v-if="msgFiltered.length === 0" class="msg-empty">
                     <svg viewBox="0 0 24 24"><rect x="4" y="6" width="16" height="12" rx="2"></rect><path d="M4 9l8 5 8-5"></path></svg>
-                    <div>暂无消息</div>
-                    <div class="msg-empty-sub">审批结果、系统通知都会出现在这里</div>
+                    <div>{{ msgTab === 'approve' ? '暂无审批消息' : '暂无消息' }}</div>
+                    <div class="msg-empty-sub">审批结果、公司公告都会出现在这里</div>
                 </div>
 
                 <div v-for="m in msgFiltered" :key="m.id"
-                     class="msg-item" :class="{ unread: !m.isRead, 'is-notice': m.bizType === 'NOTICE' }"
+                     class="msg-item" :class="{ unread: !m.isRead }"
                      @click="clickMessage(m)">
                     <div class="msg-dot" v-if="!m.isRead"></div>
-                    <div class="msg-ico" :class="'ico-' + (m.bizType === 'NOTICE' ? 'notice' : (m.msgType || 'SYSTEM').toLowerCase())">
+                    <div class="msg-ico">
                         <svg v-if="m.bizType === 'NOTICE'" viewBox="0 0 24 24">
                             <path d="M3 11l18-5v12L3 14v-3z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/>
                         </svg>
@@ -1058,12 +1057,24 @@
                         <div class="msg-content">{{ m.bizType === 'NOTICE' ? msgNoticeText(m) : m.content }}</div>
                         <div class="msg-time">
                             {{ m.createTime ? fmtDT(m.createTime) : '' }}
-                            <span class="msg-jump" v-if="m.bizType !== 'NOTICE' && m.bizId">查看详情 ›</span>
+                            <span class="msg-jump">查看详情 ›</span>
                         </div>
                     </div>
-                    <button class="msg-del" @click.stop="deleteMessage(m, $event)" title="删除这条消息">
+                    <button class="msg-del" @click.stop="askDeleteMessage(m)" title="删除这条消息">
                         <svg viewBox="0 0 24 24"><path d="M6 7h12M9 7V5h6v2M8 7l1 12h6l1-12"/></svg>
                     </button>
+                </div>
+            </div>
+
+            <!-- 二次确认（清已读 / 删单条都走这里，避免误点） -->
+            <div class="cf-mask" v-if="confirmBox" @click.self="closeConfirm(false)">
+                <div class="cf-card">
+                    <div class="cf-title">{{ confirmBox.title }}</div>
+                    <div class="cf-text">{{ confirmBox.text }}</div>
+                    <div class="cf-foot">
+                        <button class="cf-btn ghost" @click="closeConfirm(false)">取消</button>
+                        <button class="cf-btn ink" @click="closeConfirm(true)">{{ confirmBox.okText || '确定' }}</button>
+                    </div>
                 </div>
             </div>
         </aside>
@@ -1129,6 +1140,6 @@
     </div>
 </div>
 
-<script src="/js/app.js?v=20261212u"></script>
+<script src="/js/app.js?v=20261212v"></script>
 </body>
 </html>
