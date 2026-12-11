@@ -582,8 +582,6 @@
             },
             msgFiltered: function () {
                 var tab = this.msgTab;
-                var top = this.msgTopNotice;
-                var topKey = (tab !== 'approve' && top) ? String(top.bizId != null ? top.bizId : top.id) : null;
                 var list;
                 if (tab === 'approve') {
                     list = this.msgApproveList;
@@ -592,13 +590,12 @@
                 } else {
                     list = this.messages;
                 }
-                /* 同一条公告可能既有实时消息又有入库消息，按 bizId 去重；置顶卡已经展示过的那条不再重复 */
+                /* 同一条公告可能既有实时消息又有入库消息，按 bizType+bizId 去重 */
                 var seen = {};
                 return list.filter(function (m) {
                     var key = String(m.bizId != null ? (m.bizType + '-' + m.bizId) : ('id-' + m.id));
                     if (seen[key]) return false;
                     seen[key] = 1;
-                    if (topKey && String(m.bizId != null ? m.bizId : m.id) === topKey) return false;
                     return true;
                 });
             },
