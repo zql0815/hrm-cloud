@@ -3,6 +3,7 @@ package com.hrm.admin.controller;
 import com.github.pagehelper.PageInfo;
 import com.hrm.admin.service.SysUserScheduleService;
 import com.hrm.common.dto.BatchScheduleDTO;
+import com.hrm.common.dto.DeptScheduleDTO;
 import com.hrm.common.dto.ResponseResult;
 import com.hrm.common.entity.SysUserSchedule;
 import org.springframework.beans.factory.annotation.Value;
@@ -70,6 +71,16 @@ public class AdminUserScheduleController {
     @PostMapping("/batch")
     public ResponseResult<Void> batchAdd(@RequestBody BatchScheduleDTO dto) {
         sysUserScheduleService.batchAdd(dto);
+        notifyClient();
+        return ResponseResult.success(null);
+    }
+
+    /**
+     * 部门级排班：一次给整个部门的人排同一个班次区间（或清空这几天）。
+     */
+    @PostMapping("/dept")
+    public ResponseResult<Void> applyDeptRange(@RequestBody DeptScheduleDTO dto) {
+        sysUserScheduleService.applyDeptRange(dto);
         notifyClient();
         return ResponseResult.success(null);
     }

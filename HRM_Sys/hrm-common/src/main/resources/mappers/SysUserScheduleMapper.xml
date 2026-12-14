@@ -103,6 +103,26 @@
         WHERE id = #{id}
     </update>
 
+    <select id="selectOverlapList" resultMap="BaseResultMap">
+        SELECT <include refid="BaseColumn"/> FROM sys_user_schedule
+        WHERE user_id = #{userId}
+        AND is_deleted = 0
+        AND effective_date &lt;= #{endDate}
+        <![CDATA[
+        AND (expire_date IS NULL OR expire_date >= #{startDate})
+        ]]>
+        ORDER BY effective_date ASC
+    </select>
+
+    <insert id="insertOrRevive">
+        INSERT INTO sys_user_schedule (user_id, schedule_id, effective_date, expire_date, create_time, is_deleted)
+        VALUES (#{userId}, #{scheduleId}, #{effectiveDate}, #{expireDate}, NOW(), 0)
+        ON DUPLICATE KEY UPDATE
+            schedule_id = VALUES(schedule_id),
+            expire_date = VALUES(expire_date),
+            is_deleted = 0
+    </insert>
+
     <update id="softDeleteById">
         UPDATE sys_user_schedule SET is_deleted = 1 WHERE id = #{id}
     </update>

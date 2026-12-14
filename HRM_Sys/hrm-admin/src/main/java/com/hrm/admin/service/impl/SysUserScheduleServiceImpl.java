@@ -4,6 +4,7 @@ import com.github.pagehelper.PageHelper;
 import com.github.pagehelper.PageInfo;
 import com.hrm.admin.service.SysUserScheduleService;
 import com.hrm.common.dto.BatchScheduleDTO;
+import com.hrm.common.dto.DeptScheduleDTO;
 import com.hrm.common.entity.SysSchedule;
 import com.hrm.common.entity.SysUser;
 import com.hrm.common.entity.SysUserSchedule;
@@ -21,6 +22,9 @@ import java.util.List;
 
 @Service
 public class SysUserScheduleServiceImpl implements SysUserScheduleService {
+
+    /** 长期有效的占位结束日 */
+    private static final LocalDate MAX_DATE = LocalDate.of(2099, 12, 31);
 
     private final SysUserScheduleMapper sysUserScheduleMapper;
     private final SysScheduleMapper sysScheduleMapper;
@@ -102,6 +106,82 @@ public class SysUserScheduleServiceImpl implements SysUserScheduleService {
         }
 
         sysUserScheduleMapper.batchInsert(records);
+    }
+
+    @Override
+    @Transactional
+    public void applyDeptRange(DeptScheduleDTO dto) {
+        AssertUtil.throwTf(dto == null || dto.getDeptId() == null, ErrorCodeEnum.PARAM_ERROR, "请选择部门");
+        AssertUtil.throwTf(dto.getEffectiveDate() == null, ErrorCodeEnum.PARAM_ERROR, "请选择实施日期");
+
+        boolean clear = Boolean.TRUE.equals(dto.getClear());
+        if (!clear) {
+            AssertUtil.throwTf(dto.getScheduleId() == null, ErrorCodeEnum.PARAM_ERROR, "请选择班次");
+            AssertUtil.throwTf(sysScheduleMapper.selectById(dto.getScheduleId()) == null,
+                    ErrorCodeEnum.SCHEDULE_NOT_FOUND);
+        }
+
+        List<SysUser> users = sysUserMapper.selectList(null, null, null, null, null, dto.getDeptId(), null, null);
+        AssertUtil.throwTf(users.isEmpty(), ErrorCodeEnum.PARAM_ERROR, "该部门下没有员工");
+
+        LocalDate start = dto.getEffectiveDate();
+        LocalDate end = dto.getExpireDate() != null ? dto.getExpireDate() : MAX_DATE;
+        AssertUtil.throwTf(end.isBefore(start), ErrorCodeEnum.PARAM_ERROR, "结束日期不能早于开始日期");
+
+        for (SysUser user : users) {
+            applyUserRange(user.getId(), dto.getScheduleId(), start, end, clear);
+        }
+    }
+
+    /**
+     * 给某个人把 [start, end] 这段换成 scheduleId（clear=true 时表示这段不排班）。
+     * 做法：找到盖住这段的那条记录，按需要拆成「前段 / 这一段 / 后段」三截写回去，
+     * 保证同一个人同一天只有一条生效排班。
+     */
+    private void applyUserRange(Integer userId, Long scheduleId, LocalDate start, LocalDate end, boolean clear) {
+        List<SysUserSchedule> overlaps = sysUserScheduleMapper.selectOverlapList(userId, start, end);
+        if (overlaps.isEmpty()) {
+            if (!clear) {
+                sysUserScheduleMapper.insertOrRevive(userId, scheduleId, start,
+                        end.isEqual(MAX_DATE) ? null : end);
+            }
+            return;
+        }
+
+        /* 只认最晚生效的那条作为主记录，其余历史重叠记录一并作废 */
+        SysUserSchedule main = null;
+        for (SysUserSchedule old : overlaps) {
+            if (main == null || old.getEffectiveDate().isAfter(main.getEffectiveDate())) {
+                main = old;
+            }
+        }
+
+        LocalDate oldStart = main.getEffectiveDate();
+        LocalDate oldEnd = main.getExpireDate() != null ? main.getExpireDate() : MAX_DATE;
+        Long oldScheduleId = main.getScheduleId();
+        LocalDate oldExpire = main.getExpireDate();
+
+        /* 前段起点取所有重叠记录里最早的，避免把更早的历史覆盖范围一起抹掉 */
+        LocalDate earliestStart = oldStart;
+        for (SysUserSchedule old : overlaps) {
+            if (old.getEffectiveDate().isBefore(earliestStart)) earliestStart = old.getEffectiveDate();
+        }
+
+        /* 主记录先作废，需要保留的前后段再按新日期重建 */
+        for (SysUserSchedule old : overlaps) {
+            sysUserScheduleMapper.softDeleteById(old.getId());
+        }
+
+        if (earliestStart.isBefore(start)) {
+            sysUserScheduleMapper.insertOrRevive(userId, oldScheduleId, earliestStart, start.minusDays(1));
+        }
+        if (oldEnd.isAfter(end)) {
+            sysUserScheduleMapper.insertOrRevive(userId, oldScheduleId, end.plusDays(1), oldExpire);
+        }
+        if (!clear) {
+            sysUserScheduleMapper.insertOrRevive(userId, scheduleId, start,
+                    end.isEqual(MAX_DATE) ? null : end);
+        }
     }
 
     @Override
