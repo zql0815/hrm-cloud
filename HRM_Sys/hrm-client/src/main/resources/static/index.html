@@ -822,7 +822,7 @@
                             </div>
                             <div class="field">
                                 <label>结束时间</label>
-                                <input type="datetime-local" v-model="form.endTime" :min="todayMin" @keydown.prevent @input="onTripTimeChange">
+                                <input type="datetime-local" v-model="form.endTime" :min="todayMin" :max="tripMaxDate" @keydown.prevent @input="onTripTimeChange">
                             </div>
                             <div class="field">
                                 <label>出差天数</label>

@@ -36,6 +36,8 @@
 
     /* 单次请假天数上限，与后端 MAX_LEAVE_DAYS 保持一致 */
     var MAX_LEAVE_DAYS = 30;
+    /* 单次出差天数上限，与后端 MAX_TRIP_DAYS 保持一致 */
+    var MAX_TRIP_DAYS = 60;
 
     function toDate(v) {
         if (!v) return null;
@@ -189,6 +191,12 @@
             leaveMaxDate: function () {
                 var d = new Date(this.nowTick);
                 d.setDate(d.getDate() + MAX_LEAVE_DAYS);
+                return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + 'T18:00';
+            },
+            // 出差结束时间的最晚可选值：今天 + 60 天
+            tripMaxDate: function () {
+                var d = new Date(this.nowTick);
+                d.setDate(d.getDate() + MAX_TRIP_DAYS);
                 return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + 'T18:00';
             },
             currentClock: function () {
@@ -2489,6 +2497,7 @@ if (!ghost || !cv) { done(); return; }
                     checkDt(f.endTime, '出差结束时间');
                     if (!f.startTime || !f.endTime) { this.toast('请选择出差起止时间', 'err'); return; }
                     var days = Math.max(0.5, Math.round(this._calcWorkMinutes(f.startTime, f.endTime) / 540 * 10) / 10);
+                    if (days > MAX_TRIP_DAYS) { this.toast('单次出差最多 ' + MAX_TRIP_DAYS + ' 天，请拆分成多条申请', 'err'); return; }
                     payload = {
                         userId: Number(this.userId),
                         title: f.title,
@@ -2726,6 +2735,7 @@ if (!ghost || !cv) { done(); return; }
                     if (checkDt(f.endTime, '出差结束时间')) return;
                     if (!f.startTime || !f.endTime) { this.toast('请选择出差起止时间', 'err'); return; }
                     var days = Math.max(0.5, Math.round(this._calcWorkMinutes(f.startTime, f.endTime) / 540 * 10) / 10);
+                    if (days > MAX_TRIP_DAYS) { this.toast('单次出差最多 ' + MAX_TRIP_DAYS + ' 天，请拆分成多条申请', 'err'); return; }
                     payload = {
                         id: f.id,
                         userId: Number(this.userId),
