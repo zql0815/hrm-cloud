@@ -31,6 +31,8 @@ public class LeaveApplyServiceImpl implements LeaveApplyService {
 
     private static final int MAX_LEAVE_PER_MONTH = 3;
     private static final int MAX_ADVANCE_DAYS = 3;
+    /** 单次请假天数上限：数据库 total_day 是 decimal(3,1)，最多只能存 99.9 */
+    private static final int MAX_LEAVE_DAYS = 30;
 
     private final ConcurrentHashMap<Integer, ReentrantLock> userLocks = new ConcurrentHashMap<>();
 
@@ -239,6 +241,10 @@ public class LeaveApplyServiceImpl implements LeaveApplyService {
         }
         if (endDate.isBefore(startDate)) {
             throw new RuntimeException("结束时间不能早于开始时间");
+        }
+        // 防止把结束时间选到很远的年份，算出来的天数超出数据库字段范围
+        if (endDate.isAfter(startDate.plusDays(MAX_LEAVE_DAYS))) {
+            throw new RuntimeException("单次请假最多 " + MAX_LEAVE_DAYS + " 天，请拆分成多条申请");
         }
 
         int startHour = apply.getStartTime().getHour();
