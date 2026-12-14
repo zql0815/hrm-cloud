@@ -512,10 +512,13 @@
                                             <span class="cal-today" v-if="c.today">今天</span>
                                         </div>
                                         <span class="cal-num">{{ c.day }}</span>
-                                        <div class="cal-foot" v-if="c.shiftName || c.shift || c.label">
-                                            <span class="cal-name" v-if="c.shiftName">{{ c.shiftName }}</span>
-                                            <span class="cal-name" v-else-if="c.label">{{ c.label }}</span>
-                                            <span class="cal-time" v-if="c.shift">{{ c.shift }}</span>
+                                        <div class="cal-foot" v-if="c.leaveTag || c.shiftName || c.shift || c.label">
+                                            <span class="cal-name cal-leave" v-if="c.leaveTag">{{ c.leaveTag }}</span>
+                                            <template v-else>
+                                                <span class="cal-name" v-if="c.shiftName">{{ c.shiftName }}</span>
+                                                <span class="cal-name" v-else-if="c.label">{{ c.label }}</span>
+                                                <span class="cal-time" v-if="c.shift">{{ c.shift }}</span>
+                                            </template>
                                         </div>
                                         <span class="cal-bar" v-if="c.bar" :style="{ height: c.bar + 'px' }"></span>
                                     </template>

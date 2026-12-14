@@ -434,8 +434,12 @@
                         tip += ' · ' + a.workHours.toFixed(1) + 'h';
                         if (a.lateMin > 0) tip += ' · 迟到' + a.lateMin + '分';
                         if (a.earlyMin > 0) tip += ' · 早退' + a.earlyMin + '分';
-                    } else if (a && type !== 0 && type !== 2) {
-                        tip += ' · 未打卡';
+                    }
+                    /* 请假、出差的日子：在卡片上标出来 */
+                    var leaveTag = '';
+                    if (a && (a.backStatus === '请假' || a.backStatus === '出差')) {
+                        leaveTag = a.backStatus;
+                        tip += ' · ' + leaveTag + (a.remark ? '（' + a.remark + '）' : '');
                     }
                     /* 班次：直接用后端算好的排班（已结合工作日历判断休息） */
                     var sr = shifts[key];
@@ -450,8 +454,8 @@
                         }
                     }
                     cells.push({
-                        day: day, cls: cls, label: label, tip: tip,
-                        shift: shift, shiftName: shiftName,
+                        day: day, cls: cls + (leaveTag ? ' cal-leave-day' : ''), label: label, tip: tip,
+                        shift: shift, shiftName: shiftName, leaveTag: leaveTag,
                         weekLabel: ['周日', '周一', '周二', '周三', '周四', '周五', '周六'][w],
                         bar: bar, today: key === todayStr
                     });
@@ -1686,6 +1690,7 @@ if (!ghost || !cv) { done(); return; }
                             late: late ? late + ' 分' : '',
                             early: early ? early + ' 分' : '',
                             status: text,
+                            backStatus: a.status || '',
                             tone: tone,
                             remark: a.remark || ''
                         };

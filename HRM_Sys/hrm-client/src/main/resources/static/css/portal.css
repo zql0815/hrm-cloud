@@ -1738,6 +1738,9 @@ img { max-width: 100%; }
     overflow: hidden;
     text-overflow: ellipsis;
 }
+.cal-cell.cal-leave-day { background: #F6F2FF; }
+.cal-cell.cal-leave-day .cal-num { color: #7A4FD0; font-weight: 600; }
+.cal-name.cal-leave { color: #7A4FD0; font-weight: 600; }
 .cal-time {
     font-size: 9.5px;
     line-height: 1.25;
