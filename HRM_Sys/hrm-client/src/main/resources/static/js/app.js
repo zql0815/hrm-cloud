@@ -26,6 +26,17 @@
         return h * 60 + m;
     }
 
+    /* 打卡时间窗（固定配置）——与后端 deduceClockType 的 CLOCK_WINDOWS 保持一致，要改时间两边一起改 */
+    var CLOCK_WINDOWS = [
+        { key: 'IN1', label: '上午上班', start: '08:50', end: '09:30' },
+        { key: 'OUT1', label: '午休下班', start: '12:00', end: '12:30' },
+        { key: 'IN2', label: '午休返岗', start: '13:50', end: '14:30' },
+        { key: 'OUT2', label: '下午下班', start: '18:00', end: '18:30' }
+    ];
+
+    /* 单次请假天数上限，与后端 MAX_LEAVE_DAYS 保持一致 */
+    var MAX_LEAVE_DAYS = 30;
+
     function toDate(v) {
         if (!v) return null;
         if (v instanceof Date) return isNaN(v.getTime()) ? null : v;
@@ -174,32 +185,31 @@
                 var d = new Date(this.nowTick);
                 return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
             },
+            // 请假结束时间的最晚可选值：今天 + 30 天，避免选出几千天的离谱申请
+            leaveMaxDate: function () {
+                var d = new Date(this.nowTick);
+                d.setDate(d.getDate() + MAX_LEAVE_DAYS);
+                return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + 'T18:00';
+            },
             currentClock: function () {
                 var d = new Date(this.nowTick);
                 return hm(d) + ':' + pad(d.getSeconds());
             },
 
-            // 当前时间落在排班的哪个槽位：IN1=上午上班 / OUT1=午休下班 / IN2=下午上班 / OUT2=傍晚下班 / closed=非打卡时段
-            // 规则与后端 deduceClockType 一致：上班宽容起点 ~ 下班宽容终点为可打卡区间，再按午休锚点划分槽位
+            // 当前时间落在哪个打卡槽位：IN1=上午上班 / OUT1=午休下班 / IN2=午休返岗 / OUT2=下午下班 / closed=非打卡时段
+            // 四段时间窗固定写死，规则与后端 deduceClockType 的 CLOCK_WINDOWS 完全一致
             currentSlot: function () {
-                var sch = this.schedule;
-                if (!sch) return 'closed';
+                if (!this.schedule) return 'closed';
                 var now = new Date(this.nowTick);
                 var nowMin = now.getHours() * 60 + now.getMinutes();
-                var start = hmToMin(sch.startTime);
-                var end = hmToMin(sch.endTime);
-                var lunchStart = hmToMin(sch.lunchStart);
-                var lunchEnd = hmToMin(sch.lunchEnd);
-                if (start === null || end === null) return 'closed';
-                if (lunchStart === null) lunchStart = 12 * 60;
-                if (lunchEnd === null) lunchEnd = 13 * 60 + 30;
-                var openMin = start - num(sch.lateTolerance);
-                var closeMin = end + num(sch.earlyTolerance);
-                if (nowMin < openMin || nowMin > closeMin) return 'closed';
-                if (nowMin < lunchStart) return 'IN1';
-                if (nowMin < lunchEnd) return 'OUT1';
-                if (nowMin < end) return 'IN2';
-                return 'OUT2';
+                var i, w, s, e;
+                for (i = 0; i < CLOCK_WINDOWS.length; i++) {
+                    w = CLOCK_WINDOWS[i];
+                    s = hmToMin(w.start);
+                    e = hmToMin(w.end);
+                    if (nowMin >= s && nowMin <= e) return w.key;
+                }
+                return 'closed';
             },
             // 当前槽位对应的打卡类型：IN / OUT / closed
             currentWindow: function () {
@@ -736,17 +746,33 @@
             },
             clockBtnText: function () {
                 if (this.clockBtnState === 'done') return '已完成';
-                if (this.clockBtnState === 'closed') return '暂不可打卡';
+                if (this.clockBtnState === 'closed') return this.inPunchOverdue ? '已过打卡时间' : '暂不可打卡';
                 if (this.clockBtnState === 'filled') return '该时段已打卡';
                 if (this.clockBtnState === 'out') return '下班打卡';
                 return '上班打卡';
             },
             todayStatusText: function () {
                 if (this.clockBtnState === 'done') return '今日已完工';
-                if (this.clockBtnState === 'closed') return '非打卡时段';
+                if (this.clockBtnState === 'closed') return this.inPunchOverdue ? '已过打卡时间' : '非打卡时段';
                 if (this.clockBtnState === 'filled') return '本时段已打卡';
                 if (this.clockBtnState === 'out') return '在岗中';
                 return '未签到';
+            },
+            // 是否已经错过了上班/返岗卡的截止时间（用来给出"已过打卡时间"的准确提示）
+            inPunchOverdue: function () {
+                if (!this.schedule) return false;
+                var now = new Date(this.nowTick);
+                var nowMin = now.getHours() * 60 + now.getMinutes();
+                // 上午卡过了 09:30 还没到 12:00，或者返岗卡过了 14:30 还没到 18:00
+                if (nowMin > hmToMin(CLOCK_WINDOWS[0].end) && nowMin < hmToMin(CLOCK_WINDOWS[1].start)) return true;
+                if (nowMin > hmToMin(CLOCK_WINDOWS[2].end) && nowMin < hmToMin(CLOCK_WINDOWS[3].start)) return true;
+                return false;
+            },
+            // 打卡卡片副标题：直接写清楚上午和下班的打卡时间段
+            clockHintText: function () {
+                if (!this.schedule) return '今日无排班';
+                return '上班 ' + CLOCK_WINDOWS[0].start + '–' + CLOCK_WINDOWS[0].end
+                    + '，下班 ' + CLOCK_WINDOWS[3].start + '–' + CLOCK_WINDOWS[3].end;
             },
             todayStatusTone: function () {
                 if (this.clockBtnState === 'done') return 'green';
@@ -1922,7 +1948,9 @@ if (!ghost || !cv) { done(); return; }
                     return;
                 }
                 if (state === 'closed') {
-                    this.toast('当前不在可打卡时段，请按排班时间打卡');
+                    this.toast(this.inPunchOverdue
+                        ? '已超过上班打卡截止时间，不能再打卡，请提交补卡申请'
+                        : '当前不在可打卡时段，请按排班时间打卡');
                     return;
                 }
                 if (state === 'filled') {
@@ -2480,6 +2508,7 @@ if (!ghost || !cv) { done(); return; }
                     checkDt(f.endTime, '请假结束时间');
                     if (!f.startTime || !f.endTime) { this.toast('请选择请假起止时间', 'err'); return; }
                     var leaveDays = Math.max(0.5, Math.round(this._calcWorkMinutes(f.startTime, f.endTime) / 540 * 10) / 10);
+                    if (leaveDays > MAX_LEAVE_DAYS) { this.toast('单次请假最多 ' + MAX_LEAVE_DAYS + ' 天，请拆分成多条申请', 'err'); return; }
                     payload = {
                         userId: Number(this.userId),
                         title: f.title || (f.leaveType + '申请'),
@@ -2717,6 +2746,7 @@ if (!ghost || !cv) { done(); return; }
                     if (checkDt(f.endTime, '请假结束时间')) return;
                     if (!f.startTime || !f.endTime) { this.toast('请选择请假起止时间', 'err'); return; }
                     var leaveDays = Math.max(0.5, Math.round(this._calcWorkMinutes(f.startTime, f.endTime) / 540 * 10) / 10);
+                    if (leaveDays > MAX_LEAVE_DAYS) { this.toast('单次请假最多 ' + MAX_LEAVE_DAYS + ' 天，请拆分成多条申请', 'err'); return; }
                     payload = {
                         id: f.id,
                         userId: Number(this.userId),

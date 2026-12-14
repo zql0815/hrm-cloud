@@ -417,7 +417,7 @@
                     <div class="panel-head">
                         <div>
                             <div class="panel-title">今日打卡</div>
-                            <div class="card-sub">{{ todayText }} · 上班 09:00 前，下班 18:00 后</div>
+                            <div class="card-sub">{{ todayText }} · {{ clockHintText }}</div>
                         </div>
                         <span class="spacer"></span>
                         <span class="pill" :class="todayStatusTone">{{ todayStatusText }}</span>
@@ -926,7 +926,7 @@
                             </div>
                             <div class="field">
                                 <label>结束时间</label>
-                                <input type="datetime-local" v-model="form.endTime" :min="todayMin" @keydown.prevent @input="onLeaveTimeChange">
+                                <input type="datetime-local" v-model="form.endTime" :min="todayMin" :max="leaveMaxDate" @keydown.prevent @input="onLeaveTimeChange">
                             </div>
                         </template>
 

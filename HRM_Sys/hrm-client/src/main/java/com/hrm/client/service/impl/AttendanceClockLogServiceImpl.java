@@ -23,6 +23,19 @@ import java.util.List;
 @Service
 public class AttendanceClockLogServiceImpl implements AttendanceClockLogService {
 
+    /* 打卡时间窗（固定配置）——与前端 js/app.js 的 CLOCK_WINDOWS 保持一致，要改时间两边一起改 */
+    private static final LocalTime IN1_START = LocalTime.of(8, 50);   // 上午上班卡开始
+    private static final LocalTime IN1_END = LocalTime.of(9, 30);     // 上午上班卡截止
+    private static final LocalTime OUT1_START = LocalTime.of(12, 0);  // 午休下班卡开始
+    private static final LocalTime OUT1_END = LocalTime.of(12, 30);   // 午休下班卡截止
+    private static final LocalTime IN2_START = LocalTime.of(13, 50);  // 午休返岗卡开始
+    private static final LocalTime IN2_END = LocalTime.of(14, 30);    // 午休返岗卡截止
+    private static final LocalTime OUT2_START = LocalTime.of(18, 0);  // 下午下班卡开始
+    private static final LocalTime OUT2_END = LocalTime.of(18, 30);   // 下午下班卡截止
+    private static final String WINDOW_TIP =
+            "上午 " + IN1_START + "-" + IN1_END + " / 午休 " + OUT1_START + "-" + OUT1_END
+                    + " / 返岗 " + IN2_START + "-" + IN2_END + " / 下班 " + OUT2_START + "-" + OUT2_END;
+
     @Autowired
     private AttendanceClockLogMapper attendanceClockLogMapper;
 
@@ -112,6 +125,11 @@ public class AttendanceClockLogServiceImpl implements AttendanceClockLogService 
         return a.getId();
     }
 
+    /** 判断时间点是否落在 [开始, 截止] 闭区间内 */
+    private boolean inWindow(LocalTime now, LocalTime from, LocalTime to) {
+        return !now.isBefore(from) && !now.isAfter(to);
+    }
+
     private String deduceClockType(Long userId, LocalDateTime clockTime, SysSchedule schedule, String requestedType) {
         LocalDate date = clockTime.toLocalDate();
         LocalDateTime startOfDay = date.atStartOfDay();
@@ -131,36 +149,29 @@ public class AttendanceClockLogServiceImpl implements AttendanceClockLogService 
         }
 
         LocalTime now = clockTime.toLocalTime();
-        LocalTime start = schedule.getStartTime();
-        LocalTime lunchStart = schedule.getLunchStart() != null ? schedule.getLunchStart() : LocalTime.of(12, 0);
-        LocalTime lunchEnd = schedule.getLunchEnd() != null ? schedule.getLunchEnd() : LocalTime.of(13, 30);
-        LocalTime end = schedule.getEndTime();
-        int lateTol = schedule.getLateTolerance() == null ? 0 : schedule.getLateTolerance();
-        int earlyTol = schedule.getEarlyTolerance() == null ? 0 : schedule.getEarlyTolerance();
 
-        // 工作时段：上班宽容起点 ~ 下班宽容终点；凌晨、深夜等非工作时段不可打卡
-        LocalTime morningOpen = start.minusMinutes(lateTol);
-        LocalTime eveningClose = end.plusMinutes(earlyTol);
-        if (now.isBefore(morningOpen) || now.isAfter(eveningClose)) {
-            throw new RuntimeException("当前不在可打卡时段（" + morningOpen + " ~ " + eveningClose + "），暂不可打卡");
-        }
-
-        // 按排班锚点划分当前窗口应打的槽位：上午上班(IN1)、午休下班(OUT1)、下午上班(IN2)、傍晚下班(OUT2)
+        // 四段固定时间窗，落在哪一段就打哪一张卡；都不在就拒绝（凌晨、深夜自然也在外面）
         String windowType;
         int targetInIdx = -1;
         int targetOutIdx = -1;
-        if (now.isBefore(lunchStart)) {
+        if (inWindow(now, IN1_START, IN1_END)) {
             windowType = "IN";
             targetInIdx = 0;
-        } else if (now.isBefore(lunchEnd)) {
+        } else if (inWindow(now, OUT1_START, OUT1_END)) {
             windowType = "OUT";
             targetOutIdx = 0;
-        } else if (now.isBefore(end)) {
+        } else if (inWindow(now, IN2_START, IN2_END)) {
             windowType = "IN";
             targetInIdx = 1;
-        } else {
+        } else if (inWindow(now, OUT2_START, OUT2_END)) {
             windowType = "OUT";
             targetOutIdx = 1;
+        } else if (now.isAfter(IN1_END) && now.isBefore(OUT1_START)) {
+            throw new RuntimeException("已过上午上班打卡时间（" + IN1_START + "-" + IN1_END + "），不能再打卡，请提交补卡申请");
+        } else if (now.isAfter(IN2_END) && now.isBefore(OUT2_START)) {
+            throw new RuntimeException("已过午休返岗打卡时间（" + IN2_START + "-" + IN2_END + "），不能再打卡，请提交补卡申请");
+        } else {
+            throw new RuntimeException("当前不在可打卡时段（" + WINDOW_TIP + "），暂不可打卡");
         }
 
         // 槽位顺序校验：后一个槽位以前一个槽位已打卡为前提，避免下午/傍晚重复补打
