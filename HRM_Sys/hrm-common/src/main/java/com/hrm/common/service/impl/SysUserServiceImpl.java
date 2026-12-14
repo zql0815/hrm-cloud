@@ -129,8 +129,7 @@ public class SysUserServiceImpl implements SysUserService {
         String password = loginDTO.getPassword();
 
         SysUser sysUser = sysUserMapper.selectByUsername(username);
-        AssertUtil.throwTf(sysUser == null, ErrorCodeEnum.USER_NOT_FOUND);
-        AssertUtil.throwTf(!password.equals(sysUser.getPassword()), ErrorCodeEnum.PASSWORD_ERROR);
+        AssertUtil.throwTf(sysUser == null || !password.equals(sysUser.getPassword()), ErrorCodeEnum.PASSWORD_ERROR);
         AssertUtil.throwTf(sysUser.getStatus() != null && sysUser.getStatus() == 0, ErrorCodeEnum.USER_DISABLED);
         resolveAvatar(sysUser);
 
