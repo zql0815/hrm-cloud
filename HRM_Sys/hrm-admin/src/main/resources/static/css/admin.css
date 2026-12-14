@@ -308,6 +308,12 @@ html, body {
 
 /* Element 菜单改成浅色导航 */
 .el-menu { border-right: none !important; background: transparent !important; }
+.adm-nav > .el-menu { padding-left: 0 !important; }
+.adm-nav .el-sub-menu > .el-menu { padding-left: 0 !important; }
+.adm-nav .el-sub-menu > .el-menu > .el-menu-item,
+.adm-nav .el-sub-menu > .el-menu > .el-sub-menu > .el-sub-menu__title { padding-left: 32px !important; }
+.adm-nav .el-sub-menu .el-sub-menu > .el-menu > .el-menu-item { padding-left: 52px !important; }
+
 .el-menu-item, .el-sub-menu__title {
     height: 34px !important;
     line-height: 34px !important;
