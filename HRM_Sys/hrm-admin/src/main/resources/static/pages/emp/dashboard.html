@@ -12,7 +12,7 @@
 <body>
 <div id="app" class="page">
     <h2 class="adm-title">概览</h2>
-    <p class="adm-sub">在职、试用与部门分布来自系统人员与组织数据；后端尚未开放的模块显示为「—」。</p>
+    <p class="adm-sub">在职、试用与部门分布来自系统人员与组织数据；申请概况统计加班、出差、请假、补卡四类审批。</p>
 
     <div class="stat-grid">
         <div class="adm-card stat-card">
@@ -104,7 +104,7 @@
                 </tbody>
             </table>
             <div class="adm-muted" style="font-size:10.5px;line-height:1.7;margin-top:10px">
-                加班、出差读取现有记录；请假、补卡后端接口尚未开放，暂以「—」表示。
+                统计口径：加班、出差、请假、补卡均按当前可见审批范围统计；某项接口不可用时以「—」表示。
             </div>
         </div>
     </div>
@@ -150,6 +150,8 @@
             const depts = ref([]);
             const overtime = ref([]);
             const trips = ref(null); // null 表示接口不可用
+            const leave = ref(null);
+            const clock = ref(null);
 
             const monthOf = (v) => {
                 const s = String(v || '').slice(0, 7);
@@ -208,8 +210,8 @@
                 return [
                     { name: '加班', ...stat(overtime.value) },
                     { name: '出差', total: trips.value === null ? '—' : trips.value.length, pending: trips.value === null ? '—' : stat(trips.value).pending, approved: trips.value === null ? '—' : stat(trips.value).approved },
-                    { name: '请假', total: '—', pending: '—', approved: '—' },
-                    { name: '补卡', total: '—', pending: '—', approved: '—' }
+                    { name: '请假', total: leave.value === null ? '—' : leave.value.length, pending: leave.value === null ? '—' : stat(leave.value).pending, approved: leave.value === null ? '—' : stat(leave.value).approved },
+                    { name: '补卡', total: clock.value === null ? '—' : clock.value.length, pending: clock.value === null ? '—' : stat(clock.value).pending, approved: clock.value === null ? '—' : stat(clock.value).approved }
                 ];
             });
 
@@ -246,6 +248,18 @@
                     if (data.code === '200' && Array.isArray(data.data)) trips.value = data.data;
                     else trips.value = null;
                 } catch (e) { trips.value = null; }
+
+                try {
+                    const { data } = await axiosInstance.get('/admin/leave/list');
+                    if (data.code === '200' && Array.isArray(data.data)) leave.value = data.data;
+                    else leave.value = null;
+                } catch (e) { leave.value = null; }
+
+                try {
+                    const { data } = await axiosInstance.get('/admin/clock/list');
+                    if (data.code === '200' && Array.isArray(data.data)) clock.value = data.data;
+                    else clock.value = null;
+                } catch (e) { clock.value = null; }
             };
 
             onMounted(load);
