@@ -209,12 +209,12 @@
                 '/system/dept': '/pages/sys/dept.html',
                 '/system/post': '/pages/sys/post.html',
                 '/emp/approval': '/pages/emp/approval.html',
-                '/system/schedule': '/pages/sys/schedule.html',
-                '/system/userSchedule': '/pages/sys/schedule.html',
+                '/system/schedule': '/pages/sys/schedule.html?tab=template',
+                '/system/userSchedule': '/pages/sys/schedule.html?tab=userSchedule',
                 '/emp/attendance': '/pages/emp/attendance.html',
                 '/attendance/clock': '/pages/emp/attendance.html',
                 '/attendance/log': '/pages/emp/clockLog.html',
-                '/attendance/schedule': '/pages/sys/schedule.html',
+                '/attendance/schedule': '/pages/sys/schedule.html?tab=template',
                 '/attendance/calendar': '/pages/emp/workCalendar.html',
                 '/approval/my': '/pages/emp/approval.html',
                 '/notice': '/pages/sys/notice.html',
@@ -284,7 +284,7 @@
             });
 
             // 改子页面后浏览器老拿缓存，给 iframe 地址统一加个版本号
-            const APP_VER = 'v=20261209';
+            const APP_VER = 'v=20261214';
             const currentPageSrc = computed(() => {
                 const u = rawPageSrc.value;
                 if (!u) return '';

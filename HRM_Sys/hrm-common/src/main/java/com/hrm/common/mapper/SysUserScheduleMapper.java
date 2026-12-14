@@ -33,6 +33,23 @@ public interface SysUserScheduleMapper {
                                                  @Param("expireDate") LocalDate expireDate,
                                                  @Param("excludeId") Long excludeId);
 
+    /**
+     * 查某人在 [startDate, endDate] 区间内有交集的所有排班记录（按生效日期升序）。
+     * 用于部门级排班时的区间拆分。
+     */
+    List<SysUserSchedule> selectOverlapList(@Param("userId") Integer userId,
+                                            @Param("startDate") LocalDate startDate,
+                                            @Param("endDate") LocalDate endDate);
+
+    /**
+     * 按 (user_id, effective_date) 唯一键写入：已存在就覆盖班次和失效日期并复活，
+     * 不存在就新增。区间拆分时不会撞唯一键。
+     */
+    int insertOrRevive(@Param("userId") Integer userId,
+                       @Param("scheduleId") Long scheduleId,
+                       @Param("effectiveDate") LocalDate effectiveDate,
+                       @Param("expireDate") LocalDate expireDate);
+
     int update(SysUserSchedule sysUserSchedule);
 
     int softDeleteById(@Param("id") Long id);
