@@ -132,6 +132,9 @@
     function deptList() {
         return http.get('/system/dept/list');
     }
+    function deptSummary() {
+        return http.get('/system/dept/summary');
+    }
     function postList() {
         return http.get('/system/post/list');
     }
@@ -498,6 +501,7 @@
         userDelete: userDelete,
         uploadAvatar: uploadAvatar,
         deptList: deptList,
+        deptSummary: deptSummary,
         postList: postList,
         postListByDept: postListByDept,
         overtimeAll: overtimeAll,

@@ -97,7 +97,7 @@
                 aiTipFlip: false,
                 me: {},
 
-                depts: [], posts: [],
+                depts: [], posts: [], deptStat: {},
                 overtime: [], trip: [], leave: [], repair: [],
 
                 todayAtt: null,
@@ -905,6 +905,22 @@
                 if (!d || !d.parentId) return '—';
                 var p = this.deptById(d.parentId);
                 return p ? p.deptName : '—';
+            },
+            /* 当前选中部门的负责人、负责人电话、在职人数 */
+            activeDeptStat: function () {
+                return this.deptStat[String(this.activeDept)] || {};
+            },
+            /* 部门路径：总公司 / 人事部 / 行政组 */
+            activeDeptPath: function () {
+                var path = [];
+                var cur = this.deptById(this.activeDept);
+                var guard = 0;
+                while (cur && guard < 20) {
+                    path.unshift(cur.deptName);
+                    cur = cur.parentId ? this.deptById(cur.parentId) : null;
+                    guard++;
+                }
+                return path.join(' / ');
             },
 
             /* ---------- 抽屉 ---------- */
@@ -2373,6 +2389,15 @@ if (!ghost || !cv) { done(); return; }
             },
             loadOrg: function () {
                 var self = this;
+                /* 负责人、负责人电话、在职人数，一次拉回来 */
+                API.deptSummary().then(function (rows) {
+                    var map = {};
+                    (rows || []).forEach(function (r) {
+                        map[String(r.deptId)] = r;
+                    });
+                    self.deptStat = map;
+                }).catch(function () { self.deptStat = {}; });
+
                 API.deptList().then(function (list) {
                     var flat = [];
                     (function walk(arr) {
@@ -2728,6 +2753,11 @@ if (!ghost || !cv) { done(); return; }
             childrenOf: function (id) {
                 if (id === null || id === undefined) return [];
                 return this.depts.filter(function (d) { return String(d.parentId) === String(id); });
+            },
+            /* 某个部门的在职人数，没数据就当 0 */
+            deptHead: function (id) {
+                var s = this.deptStat[String(id)];
+                return s && s.headcount !== null && s.headcount !== undefined ? s.headcount : 0;
             },
             toggleDept: function (id) {
                 this.expanded = Object.assign({}, this.expanded, { [id]: !this.expanded[id] });
