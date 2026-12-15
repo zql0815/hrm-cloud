@@ -26,6 +26,11 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(BusinessException.class)
     public ResponseResult handleException(BusinessException ex) {
         ErrorCodeEnum codeEnum = ex.getErrorCodeEnum();
-        return ResponseResult.failure(codeEnum.getCode(), codeEnum.getMsg());
+        String message = ex.getMessage();
+        if (message == null || message.trim().isEmpty()) {
+            message = codeEnum == null ? ErrorCodeEnum.FAIL.getMsg() : codeEnum.getMsg();
+        }
+        String code = codeEnum == null ? ErrorCodeEnum.FAIL.getCode() : codeEnum.getCode();
+        return ResponseResult.failure(code, message);
     }
 }

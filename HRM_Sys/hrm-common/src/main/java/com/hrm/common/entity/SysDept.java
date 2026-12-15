@@ -16,5 +16,6 @@ public class SysDept {
     private LocalDateTime createTime;
     private LocalDateTime updateTime;
     private Integer isDeleted;
+    private String leaderName;      // 负责人姓名（非数据库字段，JOIN 查询得出）
     private List<SysDept> children;
 }

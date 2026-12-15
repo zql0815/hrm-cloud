@@ -338,12 +338,17 @@
             },
 
             scheduleTitle: function () {
-                if (!this.hasClockedIn) return '今天还没上班打卡';
+                if (!this.hasClockedIn) {
+                    if (this.todayExcused) return this.todayExcuseText;
+                    return '今天还没上班打卡';
+                }
                 if (!this.hasClockedOut) return '已签到，别忘了下班打卡';
                 return '今日打卡已完成';
             },
             scheduleSub: function () {
-                if (!this.todayLogs.length) return '点右侧「考勤详情」去打卡';
+                if (!this.todayLogs.length) {
+                    return this.todayExcused ? '出差 / 请假期间无需打卡' : '点右侧「考勤详情」去打卡';
+                }
                 var first = this.todayLogs[0];
                 var last = this.todayLogs[this.todayLogs.length - 1];
                 return '首次 ' + first.time + ' · 最近 ' + last.time + ' · 共 ' + this.todayLogs.length + ' 次';
@@ -611,9 +616,37 @@
             },
 
             /* ---------- 简报 ---------- */
+            /* 今天是否被「已通过」的出差 / 请假覆盖：覆盖时不用打卡，也不再提示未打卡 */
+            todayExcuse: function () {
+                var now = new Date();
+                var dayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0, 0);
+                var dayEnd = new Date(dayStart.getTime() + 86400000 - 1000);
+                var hit = null;
+                this.allApplies().some(function (a) {
+                    if (a.st.code !== 'pass') return false;
+                    if (a.type !== 'trip' && a.type !== 'leave') return false;
+                    var raw = a.raw || {};
+                    var s = toDate(raw.startTime);
+                    if (!s) return false;
+                    var e = toDate(raw.endTime) || s;
+                    if (!(e.getTime() >= dayStart.getTime() && s.getTime() <= dayEnd.getTime())) return false;
+                    hit = { kind: a.type, raw: raw };
+                    return true;
+                });
+                return hit;
+            },
+            todayExcused: function () { return !!this.todayExcuse; },
+            todayExcuseText: function () {
+                var t = this.todayExcuse;
+                if (!t) return '';
+                if (t.kind === 'trip') {
+                    return t.raw && t.raw.destination ? ('今天出差中（' + t.raw.destination + '），不用打卡') : '今天出差中，不用打卡';
+                }
+                return '今天请假中，不用打卡';
+            },
             pendingList: function () {
                 var list = [];
-                if (!this.hasClockedIn) {
+                if (!this.hasClockedIn && !this.todayExcused) {
                     list.push({
                         kind: 'clock',
                         mark: '卡', bg: '#E9F0FE', fg: '#2459BF',
@@ -668,13 +701,15 @@
 
             briefHead: function () {
                 if (this.pendingCount > 0) return this.pendingCount + ' 件事需要你处理';
-                if (!this.hasClockedIn) return '1 件事需要你处理';
+                if (!this.hasClockedIn && !this.todayExcused) return '1 件事需要你处理';
                 return '没有待办事项';
             },
             briefTail: function () {
                 var parts = [];
                 if (this.hasClockedIn) {
                     parts.push('你 ' + this.todayLogs[0].time + ' 已完成上班打卡');
+                } else if (this.todayExcused) {
+                    parts.push(this.todayExcuseText);
                 } else {
                     parts.push('今天还没打卡');
                 }

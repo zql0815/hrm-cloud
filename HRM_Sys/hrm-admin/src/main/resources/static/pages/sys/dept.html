@@ -59,7 +59,6 @@
                 ref="tableRef"
                 :data="tableData"
                 row-key="id"
-                :expand-row-keys="expandRowKeys"
                 :tree-props="{ children: 'children', hasChildren: 'hasChildren' }"
                 style="width: 100%"
                 v-loading="loading">
@@ -79,9 +78,9 @@
                         {{ row.phone || '-' }}
                     </template>
                 </el-table-column>
-                <el-table-column prop="leaderId" label="负责人ID" width="100" align="center">
+                <el-table-column label="负责人" width="120" align="center">
                     <template #default="{ row }">
-                        {{ row.leaderId ? row.leaderId : '-' }}
+                        {{ row.leaderName || (row.leaderId ? 'ID:' + row.leaderId : '-') }}
                     </template>
                 </el-table-column>
                 <el-table-column label="操作" width="220" fixed="right">
@@ -126,6 +125,21 @@
             <el-form-item label="排序号" v-if="!(isEdit && editIsRoot)">
                 <el-tag type="info" effect="plain">{{ form.sort }}</el-tag>
             </el-form-item>
+            <el-form-item label="部门负责人">
+                <el-select
+                    v-model="form.leaderId"
+                    placeholder="不指定"
+                    clearable
+                    filterable
+                    style="width: 100%">
+                    <el-option
+                        v-for="u in userOptions"
+                        :key="u.id"
+                        :label="u.realName + '（' + (u.roleNames || u.username) + '）'"
+                        :value="u.id">
+                    </el-option>
+                </el-select>
+            </el-form-item>
             <el-form-item label="联系电话">
                 <el-input v-model="form.phone" placeholder="请输入联系电话"></el-input>
             </el-form-item>
@@ -151,8 +165,8 @@
             const keyword = ref('');
             const tableData = ref([]);
             const allData = ref([]);
+            const userOptions = ref([]);
             const tableRef = ref(null);
-            const expandRowKeys = ref([]);
 
             const dialogVisible = ref(false);
             const submitLoading = ref(false);
@@ -160,7 +174,7 @@
             const formRef = ref(null);
             const isEdit = ref(false);
             const editIsRoot = ref(false);
-            const form = reactive({ id: null, deptName: '', parentId: null, sort: 0, phone: '' });
+            const form = reactive({ id: null, deptName: '', parentId: null, sort: 0, phone: '', leaderId: null });
 
             const formRules = {
                 deptName: [{ required: true, message: '请输入部门名称', trigger: 'blur' }]
@@ -243,13 +257,23 @@
                     if (data.code === '200') {
                         allData.value = data.data || [];
                         tableData.value = data.data || [];
-                        expandRowKeys.value = collectParentIds(data.data || []);
                     }
                 } catch (e) {
                     ElementPlus.ElMessage.error('加载部门数据失败');
                 } finally {
                     loading.value = false;
+                    nextTick(() => expandAll());
                 }
+            };
+
+            const loadUserOptions = async () => {
+                try {
+                    // 只拉管理员 / HR / 部门主管，普通员工不能当负责人
+                    const { data } = await axiosInstance.get('/system/dept/leaders');
+                    if (data.code === '200') {
+                        userOptions.value = data.data || [];
+                    }
+                } catch (e) { /* 下拉拉不到不影响主流程 */ }
             };
 
             const getParentName = (parentId) => {
@@ -286,19 +310,30 @@
                     tableData.value = filterTree(allData.value, keyword.value.trim());
                 }
                 nextTick(() => {
-                    expandRowKeys.value = collectParentIds(tableData.value);
+                    expandAll();
                 });
             };
 
-            const expandAll = () => {
+            // el-table 的树形展开状态保存在内部 treeData 里，
+            // toggleRowExpansion 只能作用到已经渲染出来的行，所以直接改 treeData 的 expanded 最稳
+            const setAllExpanded = (expanded) => {
                 nextTick(() => {
-                    expandRowKeys.value = collectAllIds(tableData.value);
+                    const table = tableRef.value;
+                    const treeState = table && table.store && table.store.states && table.store.states.treeData;
+                    const treeMap = treeState ? (treeState.value || treeState) : null;
+                    if (!treeMap) return;
+                    Object.keys(treeMap).forEach(key => {
+                        const node = treeMap[key];
+                        if (node && node.children && node.children.length) {
+                            node.expanded = expanded;
+                        }
+                    });
                 });
             };
 
-            const collapseAll = () => {
-                expandRowKeys.value = [];
-            };
+            const expandAll = () => setAllExpanded(true);
+
+            const collapseAll = () => setAllExpanded(false);
 
             const resetForm = () => {
                 form.id = null;
@@ -306,6 +341,7 @@
                 form.parentId = null;
                 form.sort = 0;
                 form.phone = '';
+                form.leaderId = null;
             };
 
             const getNextSort = (parentId) => {
@@ -347,6 +383,7 @@
                 form.parentId = !row.parentId || row.parentId === 0 ? null : row.parentId;
                 form.sort = row.sort ?? 0;
                 form.phone = row.phone || '';
+                form.leaderId = row.leaderId || null;
                 dialogVisible.value = true;
             };
 
@@ -360,7 +397,8 @@
                         deptName: form.deptName,
                         parentId: !form.parentId ? 0 : form.parentId,
                         sort: form.sort,
-                        phone: form.phone
+                        phone: form.phone,
+                        leaderId: isEdit.value ? (form.leaderId || 0) : (form.leaderId || null)
                     };
 
                     let resp;
@@ -402,14 +440,15 @@
 
             onMounted(() => {
                 loadTree();
+                loadUserOptions();
             });
 
             return {
-                loading, keyword, tableData, tableRef, expandRowKeys,
+                loading, keyword, tableData, tableRef,
                 dialogVisible, dialogTitle, submitLoading,
                 formRef, form, formRules, treeSelectProps,
                 isEdit, editIsRoot, filteredParentOptions,
-                parentTreeOptions,
+                parentTreeOptions, userOptions,
                 getParentName, handleSearch,
                 expandAll, collapseAll,
                 openAdd, openEdit, handleSubmit, handleDelete

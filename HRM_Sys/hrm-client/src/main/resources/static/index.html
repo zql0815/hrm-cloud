@@ -245,6 +245,9 @@
                         <span class="pill green" v-if="hasClockedIn">
                             <span class="dot-live"></span>已上班打卡
                         </span>
+                        <span class="pill blue" v-else-if="todayExcused">
+                            {{ todayExcuse.kind === 'trip' ? '出差中' : '请假中' }}
+                        </span>
                         <span class="pill amber" v-else>尚未打卡</span>
                         <span class="spacer"></span>
                         <button class="pill ghost" @click="go('attendance')">考勤详情</button>

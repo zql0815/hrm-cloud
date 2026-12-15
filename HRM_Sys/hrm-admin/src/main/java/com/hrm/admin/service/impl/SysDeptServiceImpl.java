@@ -53,10 +53,23 @@ public class SysDeptServiceImpl implements SysDeptService {
         if (dept.getParentId() == null) {
             dept.setParentId(0L);
         }
+        if (dept.getLeaderId() != null && dept.getLeaderId() == 0L) {
+            dept.setLeaderId(null);
+        }
+        checkLeaderRole(dept.getLeaderId());
 
         SysDept exist = sysDeptMapper.selectByName(dept.getDeptName());
         if (exist != null) {
             throw new BusinessException(ErrorCodeEnum.DEPT_NAME_EXIST);
+        }
+
+        if (dept.getPhone() != null && !dept.getPhone().trim().isEmpty()) {
+            String phone = dept.getPhone().trim();
+            SysDept samePhone = sysDeptMapper.selectByPhone(phone);
+            if (samePhone != null) {
+                throw new BusinessException(ErrorCodeEnum.DEPT_PHONE_EXIST);
+            }
+            dept.setPhone(phone);
         }
 
         if (dept.getParentId() != 0L) {
@@ -66,7 +79,15 @@ public class SysDeptServiceImpl implements SysDeptService {
             }
         }
 
-        Integer nextSort = sysDeptMapper.selectByParentId(dept.getParentId()).size();
+        // 排序号取同级最大值 +1，避免用「同级数量」时重号
+        List<SysDept> siblings = sysDeptMapper.selectByParentId(dept.getParentId());
+        int nextSort = 0;
+        if (!siblings.isEmpty()) {
+            nextSort = siblings.stream()
+                    .mapToInt(s -> s.getSort() == null ? 0 : s.getSort())
+                    .max()
+                    .orElse(0) + 1;
+        }
         dept.setSort(nextSort);
 
         sysDeptMapper.insert(dept);
@@ -87,6 +108,23 @@ public class SysDeptServiceImpl implements SysDeptService {
             }
         }
 
+        // 联系电话唯一校验（排除自己）
+        if (dept.getPhone() != null && !dept.getPhone().trim().isEmpty()) {
+            String phone = dept.getPhone().trim();
+            SysDept samePhone = sysDeptMapper.selectByPhone(phone);
+            if (samePhone != null && !samePhone.getId().equals(dept.getId())) {
+                throw new BusinessException(ErrorCodeEnum.DEPT_PHONE_EXIST);
+            }
+            dept.setPhone(phone);
+        }
+
+        // leaderId = 0 表示清空负责人
+        boolean clearLeader = dept.getLeaderId() != null && dept.getLeaderId() == 0L;
+        if (clearLeader) {
+            dept.setLeaderId(null);
+        }
+        checkLeaderRole(dept.getLeaderId());
+
         Long newParentId = dept.getParentId();
         if (newParentId != null && !newParentId.equals(db.getParentId())) {
             if (newParentId.equals(dept.getId())) {
@@ -105,6 +143,9 @@ public class SysDeptServiceImpl implements SysDeptService {
         }
 
         sysDeptMapper.update(dept);
+        if (clearLeader) {
+            sysDeptMapper.clearLeader(dept.getId());
+        }
     }
 
     @Override
@@ -126,14 +167,27 @@ public class SysDeptServiceImpl implements SysDeptService {
 
         Long userCount = sysUserMapper.countByDeptIds(selfAndDescendants);
         if (userCount > 0) {
-            throw new BusinessException(ErrorCodeEnum.DEPT_HAS_USER);
+            throw new BusinessException(ErrorCodeEnum.DEPT_HAS_USER,
+                    "该部门及其子部门下还有 " + userCount + " 名员工，无法删除");
         }
 
         sysDeptMapper.softDelete(id);
     }
 
-    private Set<Long> collectDescendantIds(Long id) {
-        Set<Long> result = new HashSet<>();
+    /**
+     * 部门负责人只能是有管理身份的人（管理员 / HR / 部门主管），普通员工不允许
+     */
+    private void checkLeaderRole(Long leaderId) {
+        if (leaderId == null) {
+            return;
+        }
+        Long managerCount = sysUserMapper.countManagerById(leaderId);
+        if (managerCount == null || managerCount == 0) {
+            throw new BusinessException(ErrorCodeEnum.PARAM_ERROR, "负责人只能选管理员、HR 或部门主管，普通员工不能担任");
+        }
+    }
+
+    private Set<Long> collectDescendantIds(Long id) {        Set<Long> result = new HashSet<>();
         List<SysDept> all = sysDeptMapper.selectAll();
         Map<Long, List<Long>> parentMap = new HashMap<>();
         for (SysDept d : all) {

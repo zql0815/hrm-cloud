@@ -195,6 +195,30 @@
         ORDER BY u.id ASC
     </select>
 
+    <select id="selectLeaderCandidates" resultType="com.hrm.common.entity.SysUser">
+        SELECT u.id AS id,
+               u.username AS username,
+               u.real_name AS realName,
+               u.dept_id AS deptId,
+               GROUP_CONCAT(r.role_name ORDER BY r.id SEPARATOR '、') AS roleNames
+        FROM sys_user u
+        JOIN sys_user_role ur ON ur.user_id = u.id
+        JOIN sys_role r ON r.id = ur.role_id AND r.is_deleted = 0 AND r.status = 1
+        WHERE u.is_deleted = 0 AND u.status = 1
+          AND r.role_key IN ('ADMIN', 'HR', 'LEADER')
+        GROUP BY u.id, u.username, u.real_name, u.dept_id
+        ORDER BY MIN(r.id) ASC, u.id ASC
+    </select>
+
+    <select id="countManagerById" resultType="java.lang.Long">
+        SELECT COUNT(*)
+        FROM sys_user u
+        JOIN sys_user_role ur ON ur.user_id = u.id
+        JOIN sys_role r ON r.id = ur.role_id AND r.is_deleted = 0 AND r.status = 1
+        WHERE u.id = #{userId} AND u.is_deleted = 0 AND u.status = 1
+          AND r.role_key IN ('ADMIN', 'HR', 'LEADER')
+    </select>
+
     <select id="selectAllIds" resultType="java.lang.Long">
         SELECT id FROM sys_user WHERE is_deleted = 0
     </select>

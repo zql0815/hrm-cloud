@@ -32,4 +32,5 @@ public class SysUser {
 
     private String deptName;        // 部门名称（非数据库字段，JOIN 查询得出）
     private String postName;        // 岗位名称（非数据库字段，JOIN 查询得出）
+    private String roleNames;       // 角色名称，多个用、分隔（非数据库字段，JOIN 查询得出）
 }

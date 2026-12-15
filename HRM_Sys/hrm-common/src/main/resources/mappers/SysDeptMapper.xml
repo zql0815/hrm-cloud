@@ -13,6 +13,7 @@
         <result column="create_time" property="createTime"/>
         <result column="update_time" property="updateTime"/>
         <result column="is_deleted" property="isDeleted"/>
+        <result column="leader_name" property="leaderName"/>
     </resultMap>
 
     <sql id="BaseColumn">
@@ -21,27 +22,42 @@
     </sql>
 
     <select id="selectById" resultMap="BaseResultMap">
-        SELECT <include refid="BaseColumn"/>
+        SELECT <include refid="BaseColumn"/>, NULL AS leader_name
         FROM sys_dept WHERE id = #{id} AND is_deleted = 0
     </select>
 
     <select id="selectAll" resultMap="BaseResultMap">
-        SELECT <include refid="BaseColumn"/>
-        FROM sys_dept WHERE is_deleted = 0 ORDER BY parent_id ASC, sort ASC
+        SELECT d.id, d.parent_id, d.dept_name, d.leader_id, d.phone, d.sort,
+               d.create_time, d.update_time, d.is_deleted,
+               u.real_name AS leader_name
+        FROM sys_dept d
+        LEFT JOIN sys_user u ON u.id = d.leader_id AND u.is_deleted = 0
+        WHERE d.is_deleted = 0
+        ORDER BY d.parent_id ASC, d.sort ASC
     </select>
 
     <select id="selectByParentId" resultMap="BaseResultMap">
-        SELECT <include refid="BaseColumn"/>
+        SELECT <include refid="BaseColumn"/>, NULL AS leader_name
         FROM sys_dept WHERE is_deleted = 0 AND parent_id = #{parentId} ORDER BY sort ASC
     </select>
 
     <select id="selectByName" resultMap="BaseResultMap">
-        SELECT <include refid="BaseColumn"/>
+        SELECT <include refid="BaseColumn"/>, NULL AS leader_name
         FROM sys_dept WHERE is_deleted = 0 AND dept_name = #{deptName} LIMIT 1
     </select>
 
+    <select id="selectByPhone" resultMap="BaseResultMap">
+        SELECT <include refid="BaseColumn"/>, NULL AS leader_name
+        FROM sys_dept WHERE is_deleted = 0 AND phone = #{phone} LIMIT 1
+    </select>
+
+    <update id="clearLeader">
+        UPDATE sys_dept SET leader_id = NULL, update_time = NOW()
+        WHERE id = #{id} AND is_deleted = 0
+    </update>
+
     <select id="selectByIds" resultMap="BaseResultMap">
-        SELECT <include refid="BaseColumn"/>
+        SELECT <include refid="BaseColumn"/>, NULL AS leader_name
         FROM sys_dept WHERE id IN
         <foreach collection="ids" item="id" open="(" separator="," close=")">
             #{id}

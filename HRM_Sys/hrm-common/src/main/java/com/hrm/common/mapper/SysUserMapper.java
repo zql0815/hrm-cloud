@@ -39,4 +39,8 @@ public interface SysUserMapper {
     int countByPostId(@Param("postId") Long postId);
 
     List<SysUser> selectByPostId(@Param("postId") Long postId);
+
+    List<SysUser> selectLeaderCandidates();
+
+    Long countManagerById(@Param("userId") Long userId);
 }

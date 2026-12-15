@@ -17,6 +17,10 @@ public interface SysDeptMapper {
 
     SysDept selectByName(@Param("deptName") String deptName);
 
+    SysDept selectByPhone(@Param("phone") String phone);
+
+    int clearLeader(@Param("id") Long id);
+
     List<SysDept> selectByIds(@Param("ids") List<Long> ids);
 
     int insert(SysDept dept);
