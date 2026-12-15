@@ -1472,11 +1472,10 @@ if (!ghost || !cv) { done(); return; }
                     var clampDt = function (dStr, fallbackH, fallbackM) {
                         var d = toDate(dStr);
                         if (!d) return '';
-                        if (d.getTime() < todayTs.getTime()) {
-                            d = new Date(todayTs.getTime());
-                            d.setHours(fallbackH, fallbackM, 0, 0);
-                        }
-                        return fmt(d);
+                        /* 时分沿用被驳回那条，日期一律换成今天（旧日期提交不了） */
+                        var t = new Date(todayTs.getTime());
+                        t.setHours(d.getHours(), d.getMinutes(), 0, 0);
+                        return fmt(t);
                     };
                     var clampD = function (dStr) {
                         var d = toDate(dStr);
@@ -1499,7 +1498,8 @@ if (!ghost || !cv) { done(); return; }
                     }
                     this.form.startTime = sStr;
                     this.form.endTime = eStr;
-                    this.form.overtimeHours = raw.overtimeHours || '';
+                    /* 时间已换到今天：加班时长按新时间重算，不能沿用被驳回那条的旧值 */
+                    this._recalcOvertimeHours();
                     this.form.overtimeLocation = raw.overtimeLocation || '';
                     this.form.destination = raw.destination || '';
                     this.form.transportType = raw.transportType || '高铁';
