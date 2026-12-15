@@ -18,6 +18,7 @@ import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
+import java.util.ArrayList;
 import java.util.List;
 
 @Service
@@ -83,18 +84,23 @@ public class AttendanceClockLogServiceImpl implements AttendanceClockLogService 
             schedule = sysScheduleService.selectById(userSchedule.getScheduleId());
         }
 
-        String deduced = deduceClockType(log.getUserId(), log.getClockTime(), schedule, log.getClockType());
+        // 当天打卡记录只查一次，后面判断窗口、重算考勤都复用这一份
+        List<AttendanceClockLog> todayLogs = new ArrayList<>(attendanceClockLogMapper.selectByUserAndDate(
+                log.getUserId(), date.atStartOfDay(), date.plusDays(1).atStartOfDay()));
+
+        String deduced = deduceClockType(log.getUserId(), log.getClockTime(), schedule, log.getClockType(), todayLogs);
         if (deduced == null) {
             throw new RuntimeException("今日已完成全部4次打卡，无需再次打卡");
         }
         log.setClockType(deduced);
 
-        Long attendanceId = ensureAttendance(log.getUserId(), date, userSchedule);
-        log.setAttendanceId(attendanceId);
+        Attendance attend = ensureAttendance(log.getUserId(), date, userSchedule);
+        log.setAttendanceId(attend.getId());
 
         attendanceClockLogMapper.insert(log);
+        todayLogs.add(log);
 
-        recalculateAttendance(log.getUserId(), date);
+        recalculateAttendance(log.getUserId(), date, approvedLeave, activeTrip, userSchedule, schedule, attend, todayLogs);
     }
 
     @Override
@@ -102,10 +108,10 @@ public class AttendanceClockLogServiceImpl implements AttendanceClockLogService 
         return attendanceClockLogMapper.selectByUserAndDate(userId, startTime, endTime);
     }
 
-    private Long ensureAttendance(Long userId, LocalDate date, SysUserSchedule userSchedule) {
+    private Attendance ensureAttendance(Long userId, LocalDate date, SysUserSchedule userSchedule) {
         Attendance exist = attendanceService.getByUserAndDate(userId, date);
         if (exist != null) {
-            return exist.getId();
+            return exist;
         }
         Attendance a = new Attendance();
         a.setUserId(userId);
@@ -122,7 +128,7 @@ public class AttendanceClockLogServiceImpl implements AttendanceClockLogService 
             a.setRemark("打卡触发，待计算");
         }
         attendanceService.insert(a);
-        return a.getId();
+        return a;
     }
 
     /** 判断时间点是否落在 [开始, 截止] 闭区间内 */
@@ -130,12 +136,9 @@ public class AttendanceClockLogServiceImpl implements AttendanceClockLogService 
         return !now.isBefore(from) && !now.isAfter(to);
     }
 
-    private String deduceClockType(Long userId, LocalDateTime clockTime, SysSchedule schedule, String requestedType) {
+    private String deduceClockType(Long userId, LocalDateTime clockTime, SysSchedule schedule, String requestedType,
+                                   List<AttendanceClockLog> todayLogs) {
         LocalDate date = clockTime.toLocalDate();
-        LocalDateTime startOfDay = date.atStartOfDay();
-        LocalDateTime endOfDay = date.plusDays(1).atStartOfDay();
-        List<AttendanceClockLog> todayLogs = attendanceClockLogMapper.selectByUserAndDate(
-                userId, startOfDay, endOfDay);
 
         long inCount = todayLogs.stream().filter(l -> "IN".equals(l.getClockType())).count();
         long outCount = todayLogs.stream().filter(l -> "OUT".equals(l.getClockType())).count();
@@ -154,18 +157,28 @@ public class AttendanceClockLogServiceImpl implements AttendanceClockLogService 
         String windowType;
         int targetInIdx = -1;
         int targetOutIdx = -1;
+        LocalTime slotStart = null;
+        LocalTime slotEnd = null;
         if (inWindow(now, IN1_START, IN1_END)) {
             windowType = "IN";
             targetInIdx = 0;
+            slotStart = IN1_START;
+            slotEnd = IN1_END;
         } else if (inWindow(now, OUT1_START, OUT1_END)) {
             windowType = "OUT";
             targetOutIdx = 0;
+            slotStart = OUT1_START;
+            slotEnd = OUT1_END;
         } else if (inWindow(now, IN2_START, IN2_END)) {
             windowType = "IN";
             targetInIdx = 1;
+            slotStart = IN2_START;
+            slotEnd = IN2_END;
         } else if (inWindow(now, OUT2_START, OUT2_END)) {
             windowType = "OUT";
             targetOutIdx = 1;
+            slotStart = OUT2_START;
+            slotEnd = OUT2_END;
         } else if (now.isAfter(IN1_END) && now.isBefore(OUT1_START)) {
             throw new RuntimeException("已过上午上班打卡时间（" + IN1_START + "-" + IN1_END + "），不能再打卡，请提交补卡申请");
         } else if (now.isAfter(IN2_END) && now.isBefore(OUT2_START)) {
@@ -214,6 +227,18 @@ public class AttendanceClockLogServiceImpl implements AttendanceClockLogService 
             }
         }
 
+        // 同一个时间窗只能打一次卡：库里 clock_type 只有 IN/OUT，不区分上午上班和午休返岗，
+        // 只数张数会放过“上午窗口连打两张 IN”，所以按时间窗逐条比对已经打过的记录
+        for (AttendanceClockLog old : todayLogs) {
+            if (old.getClockTime() == null || !deduced.equals(old.getClockType())) {
+                continue;
+            }
+            LocalTime t = old.getClockTime().toLocalTime();
+            if (!t.isBefore(slotStart) && !t.isAfter(slotEnd)) {
+                throw new RuntimeException("该时段已打卡，请勿重复打卡");
+            }
+        }
+
         // 同方向已打满（IN 两张 / OUT 两张）时拦截重复打卡
         if ("IN".equals(deduced) && inCount >= 2) {
             throw new RuntimeException("今日上班卡已打满，请勿重复打卡");
@@ -224,59 +249,36 @@ public class AttendanceClockLogServiceImpl implements AttendanceClockLogService 
         return deduced;
     }
 
-    private void recalculateAttendance(Long userId, LocalDate date) {
-        LeaveApply approvedLeave = leaveApplyMapper.selectApprovedByUserAndDate(userId, date);
+    /**
+     * 重算当天考勤汇总。请假、出差、排班、班次、当天打卡都由调用方查好传进来，
+     * 避免一次打卡里对同一批数据反复查库（数据库在另一台机器上，每次往返都要几十毫秒）。
+     */
+    private void recalculateAttendance(Long userId, LocalDate date, LeaveApply approvedLeave,
+                                       BusinessTripApply activeTrip, SysUserSchedule userSchedule,
+                                       SysSchedule schedule, Attendance exist,
+                                       List<AttendanceClockLog> todayLogs) {
         if (approvedLeave != null) {
-            Attendance exist = attendanceService.getByUserAndDate(userId, date);
-            if (exist == null) {
-                exist = new Attendance();
-                exist.setUserId(userId);
-                exist.setClockDate(date);
-                exist.setLateMinutes(0);
-                exist.setEarlyMinutes(0);
-                exist.setWorkHours(BigDecimal.ZERO);
-                exist.setStatus("请假");
-                exist.setRemark(approvedLeave.getLeaveType());
-                attendanceService.insert(exist);
-            } else {
-                exist.setLateMinutes(0);
-                exist.setEarlyMinutes(0);
-                exist.setWorkHours(BigDecimal.ZERO);
-                exist.setStatus("请假");
-                exist.setRemark(approvedLeave.getLeaveType());
-                attendanceService.update(exist);
-            }
+            exist.setLateMinutes(0);
+            exist.setEarlyMinutes(0);
+            exist.setWorkHours(BigDecimal.ZERO);
+            exist.setStatus("请假");
+            exist.setRemark(approvedLeave.getLeaveType());
+            attendanceService.update(exist);
             return;
         }
 
-        BusinessTripApply approvedTrip = businessTripApplyMapper.selectApprovedByUserAndDate(userId, date);
-        if (approvedTrip != null) {
-            Attendance exist = attendanceService.getByUserAndDate(userId, date);
-            if (exist == null) {
-                exist = new Attendance();
-                exist.setUserId(userId);
-                exist.setClockDate(date);
-                exist.setLateMinutes(0);
-                exist.setEarlyMinutes(0);
-                exist.setWorkHours(BigDecimal.ZERO);
-                exist.setStatus("出差");
-                exist.setRemark(approvedTrip.getDestination());
-                attendanceService.insert(exist);
-            } else {
-                exist.setLateMinutes(0);
-                exist.setEarlyMinutes(0);
-                exist.setWorkHours(BigDecimal.ZERO);
-                exist.setStatus("出差");
-                exist.setRemark(approvedTrip.getDestination());
-                attendanceService.update(exist);
-            }
+        if (activeTrip != null && "approved".equalsIgnoreCase(activeTrip.getAuditStatus())) {
+            exist.setLateMinutes(0);
+            exist.setEarlyMinutes(0);
+            exist.setWorkHours(BigDecimal.ZERO);
+            exist.setStatus("出差");
+            exist.setRemark(activeTrip.getDestination());
+            attendanceService.update(exist);
             return;
         }
 
-        SysUserSchedule userSchedule = sysUserScheduleService.selectByUserAndDate(userId.intValue(), date);
         if (userSchedule == null) {
-            Attendance exist = attendanceService.getByUserAndDate(userId, date);
-            if (exist != null && !"休息".equals(exist.getStatus())) {
+            if (!"休息".equals(exist.getStatus())) {
                 exist.setLateMinutes(0);
                 exist.setEarlyMinutes(0);
                 exist.setWorkHours(BigDecimal.ZERO);
@@ -287,15 +289,9 @@ public class AttendanceClockLogServiceImpl implements AttendanceClockLogService 
             return;
         }
 
-        SysSchedule schedule = sysScheduleService.selectById(userSchedule.getScheduleId());
         if (schedule == null) {
             return;
         }
-
-        LocalDateTime startOfDay = date.atStartOfDay();
-        LocalDateTime endOfDay = date.plusDays(1).atStartOfDay();
-        List<AttendanceClockLog> todayLogs = attendanceClockLogMapper.selectByUserAndDate(
-                userId, startOfDay, endOfDay);
 
         LocalTime morningIn = null;
         LocalTime lunchOut = null;
@@ -395,15 +391,12 @@ public class AttendanceClockLogServiceImpl implements AttendanceClockLogService 
             workHours = BigDecimal.valueOf(minutes).divide(BigDecimal.valueOf(60), 1, BigDecimal.ROUND_HALF_UP);
         }
 
-        Attendance exist = attendanceService.getByUserAndDate(userId, date);
-        if (exist != null) {
-            exist.setScheduleId(userSchedule.getScheduleId());
-            exist.setLateMinutes(lateMinutes);
-            exist.setEarlyMinutes(earlyMinutes);
-            exist.setWorkHours(workHours);
-            exist.setStatus(status);
-            exist.setRemark(remark.length() > 0 ? remark.toString() : "");
-            attendanceService.update(exist);
-        }
+        exist.setScheduleId(userSchedule.getScheduleId());
+        exist.setLateMinutes(lateMinutes);
+        exist.setEarlyMinutes(earlyMinutes);
+        exist.setWorkHours(workHours);
+        exist.setStatus(status);
+        exist.setRemark(remark.length() > 0 ? remark.toString() : "");
+        attendanceService.update(exist);
     }
 }

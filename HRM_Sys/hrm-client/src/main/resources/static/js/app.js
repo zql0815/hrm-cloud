@@ -806,11 +806,14 @@
                 return {
                     out: this.clockBtnState === 'out',
                     done: this.clockBtnState === 'done',
-                    closed: this.clockBtnState === 'closed' || this.clockBtnState === 'filled'
+                    closed: this.clockBtnState === 'closed' || this.clockBtnState === 'filled',
+                    busy: this.clockBusy
                          || this.clockBtnState === 'deadline_in' || this.clockBtnState === 'deadline_out'
                 };
             },
             clockBtnText: function () {
+                /* 点了之后先给个反馈，别让人以为没点上 */
+                if (this.clockBusy) return '打卡中…';
                 if (this.clockBtnState === 'done') return '已完成';
                 if (this.clockBtnState === 'closed') return this.inPunchOverdue ? '已过打卡时间' : '暂不可打卡';
                 if (this.clockBtnState === 'filled') return '该时段已打卡';
@@ -2123,6 +2126,10 @@ if (!ghost || !cv) { done(); return; }
                     return;
                 }
                 var payload = API.decodeToken(token) || {};
+                // 页面一打开就先把定位拿好，点打卡时直接用缓存，不用现找（首次点击会快很多）
+                if (navigator.geolocation) {
+                    navigator.geolocation.getCurrentPosition(function () {}, function () {}, { timeout: 3000, maximumAge: 600000 });
+                }
                 this.userId = payload.userId || sessionStorage.getItem('userId');
                 if (!this.userId) { this.toLogin(); return; }
 
@@ -2662,7 +2669,7 @@ if (!ghost || !cv) { done(); return; }
                                 resolve({ lng: pos.coords.longitude, lat: pos.coords.latitude });
                             },
                             function () { resolve(''); },
-                            { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
+                            { enableHighAccuracy: false, timeout: 500, maximumAge: 600000 }
                         );
                     });
                 }
@@ -2682,9 +2689,14 @@ if (!ghost || !cv) { done(); return; }
                         .catch(function () { return null; });
                 }
 
-                getLoc().then(function (geo) {
+                /* 定位和逆地理都可能很慢（GPS 扫描、公网接口），最多各等 400ms，超时就不带地址，别拖慢打卡 */
+                function noWait(p, ms) {
+                    return Promise.race([p, new Promise(function (r) { setTimeout(function () { r(null); }, ms); })]);
+                }
+
+                noWait(getLoc(), 400).then(function (geo) {
                     if (geo && typeof geo === 'object') {
-                        reverseGeo(geo.lng, geo.lat).then(function (addr) {
+                        noWait(reverseGeo(geo.lng, geo.lat), 400).then(function (addr) {
                             payload.location = addr || ('坐标:' + geo.lat.toFixed(4) + ',' + geo.lng.toFixed(4));
                             sendClock();
                         });
