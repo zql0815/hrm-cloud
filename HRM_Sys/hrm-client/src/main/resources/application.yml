@@ -75,7 +75,7 @@ knife4j:
 #   $env:DOUBAO_API_KEY="你的key"
 #   $env:DOUBAO_MODEL="ep-xxxxxxxx"
 doubao:
-  api-key: ${DOUBAO_API_KEY:}
-  model: ${DOUBAO_MODEL:}
+  api-key: ${DOUBAO_API_KEY:ark-0cf9bd81-caef-4a6b-b2a4-5de231bdb35a-19bdf}
+  model: ${DOUBAO_MODEL:doubao-seed-2-1-pro-260915}
   endpoint: ${DOUBAO_ENDPOINT:https://ark.cn-beijing.volces.com/api/v3/chat/completions}
   timeout-seconds: 20
