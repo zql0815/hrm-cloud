@@ -136,7 +136,6 @@
                 messages: [],
                 msgDrawer: false,
                 msgTab: 'all',
-                msgUnread: 0,
             /* 二次确认弹层：{title, text, okText, resolve} */
             confirmBox: null,
                 msgEventSource: null,
@@ -631,12 +630,25 @@
             },
 
             /* ---------- 消息中心 ---------- */
+            /* 按业务键去重后的消息列表（同一公告/单据的历史重复条只保留一条参与展示与计数） */
+            msgUniqueList: function () {
+                var self = this;
+                var seen = {};
+                var out = [];
+                this.messages.forEach(function (m) {
+                    var k = self.msgKey(m);
+                    if (seen[k]) return;
+                    seen[k] = 1;
+                    out.push(m);
+                });
+                return out;
+            },
             msgNoticeList: function () {
-                return this.messages.filter(function (m) { return m.bizType === 'NOTICE'; });
+                return this.msgUniqueList.filter(function (m) { return m.bizType === 'NOTICE'; });
             },
             msgApproveList: function () {
                 var keys = { OVERTIME: 1, TRIP: 1, LEAVE: 1, CLOCK_REPAIR: 1, TRIP_REIMBURSE: 1, RESIGNATION: 1 };
-                return this.messages.filter(function (m) { return !!keys[m.bizType]; });
+                return this.msgUniqueList.filter(function (m) { return !!keys[m.bizType]; });
             },
             msgTopNotice: function () {
                 var list = this.msgNoticeList;
@@ -646,30 +658,24 @@
                     return String(b.createTime || '').localeCompare(String(a.createTime || ''));
                 })[0];
             },
+            /* 未读数按去重后的列表统计，避免历史重复条把红点撑高、查看后红点不消 */
+            msgUnread: function () {
+                return this.msgUniqueList.filter(function (m) { return !m.isRead; }).length;
+            },
             msgNoticeUnread: function () {
                 return this.msgNoticeList.filter(function (m) { return !m.isRead; }).length;
             },
             msgReadCount: function () {
-                return this.messages.filter(function (m) { return m.isRead; }).length;
+                return this.msgUniqueList.filter(function (m) { return m.isRead; }).length;
             },
             msgFiltered: function () {
                 var tab = this.msgTab;
-                var list;
                 if (tab === 'approve') {
-                    list = this.msgApproveList;
+                    return this.msgApproveList;
                 } else if (tab === 'notice') {
-                    list = this.msgNoticeList;
-                } else {
-                    list = this.messages;
+                    return this.msgNoticeList;
                 }
-                /* 同一条公告可能既有实时消息又有入库消息，按 bizType+bizId 去重 */
-                var seen = {};
-                return list.filter(function (m) {
-                    var key = String(m.bizId != null ? (m.bizType + '-' + m.bizId) : ('id-' + m.id));
-                    if (seen[key]) return false;
-                    seen[key] = 1;
-                    return true;
-                });
+                return this.msgUniqueList;
             },
 
             /* 当前公告正文：纯文本自动分段，已是 HTML 就直接用 */
@@ -743,6 +749,15 @@
                 var win = this.currentWindow;
                 if (win === 'closed') return 'closed';
                 if (this.slotDone) return 'filled';
+                var sch = this.schedule;
+                if (sch) {
+                    var slot = this.currentSlot;
+                    var nowMin = new Date(this.nowTick).getHours() * 60 + new Date(this.nowTick).getMinutes();
+                    var inDead = sch.clockInDeadline ? hmToMin(sch.clockInDeadline) : null;
+                    var outDead = sch.clockOutDeadline ? hmToMin(sch.clockOutDeadline) : null;
+                    if (slot === 'IN1' && this.clockInCount === 0 && inDead !== null && nowMin > inDead) return 'deadline_in';
+                    if (slot === 'OUT2' && this.clockOutCount === 0 && outDead !== null && nowMin > outDead) return 'deadline_out';
+                }
                 return win === 'OUT' ? 'out' : 'in';
             },
             clockBtnClass: function () {
@@ -750,12 +765,15 @@
                     out: this.clockBtnState === 'out',
                     done: this.clockBtnState === 'done',
                     closed: this.clockBtnState === 'closed' || this.clockBtnState === 'filled'
+                         || this.clockBtnState === 'deadline_in' || this.clockBtnState === 'deadline_out'
                 };
             },
             clockBtnText: function () {
                 if (this.clockBtnState === 'done') return '已完成';
                 if (this.clockBtnState === 'closed') return this.inPunchOverdue ? '已过打卡时间' : '暂不可打卡';
                 if (this.clockBtnState === 'filled') return '该时段已打卡';
+                if (this.clockBtnState === 'deadline_in') return '上班卡已截止';
+                if (this.clockBtnState === 'deadline_out') return '下班卡已截止';
                 if (this.clockBtnState === 'out') return '下班打卡';
                 return '上班打卡';
             },
@@ -763,6 +781,8 @@
                 if (this.clockBtnState === 'done') return '今日已完工';
                 if (this.clockBtnState === 'closed') return this.inPunchOverdue ? '已过打卡时间' : '非打卡时段';
                 if (this.clockBtnState === 'filled') return '本时段已打卡';
+                if (this.clockBtnState === 'deadline_in') return '上班卡已截止，请补卡';
+                if (this.clockBtnState === 'deadline_out') return '下班卡已截止，请补卡';
                 if (this.clockBtnState === 'out') return '在岗中';
                 return '未签到';
             },
@@ -784,7 +804,8 @@
             },
             todayStatusTone: function () {
                 if (this.clockBtnState === 'done') return 'green';
-                if (this.clockBtnState === 'closed' || this.clockBtnState === 'filled') return 'gray';
+                if (this.clockBtnState === 'closed' || this.clockBtnState === 'filled'
+                    || this.clockBtnState === 'deadline_in' || this.clockBtnState === 'deadline_out') return 'gray';
                 if (this.clockBtnState === 'out') return 'blue';
                 return 'amber';
             },
@@ -944,6 +965,12 @@
         methods: {
             fmtDT: fmtDT,
             fmtDay: fmtDay,
+
+            /* 消息唯一业务键：有业务 id 按 类型+业务id，否则按消息 id。展示、计数、已读都用同一口径去重 */
+            msgKey: function (m) {
+                if (!m) return '';
+                return m.bizId != null ? (m.bizType + '-' + m.bizId) : ('id-' + m.id);
+            },
 
             _recalcOvertimeHours: function () {
                 var f = this.form;
@@ -1965,6 +1992,14 @@ if (!ghost || !cv) { done(); return; }
                     this.toast('该时段已打卡，请勿重复打卡');
                     return;
                 }
+                if (state === 'deadline_in') {
+                    this.toast('上班卡截止时间已过，无法自行打卡，请提交补卡申请', 'err');
+                    return;
+                }
+                if (state === 'deadline_out') {
+                    this.toast('下班卡截止时间已过，无法自行打卡，请提交补卡申请', 'err');
+                    return;
+                }
                 self.clockBusy = true;
                 var type = this.currentWindow === 'OUT' ? 'OUT' : 'IN';
                 var now = new Date();
@@ -2847,7 +2882,6 @@ if (!ghost || !cv) { done(); return; }
                         m.isRead = !!m.isRead;
                         return m;
                     });
-                    self.msgUnread = self.messages.filter(function (m) { return !m.isRead; }).length;
                     self.syncNoticeQueue();
                 }).catch(function () {});
             },
@@ -2960,6 +2994,7 @@ if (!ghost || !cv) { done(); return; }
                 var time = (c && (c.publishTime || c.createTime)) || m.createTime;
                 return {
                     id: m.id,
+                    bizType: m.bizType,
                     bizId: m.bizId,
                     tag: tag,
                     title: this.msgNoticeTitle(m),
@@ -3022,22 +3057,22 @@ if (!ghost || !cv) { done(); return; }
                 this.noticeMarkHandled(p);
                 this.ackNoticeId(p.bizId != null ? p.bizId : p.id);
                 var self = this;
-                /* SSE 实时推来的那条消息 id 是临时的，落库后靠 bizId 找真正的消息去标已读 */
-                var target = this.messages.filter(function (x) {
-                    if (p.id != null && x.id === p.id) return true;
-                    return p.bizId != null && String(x.bizType) === 'NOTICE' && String(x.bizId) === String(p.bizId);
-                })[0];
-                var mark = function (m) {
-                    if (!m || m.isRead) return;
-                    API.messageRead(m.id).then(function () {
-                        m.isRead = true;
-                        self.msgUnread = Math.max(0, self.msgUnread - 1);
+
+                /* 同业务键（含历史重复条）在本地的全部消息 */
+                var sameBiz = this.messages.filter(function (x) {
+                    return self.msgKey(x) === self.msgKey(p);
+                });
+
+                if (p.bizId != null) {
+                    /* 后端按业务键批量标已读（含历史重复条），成功后本地同键消息一起置已读 */
+                    API.messageReadByBiz(this.userId, 'NOTICE', p.bizId).then(function () {
+                        sameBiz.forEach(function (m) { m.isRead = true; });
                     }).catch(function () {});
-                };
-                if (target) {
-                    mark(target);
                 } else if (typeof p.id === 'number') {
-                    mark({ id: p.id, isRead: false });
+                    var t = sameBiz[0];
+                    if (t) {
+                        API.messageRead(t.id).then(function () { t.isRead = true; }).catch(function () {});
+                    }
                 }
                 this.noticeDismissed++;
                 this.noticePopup = null;
@@ -3121,7 +3156,8 @@ if (!ghost || !cv) { done(); return; }
             deleteReadMessages: function () {
                 var self = this;
                 API.messageDeleteRead(this.userId).then(function () {
-                    self.messages = self.messages.filter(function (m) { return !m.isRead; });
+                    /* 以服务端为准回拉列表，避免本地已读标记与数据库不一致导致残留 */
+                    self.loadMessages();
                     self.toast('已删除已读消息', 'ok');
                 }).catch(function () { self.toast('删除失败', 'err'); });
             },
@@ -3164,12 +3200,9 @@ if (!ghost || !cv) { done(); return; }
                                 self.noticePopup = null;
                                 self.showNextNotice();
                             }
-                            self.msgUnread = data.unread != null ? data.unread
-                                : self.messages.filter(function (m) { return !m.isRead; }).length;
                             return;
                         }
 
-                        self.msgUnread = data.unread != null ? data.unread : (self.msgUnread + 1);
                         if (data.bizType === 'NOTICE' || data.popup) {
                             var rawTitle = data.title || '系统公告';
                             var tag = '公告';
@@ -3219,8 +3252,10 @@ if (!ghost || !cv) { done(); return; }
                 if (!msg || msg.isRead) return;
                 var self = this;
                 API.messageRead(msg.id).then(function () {
-                    msg.isRead = true;
-                    self.msgUnread = Math.max(0, self.msgUnread - 1);
+                    /* 同业务键的本地消息一起置已读，避免历史重复条仍显示未读 */
+                    self.messages.forEach(function (m) {
+                        if (self.msgKey(m) === self.msgKey(msg)) m.isRead = true;
+                    });
                 }).catch(function () {});
             },
 
@@ -3244,8 +3279,7 @@ if (!ghost || !cv) { done(); return; }
             deleteMessage: function (msg) {
                 var self = this;
                 API.messageDelete(msg.id).then(function () {
-                    self.messages = self.messages.filter(function (m) { return m.id !== msg.id; });
-                    if (!msg.isRead) self.msgUnread = Math.max(0, self.msgUnread - 1);
+                    self.loadMessages();
                     self.toast('已删除', 'ok');
                 }).catch(function () { self.toast('删除失败', 'err'); });
             },
@@ -3253,8 +3287,7 @@ if (!ghost || !cv) { done(); return; }
             clearAllMessages: function () {
                 var self = this;
                 API.messageDeleteAll(this.userId).then(function () {
-                    self.messages = [];
-                    self.msgUnread = 0;
+                    self.loadMessages();
                     self.toast('已清空全部消息', 'ok');
                 }).catch(function () { self.toast('清空失败', 'err'); });
             }

@@ -10,9 +10,11 @@
         <result column="end_time"         property="endTime"/>
         <result column="lunch_start"      property="lunchStart"/>
         <result column="lunch_end"        property="lunchEnd"/>
-        <result column="late_tolerance"   property="lateTolerance"/>
-        <result column="early_tolerance"  property="earlyTolerance"/>
-        <result column="need_clock"       property="needClock"/>
+        <result column="late_tolerance"     property="lateTolerance"/>
+        <result column="early_tolerance"    property="earlyTolerance"/>
+        <result column="clock_in_deadline"  property="clockInDeadline"/>
+        <result column="clock_out_deadline" property="clockOutDeadline"/>
+        <result column="need_clock"         property="needClock"/>
         <result column="clock_times"      property="clockTimes"/>
         <result column="create_time"      property="createTime"/>
         <result column="update_time"      property="updateTime"/>
@@ -21,8 +23,8 @@
 
     <sql id="BaseColumn">
         id, schedule_name, start_time, end_time, lunch_start, lunch_end,
-        late_tolerance, early_tolerance, need_clock, clock_times,
-        create_time, update_time, is_deleted
+        late_tolerance, early_tolerance, clock_in_deadline, clock_out_deadline,
+        need_clock, clock_times, create_time, update_time, is_deleted
     </sql>
 
     <select id="selectById" resultMap="BaseResultMap">
@@ -56,12 +58,12 @@
     <insert id="insert" parameterType="com.hrm.common.entity.SysSchedule" useGeneratedKeys="true" keyProperty="id">
         INSERT INTO sys_schedule
         (schedule_name, start_time, end_time, lunch_start, lunch_end,
-         late_tolerance, early_tolerance, need_clock, clock_times,
-         create_time, update_time, is_deleted)
+         late_tolerance, early_tolerance, clock_in_deadline, clock_out_deadline,
+         need_clock, clock_times, create_time, update_time, is_deleted)
         VALUES
         (#{scheduleName}, #{startTime}, #{endTime}, #{lunchStart}, #{lunchEnd},
-         #{lateTolerance}, #{earlyTolerance}, #{needClock}, #{clockTimes},
-         NOW(), NOW(), 0)
+         #{lateTolerance}, #{earlyTolerance}, #{clockInDeadline}, #{clockOutDeadline},
+         #{needClock}, #{clockTimes}, NOW(), NOW(), 0)
     </insert>
 
     <update id="update" parameterType="com.hrm.common.entity.SysSchedule">
@@ -74,6 +76,8 @@
             <if test="lunchEnd != null">lunch_end = #{lunchEnd},</if>
             <if test="lateTolerance != null">late_tolerance = #{lateTolerance},</if>
             <if test="earlyTolerance != null">early_tolerance = #{earlyTolerance},</if>
+            <if test="clockInDeadline != null">clock_in_deadline = #{clockInDeadline},</if>
+            <if test="clockOutDeadline != null">clock_out_deadline = #{clockOutDeadline},</if>
             <if test="needClock != null">need_clock = #{needClock},</if>
             <if test="clockTimes != null">clock_times = #{clockTimes},</if>
             update_time = NOW()

@@ -199,6 +199,21 @@ public class AttendanceClockLogServiceImpl implements AttendanceClockLogService 
             deduced = windowType;
         }
 
+        // 上班卡截止校验：超过截止时间，尚未打第一张上班卡 → 禁止自行打卡
+        if ("IN".equals(deduced) && inCount == 0 && targetInIdx == 0) {
+            LocalTime deadline = schedule.getClockInDeadline();
+            if (deadline != null && now.isAfter(deadline)) {
+                throw new RuntimeException("上班卡截止时间（" + deadline + "）已过，无法自行打卡，请提交补卡申请");
+            }
+        }
+        // 下班卡截止校验：超过截止时间，尚未打最后一张下班卡 → 禁止自行打卡
+        if ("OUT".equals(deduced) && outCount == 0 && targetOutIdx == 1) {
+            LocalTime deadline = schedule.getClockOutDeadline();
+            if (deadline != null && now.isAfter(deadline)) {
+                throw new RuntimeException("下班卡截止时间（" + deadline + "）已过，无法自行打卡，请提交补卡申请");
+            }
+        }
+
         // 同方向已打满（IN 两张 / OUT 两张）时拦截重复打卡
         if ("IN".equals(deduced) && inCount >= 2) {
             throw new RuntimeException("今日上班卡已打满，请勿重复打卡");
