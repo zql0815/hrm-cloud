@@ -27,6 +27,21 @@
         UPDATE sys_message SET is_read = 1 WHERE receiver_id = #{receiverId} AND is_read = 0
     </update>
 
+    <select id="countByBiz" resultType="int">
+        SELECT COUNT(*) FROM sys_message
+        WHERE receiver_id = #{receiverId}
+          AND biz_type &lt;=&gt; #{bizType}
+          AND biz_id &lt;=&gt; #{bizId}
+    </select>
+
+    <update id="markReadByBiz">
+        UPDATE sys_message SET is_read = 1
+        WHERE receiver_id = #{receiverId}
+          AND biz_type &lt;=&gt; #{bizType}
+          AND biz_id &lt;=&gt; #{bizId}
+          AND is_read = 0
+    </update>
+
     <select id="selectById" resultType="com.hrm.common.entity.SysMessage">
         SELECT id, receiver_id, sender_id, title, content, msg_type, biz_type, biz_id, is_read, create_time
         FROM sys_message WHERE id = #{id}

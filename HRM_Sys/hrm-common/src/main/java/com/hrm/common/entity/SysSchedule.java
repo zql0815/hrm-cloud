@@ -24,6 +24,10 @@ public class SysSchedule {
 
     private Integer earlyTolerance;// 早退宽容分钟（超过才算早退）
 
+    private LocalTime clockInDeadline;// 上班卡截止时间（超过则无法自行打卡，需补卡）
+
+    private LocalTime clockOutDeadline;// 下班卡截止时间（超过则无法自行打卡，需补卡）
+
     private Integer needClock;// 是否需要打卡：0-否，1-是
 
     private Integer clockTimes;// 每天打卡次数：2-上下班各一次，4-上下班+午休各两次

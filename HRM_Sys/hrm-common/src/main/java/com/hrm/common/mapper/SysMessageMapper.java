@@ -19,6 +19,16 @@ public interface SysMessageMapper {
 
     void markAllRead(@Param("receiverId") Long receiverId);
 
+    /** 按业务键统计消息条数（用于入库幂等判断） */
+    int countByBiz(@Param("receiverId") Long receiverId,
+                   @Param("bizType") String bizType,
+                   @Param("bizId") Long bizId);
+
+    /** 把同一业务键下该用户的所有消息批量标记为已读 */
+    void markReadByBiz(@Param("receiverId") Long receiverId,
+                       @Param("bizType") String bizType,
+                       @Param("bizId") Long bizId);
+
     SysMessage selectById(@Param("id") Long id);
 
     int deleteById(@Param("id") Long id);

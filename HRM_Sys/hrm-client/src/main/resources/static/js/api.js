@@ -281,6 +281,9 @@
     function messageReadAll(userId) {
         return http.post('/message/readAll', null, { params: { userId: userId } });
     }
+    function messageReadByBiz(userId, bizType, bizId) {
+        return http.post('/message/readByBiz', null, { params: { userId: userId, bizType: bizType, bizId: bizId } });
+    }
     function messageDelete(id) {
         return http.delete('/message/' + id);
     }
@@ -438,6 +441,7 @@
         messageUnread: messageUnread,
         messageRead: messageRead,
         messageReadAll: messageReadAll,
+        messageReadByBiz: messageReadByBiz,
         messageDelete: messageDelete,
         messageDeleteAll: messageDeleteAll,
         messageDeleteRead: messageDeleteRead,
