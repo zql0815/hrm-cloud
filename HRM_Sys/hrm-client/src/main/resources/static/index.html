@@ -165,19 +165,19 @@
                         <span class="pill purple" v-if="pendingCount">今天就办</span>
                     </div>
 
-                    <div class="approve-item" v-if="firstPending">
+                    <div class="approve-item" v-if="curPending">
                         <div class="approve-top">
-                            <span class="approve-ico" :style="{ background: firstPending.bg, color: firstPending.fg }">
-                                {{ firstPending.mark }}
+                            <span class="approve-ico" :style="{ background: curPending.bg, color: curPending.fg }">
+                                {{ curPending.mark }}
                             </span>
                             <div style="min-width:0">
-                                <div class="approve-title">{{ firstPending.title }}</div>
-                                <div class="approve-desc">{{ firstPending.desc }}</div>
+                                <div class="approve-title">{{ curPending.title }}</div>
+                                <div class="approve-desc">{{ curPending.desc }}</div>
                             </div>
                         </div>
                         <div class="approve-btns">
-                            <button class="btn btn-dark" @click="handleFirstPendingGo">去处理</button>
-                            <button class="btn btn-soft" @click="handleFirstPendingSee">先看看</button>
+                            <button class="btn btn-dark" @click="handlePendingGo">去处理</button>
+                            <button class="btn btn-soft" @click="handlePendingSee">先看看</button>
                         </div>
                     </div>
 
@@ -187,7 +187,11 @@
                     </div>
 
                     <div class="approve-foot" v-if="pendingCount > 1">
-                        +{{ pendingCount - 1 }} 项 · {{ pendingRestText }}
+                        <span class="ap-rest">还有 {{ pendingCount - 1 }} 项待处理</span>
+                        <span class="spacer"></span>
+                        <button class="ap-nav" @click="switchPending(-1)" title="上一条">‹</button>
+                        <span class="ap-idx">{{ pendingIdxSafe + 1 }}/{{ pendingCount }}</span>
+                        <button class="ap-nav" @click="switchPending(1)" title="下一条">›</button>
                     </div>
                 </div>
 

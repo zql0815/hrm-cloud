@@ -128,6 +128,9 @@
                 expanded: {},
                 activeDept: null,
 
+                /* 待我处理卡片：当前轮播到第几条 */
+                pendingIdx: 0,
+
                 /* 入场：introReady=开始播放，introLeaving=遮罩淡出 */
                 introReady: false,
                 introLeaving: false,
@@ -584,31 +587,48 @@
                     });
                 }
                 var rejects = this.allApplies().filter(function (a) { return a.st.code === 'reject'; });
-                rejects.slice(0, 2).forEach(function (a) {
+                rejects.forEach(function (a) {
                     list.push({
                         kind: 'reject',
                         type: a.type,
                         raw: a.raw,
+                        mark: '驳', bg: '#FDECEC', fg: '#C0392B',
                         title: a.title || '有一条申请被驳回',
                         desc: '可以修改后重新提交'
                     });
                 });
                 var pending = this.allApplies().filter(function (a) { return a.st.code === 'pending'; });
-                if (!rejects.length && pending.length) {
+                if (pending.length) {
                     list.push({
                         kind: 'pending',
                         type: pending[0].type,
                         raw: pending[0].raw,
-                        title: pending[0].title || '申请正在审批中',
-                        desc: '共 ' + pending.length + ' 条等待审批人处理'
+                        mark: '审', bg: '#FFF3DC', fg: '#B26B00',
+                        title: pending.length + ' 条申请正在审批中',
+                        desc: '最近一条：' + (pending[0].title || '申请')
                     });
                 }
                 return list;
             },
             pendingCount: function () { return this.pendingList.length; },
-            firstPending: function () { return this.pendingList[0] || null; },
+            /* 当前展示的那一条（左右箭头切换的就是它） */
+            curPending: function () {
+                var n = this.pendingList.length;
+                if (!n) return null;
+                var i = this.pendingIdx % n;
+                if (i < 0) i += n;
+                return this.pendingList[i];
+            },
+            pendingIdxSafe: function () {
+                var n = this.pendingList.length;
+                if (!n) return 0;
+                var i = this.pendingIdx % n;
+                return i < 0 ? i + n : i;
+            },
             pendingRestText: function () {
-                return this.pendingList.slice(1).map(function (p) { return p.title; }).join('、');
+                var i = this.pendingIdxSafe;
+                return this.pendingList.filter(function (p, idx) { return idx !== i; })
+                    .map(function (p) { return p.title; }).join('、');
             },
 
             briefHead: function () {
@@ -1367,11 +1387,19 @@ if (!ghost || !cv) { done(); return; }
                 try { location.hash = '#/' + page; } catch (e) { /* ignore */ }
                 if (page === 'apply') this.refreshActiveTab();
                 if (page === 'calendar') this.loadCalendar();
+                if (page === 'home') this.refreshHome();
                 window.scrollTo({ top: 0, behavior: 'smooth' });
             },
 
-            handleFirstPendingGo: function () {
-                var p = this.firstPending;
+            /* 待我处理：左右箭头切换当前那一条（循环） */
+            switchPending: function (delta) {
+                var n = this.pendingList.length;
+                if (n <= 1) return;
+                this.pendingIdx = (this.pendingIdxSafe + delta + n) % n;
+            },
+
+            handlePendingGo: function () {
+                var p = this.curPending;
                 if (!p) return;
                 if (p.kind === 'clock') {
                     this.go('attendance');
@@ -1460,8 +1488,8 @@ if (!ghost || !cv) { done(); return; }
                 }
             },
 
-            handleFirstPendingSee: function () {
-                var p = this.firstPending;
+            handlePendingSee: function () {
+                var p = this.curPending;
                 if (!p) { this.go('apply'); return; }
                 if (p.kind === 'clock') {
                     this.go('attendance');
@@ -1569,7 +1597,15 @@ if (!ghost || !cv) { done(); return; }
                     if (!document.hidden && self.page === 'attendance') self.loadCalendar();
                 }, 30000);
                 setInterval(function () { self.nowTick = Date.now(); }, 1000);
-                setInterval(function () { self.loadApplies(); }, 10000);
+                /* 非首页时每 10 秒对一次五类申请（首页由下面的 refreshHome 统一负责，避免重复请求） */
+                setInterval(function () {
+                    if (document.hidden || self.page === 'home') return;
+                    self.loadApplies();
+                }, 10000);
+                /* 停在首页时每 15 秒把「待我处理」重新对一遍（打卡状态 + 五类申请） */
+                setInterval(function () {
+                    if (!document.hidden && self.page === 'home') self.refreshHome();
+                }, 15000);
                 /* 兜底轮询：SSE 正常时消息是秒级到的，这里只在断线时补漏，10 秒一次 */
                 setInterval(function () { if (!document.hidden) self.loadMessages(); }, 10000);
                 /* 连接看门狗：EventSource 静默死掉时浏览器不会报错，这里每 10 秒自检一次 */
@@ -1582,6 +1618,7 @@ if (!ghost || !cv) { done(); return; }
                 document.addEventListener('visibilitychange', function () {
                     if (document.hidden) return;
                     self.loadMessages();
+                    if (self.page === 'home') self.refreshHome();
                     var es = self.msgEventSource;
                     if (!es || es.readyState === 2) self.connectSSE();
                 });
@@ -1680,12 +1717,10 @@ if (!ghost || !cv) { done(); return; }
                 API.repairMine(self.userId).then(function (l) { self.repair = l || []; }).catch(function () { });
                 API.resignationMine(self.userId).then(function (l) { self.resignation = l || []; }).catch(function () { });
             },
-            loadAttendance: function () {
+            /* 今日状态：打卡记录 / 今日考勤 / 今日排班（决定「待我处理」里有没有未打卡那条） */
+            loadTodayClock: function () {
                 var self = this;
                 var now = new Date();
-                var start = ymd(new Date(now.getFullYear(), now.getMonth(), 1));
-                var end = ymd(now);
-
                 API.attendanceToday(this.userId).then(function (d) { self.todayAtt = d; }).catch(function () { });
                 API.attendanceSchedule(this.userId).then(function (s) { self.schedule = s; }).catch(function () { self.schedule = null; });
 
@@ -1701,6 +1736,20 @@ if (!ghost || !cv) { done(); return; }
                     }).filter(function (l) { return !!l.raw; })
                         .sort(function (a, b) { return a.raw - b.raw; });
                 }).catch(function () { self.todayLogs = []; });
+            },
+            /* 首页「待我处理」：实时向后端要一遍（申请 5 类 + 今日打卡） */
+            refreshHome: function () {
+                if (!this.userId) return;
+                this.loadApplies();
+                this.loadTodayClock();
+            },
+            loadAttendance: function () {
+                var self = this;
+                var now = new Date();
+                var start = ymd(new Date(now.getFullYear(), now.getMonth(), 1));
+                var end = ymd(now);
+
+                this.loadTodayClock();
 
                 API.attendanceRange(this.userId, start, end).then(function (list) {
                     self.monthDays = (list || []).map(function (a) {
