@@ -165,13 +165,9 @@
                 noticeCache: {},
                 /* 本轮已弹过的公告 id，避免轮询/SSE 重复弹 */
                 noticeSeen: {},
-                /* 本轮已关闭（我知道了 / 关掉）的公告，列表刷新时不再弹第二次
-                   存在 sessionStorage 里，同一标签页刷新也不重复打扰；关掉浏览器即失效 */
-                noticeHandled: (function () {
-                    try {
-                        return JSON.parse(sessionStorage.getItem('hrmNoticeHandled') || '{}') || {};
-                    } catch (e) { return {}; }
-                })(),
+                /* 本轮已关闭（我知道了 / 关掉）的公告，列表刷新时不再弹第二次。
+                   按当前账号隔离存 sessionStorage，换号不串；boot 里按 userId 加载。 */
+                noticeHandled: {},
                 noticeDismissed: 0
             };
         },
@@ -2132,6 +2128,8 @@ if (!ghost || !cv) { done(); return; }
                 }
                 this.userId = payload.userId || sessionStorage.getItem('userId');
                 if (!this.userId) { this.toLogin(); return; }
+                /* 按当前账号加载本轮已处理公告，避免上一账号的本地记录串到本账号 */
+                this.loadNoticeHandled();
 
                 // 管理角色（admin/hr/leader）不允许进入员工门户
                 var roleKey = payload.roleKey || sessionStorage.getItem('roleKey') || '';
@@ -3549,6 +3547,14 @@ if (!ghost || !cv) { done(); return; }
                 var self = this;
                 if (self.msgEventSource) { try { self.msgEventSource.close(); } catch (e) {} self.msgEventSource = null; }
                 API.logout().catch(function () { }).finally(function () {
+                    /* 清掉当前账号的公告已处理记录，避免下一账号在同一浏览器被残留误挡 */
+                    try {
+                        localStorage.removeItem(self.ackKey());
+                        sessionStorage.removeItem(self.handledKey());
+                        /* 清理旧版本遗留的全局公告记录 */
+                        localStorage.removeItem('hrm_notice_ack');
+                        sessionStorage.removeItem('hrmNoticeHandled');
+                    } catch (e) {}
                     sessionStorage.removeItem('token');
                     sessionStorage.removeItem('userId');
                     sessionStorage.removeItem('username');
@@ -3570,8 +3576,16 @@ if (!ghost || !cv) { done(); return; }
             },
 
             /* ---------- 公告弹窗 ---------- */
+            /* 本地公告记录按账号隔离：同一浏览器切换账号时互不干扰 */
+            ackKey: function () { return 'hrm_notice_ack_' + this.userId; },
+            handledKey: function () { return 'hrmNoticeHandled_' + this.userId; },
+            loadNoticeHandled: function () {
+                try {
+                    this.noticeHandled = JSON.parse(sessionStorage.getItem(this.handledKey()) || '{}') || {};
+                } catch (e) { this.noticeHandled = {}; }
+            },
             readAcks: function () {
-                try { return JSON.parse(localStorage.getItem('hrm_notice_ack') || '[]') || []; }
+                try { return JSON.parse(localStorage.getItem(this.ackKey()) || '[]') || []; }
                 catch (e) { return []; }
             },
             ackNoticeId: function (id) {
@@ -3581,7 +3595,7 @@ if (!ghost || !cv) { done(); return; }
                 list.push(String(id));
                 /* 只留最近 100 条，避免 localStorage 无限膨胀 */
                 if (list.length > 100) list = list.slice(list.length - 100);
-                try { localStorage.setItem('hrm_notice_ack', JSON.stringify(list)); } catch (e) {}
+                try { localStorage.setItem(this.ackKey(), JSON.stringify(list)); } catch (e) {}
             },
 
             /* 一条公告的唯一标识：优先用业务 id，SSE 实时推来的还没落库时用消息 id */
@@ -3722,7 +3736,7 @@ if (!ghost || !cv) { done(); return; }
                 if (!k) return;
                 this.noticeHandled[k] = 1;
                 try {
-                    sessionStorage.setItem('hrmNoticeHandled', JSON.stringify(this.noticeHandled));
+                    sessionStorage.setItem(this.handledKey(), JSON.stringify(this.noticeHandled));
                 } catch (e) {}
             },
             /* 关闭弹窗（右上角 X / 点遮罩）：只关，不改已读，红点保留，下次登录还会提醒 */
