@@ -88,6 +88,13 @@
             return {
                 page: 'home',
                 userId: null,
+
+                /* 右下角桌宠：拖过的位置、眼睛跟随、气泡 */
+                aiFabPos: null,
+                aiGhost: null,
+                aiFabDrag: false,
+                aiTipOn: false,
+                aiTipFlip: false,
                 me: {},
 
                 depts: [], posts: [],
@@ -173,6 +180,17 @@
         },
 
         computed: {
+            /* 桌宠拖到哪就停哪；没拖过就贴右下角 */
+            aiFabStyle: function () {
+                var p = this.aiFabPos;
+                if (!p) return null;
+                return { left: p.x + 'px', top: p.y + 'px', right: 'auto', bottom: 'auto' };
+            },
+            /* 眼珠朝鼠标偏（viewBox 单位） */
+            aiGhostStyle: function () {
+                var g = this.aiGhost || { x: 0, y: 0 };
+                return { transform: 'translate(' + g.x + 'px,' + g.y + 'px)' };
+            },
             initials: function () {
                 var n = (this.me.realName || this.me.username || '').trim();
                 if (!n) return '我';
@@ -1920,6 +1938,83 @@ if (!ghost || !cv) { done(); return; }
             },
 
             /* 从搜索框或示例跳进来时，直接把问题发出去 */
+            /* ---------- 右下角桌宠 ---------- */
+            /* 点一下开对话框；刚拖完不算点 */
+            aiFabClick: function () {
+                if (this._fabMoved) { this._fabMoved = false; return; }
+                this.aiTipOn = false;
+                this.openAi();
+            },
+            /* 按住能拖到任意位置，位置记在 localStorage */
+            aiFabDown: function (e) {
+                if (e.button !== 0) return;
+                var self = this;
+                var el = e.currentTarget;
+                var rect = el.getBoundingClientRect();
+                var offX = e.clientX - rect.left, offY = e.clientY - rect.top;
+                var w = rect.width, h = rect.height;
+                var sx = e.clientX, sy = e.clientY;
+                var moved = false;
+
+                self.aiFabDrag = true;
+                self._fabMoved = false;
+                try { el.setPointerCapture(e.pointerId); } catch (err) {}
+
+                function move(ev) {
+                    if (!moved && Math.abs(ev.clientX - sx) + Math.abs(ev.clientY - sy) < 5) return;
+                    moved = true;
+                    self._fabMoved = true;
+                    var x = Math.min(Math.max(ev.clientX - offX, 6), window.innerWidth - w - 6);
+                    var y = Math.min(Math.max(ev.clientY - offY, 6), window.innerHeight - h - 6);
+                    self.aiFabPos = { x: Math.round(x), y: Math.round(y) };
+                }
+                function up() {
+                    document.removeEventListener('pointermove', move);
+                    document.removeEventListener('pointerup', up);
+                    self.aiFabDrag = false;
+                    if (moved) {
+                        try { localStorage.setItem('hrm_ai_fab_pos', JSON.stringify(self.aiFabPos)); } catch (err) {}
+                        self.aiTipCheck();
+                    }
+                }
+                document.addEventListener('pointermove', move);
+                document.addEventListener('pointerup', up);
+            },
+            /* 鼠标进 5cm 圈：眼珠盯过去；出圈回正 */
+            aiFabTrack: function (e) {
+                if (this.aiOpen || this.aiFabDrag) {
+                    if (this.aiGhost) this.aiGhost = null;
+                    return;
+                }
+                var el = document.querySelector('.ai-fab');
+                if (!el) { if (this.aiGhost) this.aiGhost = null; return; }
+                var r = el.getBoundingClientRect();
+                var cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+                var dx = e.clientX - cx, dy = e.clientY - cy;
+                var d = Math.sqrt(dx * dx + dy * dy);
+
+                var R = 190;                                  /* 约 5cm，圈外完全不动 */
+                if (d > R || d < 2) {
+                    if (this.aiGhost) this.aiGhost = null;
+                    return;
+                }
+                var ko = Math.min(Math.max((R - d) / 140, 0.42), 1);
+                var tx = Math.round(dx / (d || 1) * 4.0 * ko * 100) / 100;
+                var ty = Math.round(dy / (d || 1) * 4.0 * ko * 100) / 100;
+                var c = this.aiGhost;
+                if (!c || Math.abs(c.x - tx) > 0.08 || Math.abs(c.y - ty) > 0.08) {
+                    this.aiGhost = { x: tx, y: ty };
+                }
+            },
+            /* 气泡：× 关掉 */
+            aiTipClose: function () { this.aiTipOn = false; },
+            /* 桌宠贴屏幕左边时气泡翻到右侧，别顶出屏幕 */
+            aiTipCheck: function () {
+                var el = document.querySelector('.ai-fab');
+                if (!el) return;
+                this.aiTipFlip = el.getBoundingClientRect().left < 250;
+            },
+
             openAi: function (q) {
                 this.aiOpen = true;
                 this.loadAiMemory();
@@ -3993,6 +4088,33 @@ if (!ghost || !cv) { done(); return; }
         mounted: function () {
             this.boot();
             var self = this;
+            /* 桌宠：恢复上次拖到的位置 */
+            try {
+                var fpos = JSON.parse(localStorage.getItem('hrm_ai_fab_pos') || 'null');
+                if (fpos && typeof fpos.x === 'number' && typeof fpos.y === 'number') self.aiFabPos = fpos;
+            } catch (err) {}
+            /* 桌宠眼珠跟随：一帧最多算一次 */
+            var fabRaf = 0, fabEv = null;
+            window.addEventListener('mousemove', function (e) {
+                fabEv = e;
+                if (fabRaf) return;
+                fabRaf = requestAnimationFrame(function () {
+                    fabRaf = 0;
+                    if (fabEv) self.aiFabTrack(fabEv);
+                });
+            });
+            document.addEventListener('mouseout', function (e) {
+                if (!e.relatedTarget && self.aiGhost) self.aiGhost = null;
+            });
+            window.addEventListener('resize', function () {
+                if (!self.aiFabPos) return;
+                var x = Math.min(self.aiFabPos.x, window.innerWidth - 80);
+                var y = Math.min(self.aiFabPos.y, window.innerHeight - 80);
+                self.aiFabPos = { x: Math.max(x, 6), y: Math.max(y, 6) };
+            });
+            /* 新手引导：进页面稍等一下弹气泡，几秒后自动收 */
+            setTimeout(function () { self.aiTipCheck(); self.aiTipOn = true; }, 900);
+            setTimeout(function () { self.aiTipOn = false; }, 9300);
             /* Esc 关掉对话框：鼠标拖远了也有一键关 */
             document.addEventListener('keydown', function (e) {
                 if (e.key === 'Escape' && self.aiOpen) {

@@ -2185,11 +2185,56 @@ img { max-width: 100%; }
     will-change: opacity;
 }
 /* ==================== AI 助手对话框 ==================== */
-.ai-fab { position: fixed; right: 24px; bottom: 24px; width: 54px; height: 54px; border-radius: 50%; border: none;
-  background: var(--ink); color: #fff; display: flex; align-items: center; justify-content: center; cursor: pointer;
-  box-shadow: 0 10px 26px rgba(0,0,0,.18); z-index: 60; transition: transform .18s ease, box-shadow .18s ease; }
-.ai-fab:hover { transform: translateY(-2px); box-shadow: 0 14px 32px rgba(0,0,0,.22); }
-.ai-fab svg { width: 24px; height: 24px; }
+.ai-fab { position: fixed; right: 22px; bottom: 22px; width: 62px; height: 62px; border-radius: 50%; border: none;
+  background: transparent; color: #fff; display: flex; align-items: center; justify-content: center; cursor: grab;
+  z-index: 60; touch-action: none; will-change: transform;
+  transition: transform .16s cubic-bezier(.22,.61,.36,1); }
+.ai-fab:hover .ai-pet { transform: translateY(-2.5px) scale(1.08); }
+.ai-fab.is-drag { transition: none; cursor: grabbing; }
+/* 桌宠幽灵：矢量绘制，所以眼睛能真转、能眨眼、能飘 */
+.ai-fab .ai-pet { width: 60px; height: 60px; display: block; pointer-events: none;
+  filter: drop-shadow(0 0 1.2px rgba(90,118,152,.5)) drop-shadow(0 4px 7px rgba(74,98,132,.34));
+  transition: transform .22s cubic-bezier(.22,.61,.36,1); }
+.ai-fab .pet-float { animation: petFloat 3.8s ease-in-out infinite; transform-box: view-box; transform-origin: 50px 50px; }
+.ai-fab .pet-eyes { animation: petBlink 5.6s ease-in-out infinite; transform-box: view-box; transform-origin: 50px 47px; }
+.ai-fab .pet-pupil { transition: transform .12s cubic-bezier(.22,.61,.36,1); }
+@keyframes petFloat {
+  0%, 100% { transform: translateY(0) rotate(0deg); }
+  35% { transform: translateY(-2.6px) rotate(-1.2deg); }
+  70% { transform: translateY(-1.2px) rotate(1deg); }
+}
+/* 新手引导气泡 */
+.ai-fab .ai-tip { position: absolute; right: 58px; bottom: 44px; width: max-content; max-width: 178px;
+  background: #fff; border: 1px solid #e4ebf4; border-radius: 14px; padding: 9px 26px 10px 13px;
+  text-align: left; cursor: default; box-shadow: 0 8px 22px rgba(70,92,120,.16);
+  animation: tipIn .3s cubic-bezier(.22,.61,.36,1) both; }
+.ai-fab .ai-tip b { display: block; font-size: 13px; font-weight: 600; color: #1b2430; margin-bottom: 3px; white-space: nowrap; }
+.ai-fab .ai-tip em { font-style: normal; font-size: 12px; color: #7d8a9c; line-height: 1.5; white-space: nowrap; }
+.ai-fab .ai-tip::after { content: ""; position: absolute; right: -5.5px; bottom: 15px; width: 10px; height: 10px;
+  background: #fff; border-right: 1px solid #e4ebf4; border-bottom: 1px solid #e4ebf4; transform: rotate(-45deg); }
+.ai-fab .ai-tip-x { position: absolute; top: 5px; right: 8px; font-style: normal; font-size: 13px; line-height: 1;
+  color: #b3bfd0; cursor: pointer; }
+.ai-fab .ai-tip-x:hover { color: #5c6b7e; }
+.ai-fab .ai-tip.flip { right: auto; left: 58px; }
+.ai-fab .ai-tip.flip::after { right: auto; left: -5.5px; transform: rotate(135deg); }
+@keyframes tipIn { from { opacity: 0; transform: translateY(7px) scale(.93); } to { opacity: 1; transform: none; } }
+
+  35% { transform: scale(.93); opacity: .14; }
+  70% { transform: scale(.97); opacity: .17; }
+}
+@keyframes petBlink {
+  0%, 91%, 100% { transform: scaleY(1); }
+  94% { transform: scaleY(.12); }
+  97% { transform: scaleY(.92); }
+}
+/* 眼球：眨眼 + 瞳孔盯着鼠标转 */
+/* 幽灵靠近鼠标时轻微倾斜，见 app.js aiFabTrack */
+
+@keyframes aiEyeBlink {
+  0%, 90%, 100% { transform: scaleY(1); }
+  94% { transform: scaleY(.08); }
+  97% { transform: scaleY(.92); }
+}
 
 .ai-panel { position: fixed; right: 24px; bottom: 24px; width: 372px; max-width: calc(100vw - 32px);
   height: 540px; max-height: calc(100vh - 48px); background: var(--card); border: 1px solid var(--line);
