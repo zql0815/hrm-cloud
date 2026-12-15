@@ -2111,7 +2111,7 @@ if (!ghost || !cv) { done(); return; }
                 API.aiHistory().then(function (rows) {
                     if (!rows || !rows.length) return;
                     self.aiMsgs = rows.map(function (r) {
-                        return { role: r.role === 'user' ? 'user' : 'ai', text: r.text, streaming: false };
+                        return { role: r.role === 'user' ? 'user' : 'ai', text: self._cleanUiWords(r.text), streaming: false };
                     });
                     self.scrollAi();
                 }).catch(function () { /* 拉不到就算了，不影响新对话 */ });
@@ -2166,7 +2166,7 @@ if (!ghost || !cv) { done(); return; }
                         var m = self.aiMsgs[idx];
                         if (!m) return;
                         raw += piece;
-                        var clean = self._stripAction(raw);
+                        var clean = self._cleanUiWords(self._stripAction(raw));
                         if (clean) m.text = clean;                   // 别用空值冲掉兜底提示
                         self.scrollAi();
                         if (!acted) {
@@ -2189,6 +2189,16 @@ if (!ghost || !cv) { done(); return; }
                     .replace(/\[\[ACTION:[\s\S]*?\]\]/g, '')
                     .replace(/\[\[ACTION:[\s\S]*$/, '')      // 还没吐完的标记也先藏住
                     .replace(/\s+$/, '');
+            },
+
+            /* 模型偶尔漏出英文界面词，换成中文，界面上不冒英文 */
+            _cleanUiWords: function (s) {
+                return String(s || '')
+                    .replace(/\btab\b/gi, '页签')
+                    .replace(/\bbutton\b/gi, '按钮')
+                    .replace(/\bmenu\b/gi, '菜单')
+                    .replace(/\bentry\b/gi, '入口')
+                    .replace(/\bpage\b/gi, '页面');
             },
 
             /* 取最后一个动作指令并解析 */
@@ -2243,16 +2253,16 @@ if (!ghost || !cv) { done(); return; }
                         if (stc.code !== 'pass') return;
                         pool.push({ raw: r, st: stc });
                     });
+                    var selfR = this;
                     var hit = null;
                     if (want && want !== 'auto') {
-                        /* 点名了某一单就只认它，不能拿别的单子顶包 */
-                        hit = pool.filter(function (x) { return String(x.raw.id) === want; })[0] || null;
+                        /* 点名了某一单就只认它，不能拿别的单子顶包；行程没结束也报不了 */
+                        hit = pool.filter(function (x) { return String(x.raw.id) === want && selfR.canReimburse(x); })[0] || null;
                         if (!hit) {
-                            note = '这笔出差不是已通过状态，报不了；只有审批通过的出差能报销。';
+                            note = '这笔出差还没结束（或不是已通过状态），行程结束后才能报销。';
                             this.toast(note, 'warn');
                         }
                     } else {
-                        var selfR = this;
                         hit = pool.filter(function (x) { return selfR.canReimburse(x); })[0] || null;
                     }
                     if (hit) {
@@ -2261,7 +2271,7 @@ if (!ghost || !cv) { done(); return; }
                         note = '已帮你打开「出差报销」表单，关联 ' + (hit.raw.destination || '这次出差') +
                             '，填实际费用、传发票，确认后提交。';
                     } else {
-                        note = '暂时没有可报销的出差：得先有审批通过的出差单。';
+                        note = '暂时没有可报销的出差：需先有审批通过且已结束的行程。';
                     }
                 }
 
@@ -2446,11 +2456,23 @@ if (!ghost || !cv) { done(); return; }
                         });
                     })(list);
                     self.depts = flat;
-                    if (!self.activeDept && flat.length) {
+                    /* 默认落在自己所在的部门，进来就能看到本部门负责人 */
+                    var done = function () { self.loadPostsByDept(self.activeDept); };
+                    if (self.activeDept || !flat.length) { done(); return; }
+                    var pick = function (mine) {
+                        var hit = null;
+                        if (mine) {
+                            hit = flat.filter(function (d) { return String(d.id) === String(mine); })[0];
+                        }
                         var root = flat.filter(function (d) { return !d.parentId || d.parentId === 0; })[0];
-                        self.activeDept = (root || flat[0]).id;
-                    }
-                    self.loadPostsByDept(self.activeDept);
+                        self.activeDept = (hit || root || flat[0]).id;
+                        done();
+                    };
+                    if (self.me && self.me.deptId) { pick(self.me.deptId); return; }
+                    API.userDetail(self.userId).then(function (u) {
+                        if (u && u.deptId && self.me) self.me.deptId = u.deptId;
+                        pick(u && u.deptId);
+                    }).catch(function () { pick(null); });
                 }).catch(function () { self.depts = []; });
             },
             loadPostsByDept: function (deptId) {
@@ -3252,20 +3274,27 @@ if (!ghost || !cv) { done(); return; }
                 if (String(t).indexOf('.') === -1) return t + '.00';
                 return t;
             },
-            /* 报销按钮规则：没提过 / 未提交 / 被驳回 → 能报；审批中、已报销 → 藏起来，免得重复提交 */
+            /* 出差是否已结束：结束时间早于当前时间才算完成，未结束的行程不能报销 */
+            _tripFinished: function (raw) {
+                if (!raw || !raw.endTime) return false;
+                var d = new Date(String(raw.endTime).replace(' ', 'T'));
+                return !isNaN(d.getTime()) && d.getTime() < Date.now();
+            },
+            /* 报销按钮规则：行程已结束，且没提过 / 未提交 / 被驳回 → 能报；审批中、已报销 → 藏起来，免得重复提交 */
             canReimburse: function (row) {
                 var r = (row && row.raw) ? row.raw : (row || {});
                 var rs = String(r.reimburseStatus || '');
-                if (rs === '') return true;
-                if (rs.indexOf('未') === 0) return true;
-                if (rs.indexOf('驳回') >= 0) return true;
-                return false;
+                if (rs !== '' && rs.indexOf('未') !== 0 && rs.indexOf('驳回') < 0) return false;
+                return this._tripFinished(r);
             },
             openReimburse: function (row) {
                 var raw = row.raw || row;
                 var st = row.st || {};
                 if (!st.code || (st.code !== 'pass' && st.code !== 'done')) {
                     this.toast('只有已审批通过的出差才能报销', 'err'); return;
+                }
+                if (!this._tripFinished(raw)) {
+                    this.toast('出差行程结束后才能报销', 'err'); return;
                 }
                 var fmtDT = function (d) {
                     if (!d) return '—';

@@ -313,7 +313,7 @@ public class AiController {
 
             // 5. 解析 choices[0].message.content
             JsonNode root = mapper.readTree(httpResp.body());
-            String reply = root.path("choices").path(0).path("message").path("content").asText("").trim();
+            String reply = sanitizeReply(root.path("choices").path(0).path("message").path("content").asText("").trim());
             if (reply.isEmpty()) {
                 return fallback(resp, "EMPTY_REPLY");
             }
@@ -372,7 +372,8 @@ public class AiController {
                     + "[[ACTION:{\"remember\":\"叫我牛大哥\"}]]（写一句陈述句）；【关于我】里的称呼必须照用，不许叫错；"
                     + "9) token、密码、密钥不显示，回「登录凭证不能在这里展示」；"
                     + "10) 说位置只能依据【页面】那段事实，导航在屏幕最左的竖排栏，禁止编造「底部导航」「右上角菜单」；"
-                    + "11) 打卡、提交这类改状态的不代点，但要帮跳页面并说清按钮长什么样、在哪。";
+                    + "11) 打卡、提交这类改状态的不代点，但要帮跳页面并说清按钮长什么样、在哪。"
+                    + "12) 对用户可见的话术只用中文，禁止出现 tab、button、page、menu、entry 这类英文界面词；说页签用「页签/栏目」，说按钮用「按钮」，说位置用「页面/入口」，内部动作指令的字段名不算在可见话术里。";
     private boolean isConfigured() {
         return !isBlank(apiKey) && !isBlank(model);
     }
@@ -429,6 +430,18 @@ public class AiController {
     /** 动作指令是给前端执行的，存库/回灌历史时要去掉，否则下次会重复触发 */
     private static String stripAction(String s) {
         return s == null ? "" : s.replaceAll("\\[\\[ACTION:[\\s\\S]*?\\]\\]", "").trim();
+    }
+
+    /** 模型偶尔把英文界面词漏进话术，兜底换成中文；内部动作指令已在存库前剥离 */
+    private static String sanitizeReply(String s) {
+        if (s == null || s.isEmpty()) return "";
+        String out = s;
+        out = out.replaceAll("(?i)\\btab\\b", "页签");
+        out = out.replaceAll("(?i)\\bbutton\\b", "按钮");
+        out = out.replaceAll("(?i)\\bmenu\\b", "菜单");
+        out = out.replaceAll("(?i)\\bentry\\b", "入口");
+        out = out.replaceAll("(?i)\\bpage\\b", "页面");
+        return out.trim();
     }
 
     private Map<String, String> msg(String role, String content) {
@@ -528,7 +541,8 @@ public class AiController {
                     }
                 }
 
-                saveMsg(userId, sessionId, "assistant", stripAction(answer.toString()));
+                String fullAnswer = sanitizeReply(answer.toString());
+                saveMsg(userId, sessionId, "assistant", stripAction(fullAnswer));
                 emitter.send(SseEmitter.event().name("done").data("ok"));
                 emitter.complete();
             } catch (Exception e) {
