@@ -16,9 +16,11 @@ spring:
     # 共用同一台 MySQL，连接数别占太多，否则多开几个实例就 "Too many connections"
     hikari:
       maximum-pool-size: 4
-      minimum-idle: 1
+      # 数据库在别的机器上，新建一条连接要 200ms 以上，
+      # 空闲连接别让它退太快，否则停一会再点打卡就要重新建连，感觉卡一下
+      minimum-idle: 4
       connection-timeout: 8000
-      idle-timeout: 60000
+      idle-timeout: 300000
       max-lifetime: 600000
       pool-name: hrm-client-pool
   # 开发阶段关掉静态资源强缓存，避免改了页面浏览器还拿旧文件
@@ -46,7 +48,7 @@ mybatis:
   mapper-locations: classpath:mappers/*.xml
   type-aliases-package: com.hrm.common.entity
   configuration:
-    log-impl: org.apache.ibatis.logging.stdout.StdOutImpl
+    log-impl: org.apache.ibatis.logging.slf4j.Slf4jImpl
     map-underscore-to-camel-case: true
 
 pagehelper:

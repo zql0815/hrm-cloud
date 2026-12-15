@@ -20,6 +20,7 @@ import org.springframework.web.context.request.ServletRequestAttributes;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 
 @Slf4j
@@ -162,23 +163,27 @@ public class LogAspect {
         } finally {
             long cost = System.currentTimeMillis() - start;
             sysLog.setCostTime(cost);
-            log.info("【操作日志】{} {} cost={}ms user={} status={}",
-                    sysLog.getRequestMethod(), sysLog.getRequestUrl(), cost,
-                    sysLog.getUsername(), sysLog.getStatus());
         }
-        if (sysLog.getStatus() == 0 && isDuplicate(FAIL_DEDUP, FAIL_DEDUP_WINDOW_MS, sysLog)) {
-            log.info("【操作日志】重复失败，跳过保存: {}", sysLog.getOperation());
-            return result;
-        }
-        if (sysLog.getStatus() == 1 && isDuplicate(SUCCESS_DEDUP, SUCCESS_DEDUP_WINDOW_MS, sysLog)) {
-            log.info("【操作日志】重复成功，跳过保存: {}", sysLog.getOperation());
-            return result;
-        }
-        try {
-            sysLogService.save(sysLog);
-        } catch (Exception e) {
-            log.warn("【操作日志】保存失败: {}", e.getMessage());
-        }
+        // 日志打印和写入数据库都交给后台线程，不再占用接口的响应时间
+        final SysLog logToSave = sysLog;
+        CompletableFuture.runAsync(() -> {
+            try {
+                log.info("【操作日志】{} {} cost={}ms user={} status={}",
+                        logToSave.getRequestMethod(), logToSave.getRequestUrl(), logToSave.getCostTime(),
+                        logToSave.getUsername(), logToSave.getStatus());
+                if (logToSave.getStatus() == 0 && isDuplicate(FAIL_DEDUP, FAIL_DEDUP_WINDOW_MS, logToSave)) {
+                    log.info("【操作日志】重复失败，跳过保存: {}", logToSave.getOperation());
+                    return;
+                }
+                if (logToSave.getStatus() == 1 && isDuplicate(SUCCESS_DEDUP, SUCCESS_DEDUP_WINDOW_MS, logToSave)) {
+                    log.info("【操作日志】重复成功，跳过保存: {}", logToSave.getOperation());
+                    return;
+                }
+                sysLogService.save(logToSave);
+            } catch (Exception e) {
+                log.warn("【操作日志】保存失败: {}", e.getMessage());
+            }
+        });
         return result;
     }
 

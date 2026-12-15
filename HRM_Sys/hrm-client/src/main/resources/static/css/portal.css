@@ -852,6 +852,13 @@ img { max-width: 100%; }
 .clock-btn.done { background: var(--card-2); color: var(--ink-3); }
 .clock-btn.closed { background: var(--card-2); color: var(--ink-3); cursor: not-allowed; }
 .clock-btn.closed:hover { transform: none; box-shadow: none; }
+/* 点了之后按钮先动起来，等接口回来这段时间不让人以为没点上 */
+.clock-btn.busy { cursor: progress; animation: clockBusyPulse .9s ease-in-out infinite; }
+.clock-btn.busy:hover { transform: none; }
+@keyframes clockBusyPulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: .55; }
+}
 .clock-btn b { font-size: 15px; font-weight: 600; letter-spacing: -.01em; }
 .clock-btn small { font-size: 10.5px; opacity: .7; }
 .clock-btn .tick { font-size: 26px; line-height: 1; margin-bottom: 2px; }

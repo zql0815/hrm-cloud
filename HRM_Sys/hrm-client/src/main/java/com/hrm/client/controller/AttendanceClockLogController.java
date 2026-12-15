@@ -37,12 +37,8 @@ public class AttendanceClockLogController {
     @PostMapping("/clock")
     public ResponseResult<Void> clock(@RequestBody AttendanceClockLog attendanceClockLog, HttpServletRequest request) {
         String loc = attendanceClockLog.getLocation();
-        System.out.println("========== 打卡请求 ==========");
-        System.out.println("userId=" + attendanceClockLog.getUserId());
-        System.out.println("前端传来的location: [" + loc + "]");
         if (loc == null || loc.trim().isEmpty()) {
             String ip = request.getRemoteAddr();
-            System.out.println("[IP] request.getRemoteAddr()=" + ip);
             boolean isLocalhost = ip == null || ip.isEmpty()
                     || ip.equals("::1") || ip.equals("0:0:0:0:0:0:0:1")
                     || ip.startsWith("127.") || ip.startsWith("192.168.") || ip.startsWith("10.");
@@ -53,17 +49,13 @@ public class AttendanceClockLogController {
                 loc = ipLoc != null ? ipLoc : loc;
             }
             attendanceClockLog.setLocation(loc);
-            System.out.println("[兜底] => " + loc);
         }
-        System.out.println("最终存入: [" + attendanceClockLog.getLocation() + "]");
-        System.out.println("===============================");
         attendanceClockLogService.clockIn(attendanceClockLog);
         return ResponseResult.success(null);
     }
 
     private String resolveLocationByIp(String ip) {
         String apiUrl = "http://ip-api.com/json/" + (ip == null ? "" : ip) + "?lang=zh-CN&fields=status,country,regionName,city,district";
-        System.out.println("[IP定位] 请求URL: " + apiUrl);
         try {
             URL url = new URL(apiUrl);
             HttpURLConnection conn = (HttpURLConnection) url.openConnection();
@@ -72,15 +64,12 @@ public class AttendanceClockLogController {
             conn.setRequestMethod("GET");
             conn.setRequestProperty("User-Agent", "Mozilla/5.0");
             int code = conn.getResponseCode();
-            System.out.println("[IP定位] HTTP状态码: " + code);
-            if (code != 200) { System.out.println("[IP定位] HTTP失败"); return null; }
             BufferedReader br = new BufferedReader(new InputStreamReader(conn.getInputStream(), StandardCharsets.UTF_8));
             StringBuilder sb = new StringBuilder();
             String line;
             while ((line = br.readLine()) != null) sb.append(line);
             br.close();
             String body = sb.toString();
-            System.out.println("[IP定位] 原始响应: " + body);
             JsonNode node = objectMapper.readTree(body);
             if ("success".equals(node.path("status").asText())) {
                 StringBuilder result = new StringBuilder();
@@ -92,13 +81,10 @@ public class AttendanceClockLogController {
                 if (!region.isEmpty()) result.append(region);
                 if (!city.isEmpty()) result.append(city);
                 if (!district.isEmpty()) result.append(district);
-                System.out.println("[IP定位] 解析结果: " + result);
                 return result.length() > 0 ? result.toString() : null;
             } else {
-                System.out.println("[IP定位] status不是success: " + node.path("status").asText());
             }
         } catch (Exception e) {
-            System.out.println("[IP定位] 异常!!!!: " + e.getClass().getSimpleName() + " - " + e.getMessage());
             e.printStackTrace();
         }
         return null;
