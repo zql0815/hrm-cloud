@@ -58,6 +58,15 @@ public class MessageController {
         return ResponseResult.success(null);
     }
 
+    /** 按业务键把同一公告/单据在该用户名下的所有消息批量标已读（含历史重复条） */
+    @PostMapping("/readByBiz")
+    public ResponseResult<Void> markReadByBiz(@RequestParam Long userId,
+                                              @RequestParam String bizType,
+                                              @RequestParam Long bizId) {
+        messageMapper.markReadByBiz(userId, bizType, bizId);
+        return ResponseResult.success(null);
+    }
+
     @DeleteMapping("/{id}")
     public ResponseResult<Void> delete(@PathVariable Long id) {
         messageMapper.deleteById(id);
@@ -124,6 +133,10 @@ public class MessageController {
 
         Map<Long, List<Long>> userIdToMsgIds = new HashMap<>();
         for (Long userId : userIds) {
+            /* 公告按业务键幂等：同一用户同一公告已入库就不再重复插入，避免多次发布/重发产生重复消息 */
+            if (bizId != null && messageMapper.countByBiz(userId, bizType, bizId) > 0) {
+                continue;
+            }
             SysMessage msg = new SysMessage();
             msg.setReceiverId(userId);
             msg.setTitle(title);

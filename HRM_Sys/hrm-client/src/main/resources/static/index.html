@@ -4,10 +4,10 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>HRM · 员工门户</title>
-    <link rel="stylesheet" href="/css/portal.css?v=20261214v">
+    <link rel="stylesheet" href="/css/portal.css?v=20261215d">
     <script src="/vendor/vue.global.prod.js"></script>
     <script src="/vendor/axios.min.js"></script>
-    <script src="/js/api.js?v=20261214v"></script>
+    <script src="/js/api.js?v=20261215d"></script>
 </head>
 <body>
 <div id="app" v-cloak class="introing">
@@ -169,19 +169,19 @@
                         <span class="pill purple" v-if="pendingCount">今天就办</span>
                     </div>
 
-                    <div class="approve-item" v-if="firstPending">
+                    <div class="approve-item" v-if="curPending">
                         <div class="approve-top">
-                            <span class="approve-ico" :style="{ background: firstPending.bg, color: firstPending.fg }">
-                                {{ firstPending.mark }}
+                            <span class="approve-ico" :style="{ background: curPending.bg, color: curPending.fg }">
+                                {{ curPending.mark }}
                             </span>
                             <div style="min-width:0">
-                                <div class="approve-title">{{ firstPending.title }}</div>
-                                <div class="approve-desc">{{ firstPending.desc }}</div>
+                                <div class="approve-title">{{ curPending.title }}</div>
+                                <div class="approve-desc">{{ curPending.desc }}</div>
                             </div>
                         </div>
                         <div class="approve-btns">
-                            <button class="btn btn-dark" @click="handleFirstPendingGo">去处理</button>
-                            <button class="btn btn-soft" @click="handleFirstPendingSee">先看看</button>
+                            <button class="btn btn-dark" @click="handlePendingGo">去处理</button>
+                            <button class="btn btn-soft" @click="handlePendingSee">先看看</button>
                         </div>
                     </div>
 
@@ -191,7 +191,11 @@
                     </div>
 
                     <div class="approve-foot" v-if="pendingCount > 1">
-                        +{{ pendingCount - 1 }} 项 · {{ pendingRestText }}
+                        <span class="ap-rest">还有 {{ pendingCount - 1 }} 项待处理</span>
+                        <span class="spacer"></span>
+                        <button class="ap-nav" @click="switchPending(-1)" title="上一条">‹</button>
+                        <span class="ap-idx">{{ pendingIdxSafe + 1 }}/{{ pendingCount }}</span>
+                        <button class="ap-nav" @click="switchPending(1)" title="下一条">›</button>
                     </div>
                 </div>
 
@@ -416,7 +420,7 @@
                     <div class="panel-head">
                         <div>
                             <div class="panel-title">今日打卡</div>
-                            <div class="card-sub">{{ todayText }} · 上班 09:00 前，下班 18:00 后</div>
+                            <div class="card-sub">{{ todayText }} · {{ clockHintText }}</div>
                         </div>
                         <span class="spacer"></span>
                         <span class="pill" :class="todayStatusTone">{{ todayStatusText }}</span>
@@ -511,10 +515,13 @@
                                             <span class="cal-today" v-if="c.today">今天</span>
                                         </div>
                                         <span class="cal-num">{{ c.day }}</span>
-                                        <div class="cal-foot" v-if="c.shiftName || c.shift || c.label">
-                                            <span class="cal-name" v-if="c.shiftName">{{ c.shiftName }}</span>
-                                            <span class="cal-name" v-else-if="c.label">{{ c.label }}</span>
-                                            <span class="cal-time" v-if="c.shift">{{ c.shift }}</span>
+                                        <div class="cal-foot" v-if="c.leaveTag || c.shiftName || c.shift || c.label">
+                                            <span class="cal-name cal-leave" v-if="c.leaveTag">{{ c.leaveTag }}</span>
+                                            <template v-else>
+                                                <span class="cal-name" v-if="c.shiftName">{{ c.shiftName }}</span>
+                                                <span class="cal-name" v-else-if="c.label">{{ c.label }}</span>
+                                                <span class="cal-time" v-if="c.shift">{{ c.shift }}</span>
+                                            </template>
                                         </div>
                                         <span class="cal-bar" v-if="c.bar" :style="{ height: c.bar + 'px' }"></span>
                                     </template>
@@ -818,7 +825,7 @@
                             </div>
                             <div class="field">
                                 <label>结束时间</label>
-                                <input type="datetime-local" v-model="form.endTime" :min="todayMin" @keydown.prevent @input="onTripTimeChange">
+                                <input type="datetime-local" v-model="form.endTime" :min="todayMin" :max="tripMaxDate" @keydown.prevent @input="onTripTimeChange">
                             </div>
                             <div class="field">
                                 <label>出差天数</label>
@@ -941,7 +948,7 @@
                             </div>
                             <div class="field">
                                 <label>结束时间</label>
-                                <input type="datetime-local" v-model="form.endTime" :min="todayMin" @keydown.prevent @input="onLeaveTimeChange">
+                                <input type="datetime-local" v-model="form.endTime" :min="todayMin" :max="leaveMaxDate" @keydown.prevent @input="onLeaveTimeChange">
                             </div>
                         </template>
 
@@ -1026,7 +1033,7 @@
 
             <div class="msg-tabs">
                 <button class="msg-tab" :class="{ on: msgTab === 'all' }" @click="msgTab = 'all'">
-                    全部<em>{{ messages.length }}</em>
+                    全部<em>{{ msgUniqueList.length }}</em>
                 </button>
                 <button class="msg-tab" :class="{ on: msgTab === 'notice' }" @click="msgTab = 'notice'">
                     公告<em>{{ msgNoticeList.length }}</em>
@@ -1190,6 +1197,6 @@
     </div>
 </div>
 
-<script src="/js/app.js?v=20261214v"></script>
+<script src="/js/app.js?v=20261215d"></script>
 </body>
 </html>

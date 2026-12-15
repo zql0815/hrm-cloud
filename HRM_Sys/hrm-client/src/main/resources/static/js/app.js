@@ -26,6 +26,19 @@
         return h * 60 + m;
     }
 
+    /* 打卡时间窗（固定配置）——与后端 deduceClockType 的 CLOCK_WINDOWS 保持一致，要改时间两边一起改 */
+    var CLOCK_WINDOWS = [
+        { key: 'IN1', label: '上午上班', start: '08:50', end: '09:30' },
+        { key: 'OUT1', label: '午休下班', start: '12:00', end: '12:30' },
+        { key: 'IN2', label: '午休返岗', start: '13:50', end: '14:30' },
+        { key: 'OUT2', label: '下午下班', start: '18:00', end: '18:30' }
+    ];
+
+    /* 单次请假天数上限，与后端 MAX_LEAVE_DAYS 保持一致 */
+    var MAX_LEAVE_DAYS = 30;
+    /* 单次出差天数上限，与后端 MAX_TRIP_DAYS 保持一致 */
+    var MAX_TRIP_DAYS = 60;
+
     function toDate(v) {
         if (!v) return null;
         if (v instanceof Date) return isNaN(v.getTime()) ? null : v;
@@ -132,6 +145,9 @@
                 expanded: {},
                 activeDept: null,
 
+                /* 待我处理卡片：当前轮播到第几条 */
+                pendingIdx: 0,
+
                 /* 入场：introReady=开始播放，introLeaving=遮罩淡出 */
                 introReady: false,
                 introLeaving: false,
@@ -140,7 +156,6 @@
                 messages: [],
                 msgDrawer: false,
                 msgTab: 'all',
-                msgUnread: 0,
             /* 二次确认弹层：{title, text, okText, resolve} */
             confirmBox: null,
                 msgEventSource: null,
@@ -191,32 +206,37 @@
                 var d = new Date(this.nowTick);
                 return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
             },
+            // 请假结束时间的最晚可选值：今天 + 30 天，避免选出几千天的离谱申请
+            leaveMaxDate: function () {
+                var d = new Date(this.nowTick);
+                d.setDate(d.getDate() + MAX_LEAVE_DAYS);
+                return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + 'T18:00';
+            },
+            // 出差结束时间的最晚可选值：今天 + 60 天
+            tripMaxDate: function () {
+                var d = new Date(this.nowTick);
+                d.setDate(d.getDate() + MAX_TRIP_DAYS);
+                return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + 'T18:00';
+            },
             currentClock: function () {
                 var d = new Date(this.nowTick);
                 return hm(d) + ':' + pad(d.getSeconds());
             },
 
-            // 当前时间落在排班的哪个槽位：IN1=上午上班 / OUT1=午休下班 / IN2=下午上班 / OUT2=傍晚下班 / closed=非打卡时段
-            // 规则与后端 deduceClockType 一致：上班宽容起点 ~ 下班宽容终点为可打卡区间，再按午休锚点划分槽位
+            // 当前时间落在哪个打卡槽位：IN1=上午上班 / OUT1=午休下班 / IN2=午休返岗 / OUT2=下午下班 / closed=非打卡时段
+            // 四段时间窗固定写死，规则与后端 deduceClockType 的 CLOCK_WINDOWS 完全一致
             currentSlot: function () {
-                var sch = this.schedule;
-                if (!sch) return 'closed';
+                if (!this.schedule) return 'closed';
                 var now = new Date(this.nowTick);
                 var nowMin = now.getHours() * 60 + now.getMinutes();
-                var start = hmToMin(sch.startTime);
-                var end = hmToMin(sch.endTime);
-                var lunchStart = hmToMin(sch.lunchStart);
-                var lunchEnd = hmToMin(sch.lunchEnd);
-                if (start === null || end === null) return 'closed';
-                if (lunchStart === null) lunchStart = 12 * 60;
-                if (lunchEnd === null) lunchEnd = 13 * 60 + 30;
-                var openMin = start - num(sch.lateTolerance);
-                var closeMin = end + num(sch.earlyTolerance);
-                if (nowMin < openMin || nowMin > closeMin) return 'closed';
-                if (nowMin < lunchStart) return 'IN1';
-                if (nowMin < lunchEnd) return 'OUT1';
-                if (nowMin < end) return 'IN2';
-                return 'OUT2';
+                var i, w, s, e;
+                for (i = 0; i < CLOCK_WINDOWS.length; i++) {
+                    w = CLOCK_WINDOWS[i];
+                    s = hmToMin(w.start);
+                    e = hmToMin(w.end);
+                    if (nowMin >= s && nowMin <= e) return w.key;
+                }
+                return 'closed';
             },
             // 当前槽位对应的打卡类型：IN / OUT / closed
             currentWindow: function () {
@@ -456,8 +476,12 @@
                         tip += ' · ' + a.workHours.toFixed(1) + 'h';
                         if (a.lateMin > 0) tip += ' · 迟到' + a.lateMin + '分';
                         if (a.earlyMin > 0) tip += ' · 早退' + a.earlyMin + '分';
-                    } else if (a && type !== 0 && type !== 2) {
-                        tip += ' · 未打卡';
+                    }
+                    /* 请假、出差的日子：在卡片上标出来 */
+                    var leaveTag = '';
+                    if (a && (a.backStatus === '请假' || a.backStatus === '出差')) {
+                        leaveTag = a.backStatus;
+                        tip += ' · ' + leaveTag + (a.remark ? '（' + a.remark + '）' : '');
                     }
                     /* 班次：直接用后端算好的排班（已结合工作日历判断休息） */
                     var sr = shifts[key];
@@ -472,8 +496,8 @@
                         }
                     }
                     cells.push({
-                        day: day, cls: cls, label: label, tip: tip,
-                        shift: shift, shiftName: shiftName,
+                        day: day, cls: cls + (leaveTag ? ' cal-leave-day' : ''), label: label, tip: tip,
+                        shift: shift, shiftName: shiftName, leaveTag: leaveTag,
                         weekLabel: ['周日', '周一', '周二', '周三', '周四', '周五', '周六'][w],
                         bar: bar, today: key === todayStr
                     });
@@ -584,31 +608,48 @@
                     });
                 }
                 var rejects = this.allApplies().filter(function (a) { return a.st.code === 'reject'; });
-                rejects.slice(0, 2).forEach(function (a) {
+                rejects.forEach(function (a) {
                     list.push({
                         kind: 'reject',
                         type: a.type,
                         raw: a.raw,
+                        mark: '驳', bg: '#FDECEC', fg: '#C0392B',
                         title: a.title || '有一条申请被驳回',
                         desc: '可以修改后重新提交'
                     });
                 });
                 var pending = this.allApplies().filter(function (a) { return a.st.code === 'pending'; });
-                if (!rejects.length && pending.length) {
+                if (pending.length) {
                     list.push({
                         kind: 'pending',
                         type: pending[0].type,
                         raw: pending[0].raw,
-                        title: pending[0].title || '申请正在审批中',
-                        desc: '共 ' + pending.length + ' 条等待审批人处理'
+                        mark: '审', bg: '#FFF3DC', fg: '#B26B00',
+                        title: pending.length + ' 条申请正在审批中',
+                        desc: '最近一条：' + (pending[0].title || '申请')
                     });
                 }
                 return list;
             },
             pendingCount: function () { return this.pendingList.length; },
-            firstPending: function () { return this.pendingList[0] || null; },
+            /* 当前展示的那一条（左右箭头切换的就是它） */
+            curPending: function () {
+                var n = this.pendingList.length;
+                if (!n) return null;
+                var i = this.pendingIdx % n;
+                if (i < 0) i += n;
+                return this.pendingList[i];
+            },
+            pendingIdxSafe: function () {
+                var n = this.pendingList.length;
+                if (!n) return 0;
+                var i = this.pendingIdx % n;
+                return i < 0 ? i + n : i;
+            },
             pendingRestText: function () {
-                return this.pendingList.slice(1).map(function (p) { return p.title; }).join('、');
+                var i = this.pendingIdxSafe;
+                return this.pendingList.filter(function (p, idx) { return idx !== i; })
+                    .map(function (p) { return p.title; }).join('、');
             },
 
             briefHead: function () {
@@ -631,12 +672,25 @@
             },
 
             /* ---------- 消息中心 ---------- */
+            /* 按业务键去重后的消息列表（同一公告/单据的历史重复条只保留一条参与展示与计数） */
+            msgUniqueList: function () {
+                var self = this;
+                var seen = {};
+                var out = [];
+                this.messages.forEach(function (m) {
+                    var k = self.msgKey(m);
+                    if (seen[k]) return;
+                    seen[k] = 1;
+                    out.push(m);
+                });
+                return out;
+            },
             msgNoticeList: function () {
-                return this.messages.filter(function (m) { return m.bizType === 'NOTICE'; });
+                return this.msgUniqueList.filter(function (m) { return m.bizType === 'NOTICE'; });
             },
             msgApproveList: function () {
                 var keys = { OVERTIME: 1, TRIP: 1, LEAVE: 1, CLOCK_REPAIR: 1, TRIP_REIMBURSE: 1, RESIGNATION: 1 };
-                return this.messages.filter(function (m) { return !!keys[m.bizType]; });
+                return this.msgUniqueList.filter(function (m) { return !!keys[m.bizType]; });
             },
             msgTopNotice: function () {
                 var list = this.msgNoticeList;
@@ -646,30 +700,24 @@
                     return String(b.createTime || '').localeCompare(String(a.createTime || ''));
                 })[0];
             },
+            /* 未读数按去重后的列表统计，避免历史重复条把红点撑高、查看后红点不消 */
+            msgUnread: function () {
+                return this.msgUniqueList.filter(function (m) { return !m.isRead; }).length;
+            },
             msgNoticeUnread: function () {
                 return this.msgNoticeList.filter(function (m) { return !m.isRead; }).length;
             },
             msgReadCount: function () {
-                return this.messages.filter(function (m) { return m.isRead; }).length;
+                return this.msgUniqueList.filter(function (m) { return m.isRead; }).length;
             },
             msgFiltered: function () {
                 var tab = this.msgTab;
-                var list;
                 if (tab === 'approve') {
-                    list = this.msgApproveList;
+                    return this.msgApproveList;
                 } else if (tab === 'notice') {
-                    list = this.msgNoticeList;
-                } else {
-                    list = this.messages;
+                    return this.msgNoticeList;
                 }
-                /* 同一条公告可能既有实时消息又有入库消息，按 bizType+bizId 去重 */
-                var seen = {};
-                return list.filter(function (m) {
-                    var key = String(m.bizId != null ? (m.bizType + '-' + m.bizId) : ('id-' + m.id));
-                    if (seen[key]) return false;
-                    seen[key] = 1;
-                    return true;
-                });
+                return this.msgUniqueList;
             },
 
             /* 当前公告正文：纯文本自动分段，已是 HTML 就直接用 */
@@ -743,6 +791,15 @@
                 var win = this.currentWindow;
                 if (win === 'closed') return 'closed';
                 if (this.slotDone) return 'filled';
+                var sch = this.schedule;
+                if (sch) {
+                    var slot = this.currentSlot;
+                    var nowMin = new Date(this.nowTick).getHours() * 60 + new Date(this.nowTick).getMinutes();
+                    var inDead = sch.clockInDeadline ? hmToMin(sch.clockInDeadline) : null;
+                    var outDead = sch.clockOutDeadline ? hmToMin(sch.clockOutDeadline) : null;
+                    if (slot === 'IN1' && this.clockInCount === 0 && inDead !== null && nowMin > inDead) return 'deadline_in';
+                    if (slot === 'OUT2' && this.clockOutCount === 0 && outDead !== null && nowMin > outDead) return 'deadline_out';
+                }
                 return win === 'OUT' ? 'out' : 'in';
             },
             clockBtnClass: function () {
@@ -750,25 +807,47 @@
                     out: this.clockBtnState === 'out',
                     done: this.clockBtnState === 'done',
                     closed: this.clockBtnState === 'closed' || this.clockBtnState === 'filled'
+                         || this.clockBtnState === 'deadline_in' || this.clockBtnState === 'deadline_out'
                 };
             },
             clockBtnText: function () {
                 if (this.clockBtnState === 'done') return '已完成';
-                if (this.clockBtnState === 'closed') return '暂不可打卡';
+                if (this.clockBtnState === 'closed') return this.inPunchOverdue ? '已过打卡时间' : '暂不可打卡';
                 if (this.clockBtnState === 'filled') return '该时段已打卡';
+                if (this.clockBtnState === 'deadline_in') return '上班卡已截止';
+                if (this.clockBtnState === 'deadline_out') return '下班卡已截止';
                 if (this.clockBtnState === 'out') return '下班打卡';
                 return '上班打卡';
             },
             todayStatusText: function () {
                 if (this.clockBtnState === 'done') return '今日已完工';
-                if (this.clockBtnState === 'closed') return '非打卡时段';
+                if (this.clockBtnState === 'closed') return this.inPunchOverdue ? '已过打卡时间' : '非打卡时段';
                 if (this.clockBtnState === 'filled') return '本时段已打卡';
+                if (this.clockBtnState === 'deadline_in') return '上班卡已截止，请补卡';
+                if (this.clockBtnState === 'deadline_out') return '下班卡已截止，请补卡';
                 if (this.clockBtnState === 'out') return '在岗中';
                 return '未签到';
             },
+            // 是否已经错过了上班/返岗卡的截止时间（用来给出"已过打卡时间"的准确提示）
+            inPunchOverdue: function () {
+                if (!this.schedule) return false;
+                var now = new Date(this.nowTick);
+                var nowMin = now.getHours() * 60 + now.getMinutes();
+                // 上午卡过了 09:30 还没到 12:00，或者返岗卡过了 14:30 还没到 18:00
+                if (nowMin > hmToMin(CLOCK_WINDOWS[0].end) && nowMin < hmToMin(CLOCK_WINDOWS[1].start)) return true;
+                if (nowMin > hmToMin(CLOCK_WINDOWS[2].end) && nowMin < hmToMin(CLOCK_WINDOWS[3].start)) return true;
+                return false;
+            },
+            // 打卡卡片副标题：直接写清楚上午和下班的打卡时间段
+            clockHintText: function () {
+                if (!this.schedule) return '今日无排班';
+                return '上班 ' + CLOCK_WINDOWS[0].start + '–' + CLOCK_WINDOWS[0].end
+                    + '，下班 ' + CLOCK_WINDOWS[3].start + '–' + CLOCK_WINDOWS[3].end;
+            },
             todayStatusTone: function () {
                 if (this.clockBtnState === 'done') return 'green';
-                if (this.clockBtnState === 'closed' || this.clockBtnState === 'filled') return 'gray';
+                if (this.clockBtnState === 'closed' || this.clockBtnState === 'filled'
+                    || this.clockBtnState === 'deadline_in' || this.clockBtnState === 'deadline_out') return 'gray';
                 if (this.clockBtnState === 'out') return 'blue';
                 return 'amber';
             },
@@ -931,6 +1010,12 @@
         methods: {
             fmtDT: fmtDT,
             fmtDay: fmtDay,
+
+            /* 消息唯一业务键：有业务 id 按 类型+业务id，否则按消息 id。展示、计数、已读都用同一口径去重 */
+            msgKey: function (m) {
+                if (!m) return '';
+                return m.bizId != null ? (m.bizType + '-' + m.bizId) : ('id-' + m.id);
+            },
 
             _recalcOvertimeHours: function () {
                 var f = this.form;
@@ -1354,11 +1439,19 @@ if (!ghost || !cv) { done(); return; }
                 try { location.hash = '#/' + page; } catch (e) { /* ignore */ }
                 if (page === 'apply') this.refreshActiveTab();
                 if (page === 'calendar') this.loadCalendar();
+                if (page === 'home') this.refreshHome();
                 window.scrollTo({ top: 0, behavior: 'smooth' });
             },
 
-            handleFirstPendingGo: function () {
-                var p = this.firstPending;
+            /* 待我处理：左右箭头切换当前那一条（循环） */
+            switchPending: function (delta) {
+                var n = this.pendingList.length;
+                if (n <= 1) return;
+                this.pendingIdx = (this.pendingIdxSafe + delta + n) % n;
+            },
+
+            handlePendingGo: function () {
+                var p = this.curPending;
                 if (!p) return;
                 if (p.kind === 'clock') {
                     this.go('attendance');
@@ -1447,8 +1540,8 @@ if (!ghost || !cv) { done(); return; }
                 }
             },
 
-            handleFirstPendingSee: function () {
-                var p = this.firstPending;
+            handlePendingSee: function () {
+                var p = this.curPending;
                 if (!p) { this.go('apply'); return; }
                 if (p.kind === 'clock') {
                     this.go('attendance');
@@ -2085,7 +2178,15 @@ if (!ghost || !cv) { done(); return; }
                     if (!document.hidden && self.page === 'attendance') self.loadCalendar();
                 }, 30000);
                 setInterval(function () { self.nowTick = Date.now(); }, 1000);
-                setInterval(function () { self.loadApplies(); }, 10000);
+                /* 非首页时每 10 秒对一次五类申请（首页由下面的 refreshHome 统一负责，避免重复请求） */
+                setInterval(function () {
+                    if (document.hidden || self.page === 'home') return;
+                    self.loadApplies();
+                }, 10000);
+                /* 停在首页时每 15 秒把「待我处理」重新对一遍（打卡状态 + 五类申请） */
+                setInterval(function () {
+                    if (!document.hidden && self.page === 'home') self.refreshHome();
+                }, 15000);
                 /* 兜底轮询：SSE 正常时消息是秒级到的，这里只在断线时补漏，10 秒一次 */
                 setInterval(function () { if (!document.hidden) self.loadMessages(); }, 10000);
                 /* 连接看门狗：EventSource 静默死掉时浏览器不会报错，这里每 10 秒自检一次 */
@@ -2098,6 +2199,7 @@ if (!ghost || !cv) { done(); return; }
                 document.addEventListener('visibilitychange', function () {
                     if (document.hidden) return;
                     self.loadMessages();
+                    if (self.page === 'home') self.refreshHome();
                     var es = self.msgEventSource;
                     if (!es || es.readyState === 2) self.connectSSE();
                 });
@@ -2196,12 +2298,10 @@ if (!ghost || !cv) { done(); return; }
                 API.repairMine(self.userId).then(function (l) { self.repair = l || []; }).catch(function () { });
                 API.resignationMine(self.userId).then(function (l) { self.resignation = l || []; }).catch(function () { });
             },
-            loadAttendance: function () {
+            /* 今日状态：打卡记录 / 今日考勤 / 今日排班（决定「待我处理」里有没有未打卡那条） */
+            loadTodayClock: function () {
                 var self = this;
                 var now = new Date();
-                var start = ymd(new Date(now.getFullYear(), now.getMonth(), 1));
-                var end = ymd(now);
-
                 API.attendanceToday(this.userId).then(function (d) { self.todayAtt = d; }).catch(function () { });
                 this.loadHistAtt();
                 this.loadAiCalendar();
@@ -2219,6 +2319,20 @@ if (!ghost || !cv) { done(); return; }
                     }).filter(function (l) { return !!l.raw; })
                         .sort(function (a, b) { return a.raw - b.raw; });
                 }).catch(function () { self.todayLogs = []; });
+            },
+            /* 首页「待我处理」：实时向后端要一遍（申请 5 类 + 今日打卡） */
+            refreshHome: function () {
+                if (!this.userId) return;
+                this.loadApplies();
+                this.loadTodayClock();
+            },
+            loadAttendance: function () {
+                var self = this;
+                var now = new Date();
+                var start = ymd(new Date(now.getFullYear(), now.getMonth(), 1));
+                var end = ymd(now);
+
+                this.loadTodayClock();
 
                 API.attendanceRange(this.userId, start, end).then(function (list) {
                     self.monthDays = (list || []).map(function (a) {
@@ -2242,6 +2356,7 @@ if (!ghost || !cv) { done(); return; }
                             late: late ? late + ' 分' : '',
                             early: early ? early + ' 分' : '',
                             status: text,
+                            backStatus: a.status || '',
                             tone: tone,
                             remark: a.remark || ''
                         };
@@ -2512,11 +2627,21 @@ if (!ghost || !cv) { done(); return; }
                     return;
                 }
                 if (state === 'closed') {
-                    this.toast('当前不在可打卡时段，请按排班时间打卡');
+                    this.toast(this.inPunchOverdue
+                        ? '已超过上班打卡截止时间，不能再打卡，请提交补卡申请'
+                        : '当前不在可打卡时段，请按排班时间打卡');
                     return;
                 }
                 if (state === 'filled') {
                     this.toast('该时段已打卡，请勿重复打卡');
+                    return;
+                }
+                if (state === 'deadline_in') {
+                    this.toast('上班卡截止时间已过，无法自行打卡，请提交补卡申请', 'err');
+                    return;
+                }
+                if (state === 'deadline_out') {
+                    this.toast('下班卡截止时间已过，无法自行打卡，请提交补卡申请', 'err');
                     return;
                 }
                 self.clockBusy = true;
@@ -3078,6 +3203,7 @@ if (!ghost || !cv) { done(); return; }
                     checkDt(f.endTime, '出差结束时间');
                     if (!f.startTime || !f.endTime) { this.toast('请选择出差起止时间', 'err'); return; }
                     var days = Math.max(0.5, Math.round(this._calcWorkMinutes(f.startTime, f.endTime) / 540 * 10) / 10);
+                    if (days > MAX_TRIP_DAYS) { this.toast('单次出差最多 ' + MAX_TRIP_DAYS + ' 天，请拆分成多条申请', 'err'); return; }
                     payload = {
                         userId: Number(this.userId),
                         title: f.title,
@@ -3097,6 +3223,7 @@ if (!ghost || !cv) { done(); return; }
                     checkDt(f.endTime, '请假结束时间');
                     if (!f.startTime || !f.endTime) { this.toast('请选择请假起止时间', 'err'); return; }
                     var leaveDays = Math.max(0.5, Math.round(this._calcWorkMinutes(f.startTime, f.endTime) / 540 * 10) / 10);
+                    if (leaveDays > MAX_LEAVE_DAYS) { this.toast('单次请假最多 ' + MAX_LEAVE_DAYS + ' 天，请拆分成多条申请', 'err'); return; }
                     payload = {
                         userId: Number(this.userId),
                         title: f.title || (f.leaveType + '申请'),
@@ -3314,6 +3441,7 @@ if (!ghost || !cv) { done(); return; }
                     if (checkDt(f.endTime, '出差结束时间')) return;
                     if (!f.startTime || !f.endTime) { this.toast('请选择出差起止时间', 'err'); return; }
                     var days = Math.max(0.5, Math.round(this._calcWorkMinutes(f.startTime, f.endTime) / 540 * 10) / 10);
+                    if (days > MAX_TRIP_DAYS) { this.toast('单次出差最多 ' + MAX_TRIP_DAYS + ' 天，请拆分成多条申请', 'err'); return; }
                     payload = {
                         id: f.id,
                         userId: Number(this.userId),
@@ -3334,6 +3462,7 @@ if (!ghost || !cv) { done(); return; }
                     if (checkDt(f.endTime, '请假结束时间')) return;
                     if (!f.startTime || !f.endTime) { this.toast('请选择请假起止时间', 'err'); return; }
                     var leaveDays = Math.max(0.5, Math.round(this._calcWorkMinutes(f.startTime, f.endTime) / 540 * 10) / 10);
+                    if (leaveDays > MAX_LEAVE_DAYS) { this.toast('单次请假最多 ' + MAX_LEAVE_DAYS + ' 天，请拆分成多条申请', 'err'); return; }
                     payload = {
                         id: f.id,
                         userId: Number(this.userId),
@@ -3424,7 +3553,6 @@ if (!ghost || !cv) { done(); return; }
                         m.isRead = !!m.isRead;
                         return m;
                     });
-                    self.msgUnread = self.messages.filter(function (m) { return !m.isRead; }).length;
                     self.syncNoticeQueue();
                 }).catch(function () {});
             },
@@ -3537,6 +3665,7 @@ if (!ghost || !cv) { done(); return; }
                 var time = (c && (c.publishTime || c.createTime)) || m.createTime;
                 return {
                     id: m.id,
+                    bizType: m.bizType,
                     bizId: m.bizId,
                     tag: tag,
                     title: this.msgNoticeTitle(m),
@@ -3599,22 +3728,22 @@ if (!ghost || !cv) { done(); return; }
                 this.noticeMarkHandled(p);
                 this.ackNoticeId(p.bizId != null ? p.bizId : p.id);
                 var self = this;
-                /* SSE 实时推来的那条消息 id 是临时的，落库后靠 bizId 找真正的消息去标已读 */
-                var target = this.messages.filter(function (x) {
-                    if (p.id != null && x.id === p.id) return true;
-                    return p.bizId != null && String(x.bizType) === 'NOTICE' && String(x.bizId) === String(p.bizId);
-                })[0];
-                var mark = function (m) {
-                    if (!m || m.isRead) return;
-                    API.messageRead(m.id).then(function () {
-                        m.isRead = true;
-                        self.msgUnread = Math.max(0, self.msgUnread - 1);
+
+                /* 同业务键（含历史重复条）在本地的全部消息 */
+                var sameBiz = this.messages.filter(function (x) {
+                    return self.msgKey(x) === self.msgKey(p);
+                });
+
+                if (p.bizId != null) {
+                    /* 后端按业务键批量标已读（含历史重复条），成功后本地同键消息一起置已读 */
+                    API.messageReadByBiz(this.userId, 'NOTICE', p.bizId).then(function () {
+                        sameBiz.forEach(function (m) { m.isRead = true; });
                     }).catch(function () {});
-                };
-                if (target) {
-                    mark(target);
                 } else if (typeof p.id === 'number') {
-                    mark({ id: p.id, isRead: false });
+                    var t = sameBiz[0];
+                    if (t) {
+                        API.messageRead(t.id).then(function () { t.isRead = true; }).catch(function () {});
+                    }
                 }
                 this.noticeDismissed++;
                 this.noticePopup = null;
@@ -3698,7 +3827,8 @@ if (!ghost || !cv) { done(); return; }
             deleteReadMessages: function () {
                 var self = this;
                 API.messageDeleteRead(this.userId).then(function () {
-                    self.messages = self.messages.filter(function (m) { return !m.isRead; });
+                    /* 以服务端为准回拉列表，避免本地已读标记与数据库不一致导致残留 */
+                    self.loadMessages();
                     self.toast('已删除已读消息', 'ok');
                 }).catch(function () { self.toast('删除失败', 'err'); });
             },
@@ -3741,12 +3871,9 @@ if (!ghost || !cv) { done(); return; }
                                 self.noticePopup = null;
                                 self.showNextNotice();
                             }
-                            self.msgUnread = data.unread != null ? data.unread
-                                : self.messages.filter(function (m) { return !m.isRead; }).length;
                             return;
                         }
 
-                        self.msgUnread = data.unread != null ? data.unread : (self.msgUnread + 1);
                         if (data.bizType === 'NOTICE' || data.popup) {
                             var rawTitle = data.title || '系统公告';
                             var tag = '公告';
@@ -3796,8 +3923,10 @@ if (!ghost || !cv) { done(); return; }
                 if (!msg || msg.isRead) return;
                 var self = this;
                 API.messageRead(msg.id).then(function () {
-                    msg.isRead = true;
-                    self.msgUnread = Math.max(0, self.msgUnread - 1);
+                    /* 同业务键的本地消息一起置已读，避免历史重复条仍显示未读 */
+                    self.messages.forEach(function (m) {
+                        if (self.msgKey(m) === self.msgKey(msg)) m.isRead = true;
+                    });
                 }).catch(function () {});
             },
 
@@ -3821,8 +3950,7 @@ if (!ghost || !cv) { done(); return; }
             deleteMessage: function (msg) {
                 var self = this;
                 API.messageDelete(msg.id).then(function () {
-                    self.messages = self.messages.filter(function (m) { return m.id !== msg.id; });
-                    if (!msg.isRead) self.msgUnread = Math.max(0, self.msgUnread - 1);
+                    self.loadMessages();
                     self.toast('已删除', 'ok');
                 }).catch(function () { self.toast('删除失败', 'err'); });
             },
@@ -3830,8 +3958,7 @@ if (!ghost || !cv) { done(); return; }
             clearAllMessages: function () {
                 var self = this;
                 API.messageDeleteAll(this.userId).then(function () {
-                    self.messages = [];
-                    self.msgUnread = 0;
+                    self.loadMessages();
                     self.toast('已清空全部消息', 'ok');
                 }).catch(function () { self.toast('清空失败', 'err'); });
             }

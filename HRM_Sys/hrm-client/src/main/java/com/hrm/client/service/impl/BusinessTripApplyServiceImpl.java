@@ -23,6 +23,9 @@ import java.util.List;
 @Service
 public class BusinessTripApplyServiceImpl implements BusinessTripApplyService {
 
+    /** 单次出差天数上限：数据库 total_day 是 decimal(3,1)，最多只能存 99.9 */
+    private static final int MAX_TRIP_DAYS = 60;
+
     private final BusinessTripApplyMapper mapper;
     private final AttendanceService attendanceService;
     private final LeaveApplyMapper leaveApplyMapper;
@@ -282,6 +285,10 @@ public class BusinessTripApplyServiceImpl implements BusinessTripApplyService {
         if (apply.getEndTime() == null) throw new RuntimeException("请选择出差结束时间");
         if (apply.getEndTime().isBefore(apply.getStartTime())) {
             throw new RuntimeException("结束时间不能早于开始时间");
+        }
+        // 防止把结束时间选到很远的年份，算出来的天数超出数据库 total_day(decimal(3,1)) 的范围
+        if (apply.getStartTime().toLocalDate().plusDays(MAX_TRIP_DAYS).isBefore(apply.getEndTime().toLocalDate())) {
+            throw new RuntimeException("单次出差最多 " + MAX_TRIP_DAYS + " 天，请拆分成多条申请");
         }
 
         List<BusinessTripApply> tripConflicts = mapper.selectOverlapByUserAndRange(

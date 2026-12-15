@@ -58,6 +58,84 @@
             background: #2563eb; color: #fff; font-weight: 600; line-height: 14px;
         }
         .cal-cell { position: relative; }
+
+        /* ===== 部门排班日历 ===== */
+        .dc-toolbar { display: flex; align-items: center; gap: 10px; margin-bottom: 18px; flex-wrap: wrap; }
+        .dc-title { font-size: 15px; font-weight: 600; color: #14161A; margin-right: 2px; }
+        .dc-summary { font-size: 12px; color: #9AA0A8; margin-left: 2px; }
+        .dc-range-tip { font-size: 12px; color: #B0B5BE; margin-left: 2px; }
+        .dc-range-hint { font-size: 12px; color: #9AA0A8; line-height: 1.5; }
+        .dc-btn-main.el-button {
+            border-color: #C7D9F8; color: #2563EB; background: #F7FAFF; font-weight: 500;
+        }
+        .dc-btn-main.el-button:hover { background: #EDF4FF; border-color: #9DBFF4; color: #1D4ED8; }
+
+        .dc-wrap { background: #fff; border-radius: 16px; padding: 16px 18px 18px; }
+        .dc-week { display: grid; grid-template-columns: repeat(7, 1fr); gap: 8px; margin-bottom: 8px; }
+        .dc-week span {
+            text-align: center; font-size: 12px; color: #A7ADB6; font-weight: 500;
+            padding-bottom: 2px;
+        }
+        .dc-week span.dc-wk-end { color: #C6CAD0; }
+
+        .dc-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 8px; }
+        .dc-cell {
+            min-height: 104px; border-radius: 13px; padding: 11px 12px 10px;
+            background: #fff; box-shadow: inset 0 0 0 1px #EFEFEA;
+            display: flex; flex-direction: column;
+            transition: box-shadow .16s ease, transform .16s ease, background .16s ease;
+            cursor: pointer;
+        }
+        .dc-cell:hover {
+            box-shadow: inset 0 0 0 1.5px #C7D9F8, 0 6px 16px -10px rgba(37,99,235,.32);
+            transform: translateY(-1px);
+        }
+        .dc-cell.is-out { background: transparent; box-shadow: none; cursor: default; }
+        .dc-cell.is-weekend { background: #FAFAF7; }
+        .dc-cell.is-holiday { background: #FFF9F2; }
+        .dc-cell.is-today { box-shadow: inset 0 0 0 1.5px #2563EB; background: #F7FAFF; }
+        .dc-cell.is-today:hover { box-shadow: inset 0 0 0 1.5px #2563EB, 0 6px 16px -10px rgba(37,99,235,.4); }
+
+        .dc-top { display: flex; align-items: center; gap: 6px; }
+        .dc-num { font-size: 19px; font-weight: 650; color: #2A2E35; line-height: 1.15; letter-spacing: -.3px; }
+        .dc-cell.is-today .dc-num { color: #2563EB; }
+        .dc-cell.is-weekend:not(.is-holiday) .dc-num { color: #9AA0A8; }
+        .dc-badge {
+            margin-left: auto; font-size: 10px; font-weight: 600; line-height: 1.6;
+            padding: 0 5px; border-radius: 5px;
+        }
+        .dc-badge-holiday { background: #FDECD9; color: #C2711F; }
+        .dc-badge-rest { background: #F1F2F5; color: #A7ADB6; }
+
+        .dc-mid { margin-top: auto; padding-top: 12px; }
+        .dc-pill {
+            display: inline-block; max-width: 100%;
+            font-size: 11.5px; font-weight: 600; line-height: 1.7;
+            padding: 0 8px; border-radius: 7px;
+            white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+        }
+        .dc-pill.tone-work   { background: #E9F2FF; color: #2563EB; }
+        .dc-pill.tone-early  { background: #E4F8EE; color: #0E9F6E; }
+        .dc-pill.tone-late   { background: #FEF3C7; color: #B45309; }
+        .dc-pill.tone-custom { background: #EFE9FE; color: #7C3AED; }
+        .dc-rest { font-size: 12px; color: #C9CDD4; }
+        .dc-none { font-size: 11.5px; color: #C0C5CC; }
+
+        .dc-foot { margin-top: 6px; font-size: 10.5px; color: #B0B5BD; }
+        .dc-foot .dc-multi { color: #D9A66B; }
+
+        .dc-hint { padding: 56px 0 48px; text-align: center; font-size: 13px; color: #B0B5BD; }
+
+        .dc-dlg-dept { display: flex; align-items: baseline; gap: 8px; margin-bottom: 16px; }
+        .dc-dlg-name { font-size: 16px; font-weight: 650; color: #191B1F; }
+        .dc-dlg-count { font-size: 12px; color: #9AA0A8; }
+        .dc-range { display: flex; align-items: center; gap: 6px; width: 100%; }
+        .dc-range-sep { font-size: 12px; color: #9AA0A8; flex: none; }
+        .dc-dlg-tip {
+            margin-top: 4px; padding: 9px 12px; border-radius: 9px;
+            background: #F7F8FA; color: #8A9099; font-size: 12px; line-height: 1.75;
+        }
+        .dc-dlg-tip b { color: #2563EB; }
     </style>
     <link rel="stylesheet" href="/css/admin.css">
 </head>
@@ -329,77 +407,89 @@
             </el-dialog>
         </el-tab-pane>
 
-        <!-- ==================== Tab 3: 日历视图 ==================== -->
+        <!-- ==================== Tab 3: 日历视图（整个部门一起排） ==================== -->
         <el-tab-pane label="日历视图" name="calendar">
-            <div class="cal-toolbar">
-                <span class="cal-title">📅 排班日历</span>
-                <el-select v-model="calUserId" placeholder="选择员工" filterable style="width:240px">
-                    <el-option v-for="u in allUserList" :key="u.id" :label="u.id + ' - ' + (u.username || '') + (u.nickname ? ' (' + u.nickname + ')' : '')" :value="u.id"></el-option>
+            <div class="dc-toolbar">
+                <span class="dc-title">📅 部门排班日历</span>
+                <el-select v-model="calDeptId" placeholder="选择部门" style="width:180px" @change="buildCalendar">
+                    <el-option v-for="d in allDeptList" :key="d.id" :label="d.deptName" :value="d.id"></el-option>
                 </el-select>
-                <el-date-picker v-model="calMonth" type="month" value-format="YYYY-MM" @change="buildCalendar" placeholder="选择月份" style="width:160px"></el-date-picker>
-                <el-button @click="prevMonth">◀</el-button>
-                <el-button @click="nextMonth">▶</el-button>
-                <span style="margin-left:auto; font-size:12px; color:#8A9099; display:flex; gap:4px; align-items:center; flex-wrap:wrap;">
-                    <span class="cal-shift cal-shift-standard">标准班</span>
-                    <span class="cal-shift cal-shift-early">早班</span>
-                    <span class="cal-shift cal-shift-late">晚班</span>
-                    <span class="cal-shift cal-shift-custom">自定义</span>
-                    <span class="cal-shift cal-shift-none">休息</span>
-                    <span class="cal-adjust-badge" style="position:static;">调休上班</span>
-                </span>
+                <el-date-picker v-model="calMonth" type="month" value-format="YYYY-MM" @change="buildCalendar" :clearable="false" :disabled-date="monthOutOfRange" :editable="false" placeholder="选择月份" style="width:140px"></el-date-picker>
+                <el-button circle @click="prevMonth" :disabled="!canPrevMonth">‹</el-button>
+                <el-button circle @click="nextMonth" :disabled="!canNextMonth">›</el-button>
+                <span class="dc-range-tip">{{ rangeHint }}</span>
+                <el-button type="primary" plain class="dc-btn-main" @click="openDeptBatch(null)" :disabled="!calDeptId">整个部门排班</el-button>
+                <span class="dc-summary" v-if="calDeptId">{{ calStaffCount }} 人 · {{ calWorkDays }} 个工作日</span>
             </div>
 
-            <div v-if="calUserId" v-loading="calLoading">
-                <div class="cal-grid cal-grid-header" :style="'grid-template-columns: 80px repeat(7, 1fr);'">
-                    <div class="cal-cell weekday-head">员工</div>
-                    <div v-for="h in weekHeaders" :key="h" class="cal-cell weekday-head">{{ h }}</div>
+            <div class="dc-wrap" v-loading="calLoading">
+                <div class="dc-week">
+                    <span v-for="w in ['一','二','三','四','五','六','日']" :key="w" :class="{ 'dc-wk-end': w === '六' || w === '日' }">{{ w }}</span>
                 </div>
-                <template v-for="(week, wi) in groupedCells" :key="wi">
-                    <div class="cal-grid cal-grid-body" :style="'grid-template-columns: 80px repeat(7, 1fr);'">
-                        <div class="cal-cell emp-name" :class="{ 'emp-name-today': weekHasToday(week) }">{{ calEmpDisplayName }}</div>
-                        <template v-for="(cell, idx) in week" :key="idx">
-                            <div class="cal-cell" :class="{
-                                today: cell.isToday,
-                                'cal-cell-holiday': cell.calendarType === 2,
-                                'cal-cell-weekend': cell.calendarType === -1,
-                                'cal-cell-adjust': cell.calendarType === 3,
-                                'cal-weekend': cell.isWeekend && !cell.date
-                            }" v-if="cell.date">
-                                <span class="cal-cell-date">{{ cell.dayNum }}</span>
-                                <span v-if="cell.calendarType === 2" class="cal-holiday-badge" :title="cell.calendarRemark || '节假日'">假</span>
-                                <span v-if="cell.calendarType === -1" class="cal-holiday-badge" :title="'周末休息'">休</span>
-                                <span v-if="cell.calendarType === 3" class="cal-adjust-badge" :title="cell.calendarRemark || '调休上班'">调</span>
-                                <template v-if="cell.shiftName">
-                                    <span class="cal-shift" :class="getShiftClass(cell.shiftName)"
-                                        :title="cell.shiftName + '  ' + (cell.startTime||'') + '-' + (cell.endTime||'')"
-                                        @click="openCalEdit(cell, cell.date)">{{ cell.shiftName }}</span>
-                                </template>
-                                <template v-else>
-                                    <span v-if="cell.calendarType === 2" class="cal-empty" style="color:#f97316;">休息</span>
-                                    <span v-else-if="cell.calendarType === -1" class="cal-empty" style="color:#6b7280;">休息</span>
-                                    <span v-else class="cal-empty">—</span>
-                                </template>
+                <div class="dc-grid">
+                    <div v-for="(d, i) in deptDays" :key="i"
+                         class="dc-cell"
+                         :class="{
+                            'is-out': d.out,
+                            'is-weekend': d.isWeekend && !d.out,
+                            'is-holiday': d.holiday && !d.out,
+                            'is-today': d.isToday
+                         }"
+                         @click="!d.out && calDeptId && openDeptBatch(d)">
+                        <template v-if="!d.out">
+                            <div class="dc-top">
+                                <span class="dc-num">{{ d.dayNum }}</span>
+                                <span v-if="d.holiday" class="dc-badge dc-badge-holiday">{{ d.restShort }}</span>
+                                <span v-else-if="d.state === 'rest'" class="dc-badge dc-badge-rest">休</span>
                             </div>
-                            <div class="cal-cell" v-else style="background:#fafbfd;"></div>
+                            <div class="dc-mid">
+                                <span v-if="d.state === 'shift'" class="dc-pill" :class="d.tone">{{ d.shiftName }}</span>
+                                <span v-else-if="d.state === 'none'" class="dc-none">未排班</span>
+                            </div>
+                            <div class="dc-foot" v-if="d.shiftTotal">
+                                {{ d.shiftTotal }} 人
+                                <span v-if="d.multi" class="dc-multi">· {{ d.multi }} 种</span>
+                            </div>
                         </template>
                     </div>
-                </template>
+                </div>
+                <div class="dc-hint" v-if="!calDeptId">先选一个部门，这里就会显示整个部门整月的排班</div>
+                <div class="dc-hint" v-else-if="!calStaffCount">这个部门还没有员工</div>
             </div>
-            <el-empty v-else description="请先选择员工查看排班日历" :image-size="100"></el-empty>
 
-            <!-- 日历点击编辑 -->
-            <el-dialog v-model="calEditVisible" title="编辑当天排班" width="380px" destroy-on-close>
-                <div style="margin-bottom:12px; color:#8A9099;">日期：{{ calEditDate }}</div>
-                <el-form label-width="80px">
+            <!-- 部门排班弹窗 -->
+            <el-dialog v-model="deptDlgVisible" title="给整个部门排班" width="430px" destroy-on-close>
+                <div class="dc-dlg-dept">
+                    <span class="dc-dlg-name">{{ calDeptName || '未选择部门' }}</span>
+                    <span class="dc-dlg-count">{{ calStaffCount }} 人</span>
+                </div>
+                <el-form label-width="70px">
+                    <el-form-item label="日期">
+                        <div class="dc-range">
+                            <el-date-picker v-model="deptForm.start" type="date" value-format="YYYY-MM-DD" :clearable="false" :disabled-date="dateOutOfRange" :editable="false" placeholder="开始" style="width:100%"></el-date-picker>
+                            <span class="dc-range-sep">至</span>
+                            <el-date-picker v-model="deptForm.end" type="date" value-format="YYYY-MM-DD" :clearable="false" :disabled-date="dateOutOfRange" :editable="false" placeholder="结束" style="width:100%"></el-date-picker>
+                        </div>
+                    </el-form-item>
+                    <el-form-item label="">
+                        <span class="dc-range-hint">{{ rangeHint }}</span>
+                    </el-form-item>
                     <el-form-item label="班次">
-                        <el-select v-model="calEditScheduleId" placeholder="请选择班次" style="width:100%">
+                        <el-select v-model="deptForm.scheduleId" placeholder="请选择班次" clearable style="width:100%">
                             <el-option v-for="s in allScheduleList" :key="s.id" :label="s.scheduleName" :value="s.id"></el-option>
                         </el-select>
                     </el-form-item>
+                    <el-form-item label="">
+                        <el-checkbox v-model="deptForm.longTerm">不设结束日期（一直按这个班次排下去）</el-checkbox>
+                    </el-form-item>
                 </el-form>
+                <div class="dc-dlg-tip">
+                    会给这个部门的 <b>{{ calStaffCount }}</b> 名员工一起改。<br>只填一天就只改那一天；休息日、节假日不生效。
+                </div>
                 <template #footer>
-                    <el-button @click="calEditVisible = false">取消</el-button>
-                    <el-button type="primary" :loading="calEditLoading" @click="submitCalEdit">确定</el-button>
+                    <el-button type="danger" plain :loading="deptSubmitting" @click="submitDeptRange(true)" style="float:left;">清空这几天</el-button>
+                    <el-button @click="deptDlgVisible = false">取消</el-button>
+                    <el-button type="primary" :loading="deptSubmitting" @click="submitDeptRange(false)">确定</el-button>
                 </template>
             </el-dialog>
         </el-tab-pane>
@@ -423,8 +513,9 @@
             const put = (url, body) => axiosInstance.put(url, body).then(r => r.data);
             const del = (url) => axiosInstance.delete(url).then(r => r.data);
 
-            const urlTab = new URLSearchParams(window.location.search).get('tab');
-            const activeTab = ref(['template', 'userSchedule', 'calendar'].includes(urlTab) ? urlTab : 'template');
+            // 从侧栏菜单进入时用 ?tab= 指定停在哪个页签，未指定则默认排班模板
+            const initTab = new URLSearchParams(location.search).get('tab');
+            const activeTab = ref(['template', 'userSchedule', 'calendar'].includes(initTab) ? initTab : 'template');
 
             /* ========= 共用 ========= */
             const allScheduleList = ref([]);
@@ -611,12 +702,8 @@
                 });
             };
 
-            /* ========= Tab3: 日历视图 ========= */
-            const calLoading = ref(false), calUserId = ref(null), calMonth = ref(new Date().toISOString().slice(0, 7));
-            const calCells = ref([]), allUserList = ref([]), allDeptList = ref([]), allPostList = ref([]);
-            const weekHeaders = ['一', '二', '三', '四', '五', '六', '日'];
-            const calEditVisible = ref(false), calEditDate = ref(''), calEditScheduleId = ref(null), calEditLoading = ref(false);
-
+            /* ========= Tab3: 日历视图（整个部门一起排） ========= */
+            const allUserList = ref([]), allDeptList = ref([]), allPostList = ref([]);
             const loadEmpList = async () => {
                 try {
                     const data = await get('/system/user/list', { pageNum: 1, pageSize: 200 });
@@ -641,180 +728,277 @@
             });
             const onBatchDeptChange = () => { batchForm.postId = null; };
 
+            const calLoading = ref(false), calMonth = ref(new Date().toISOString().slice(0, 7));
+            const calDeptId = ref(null);
+            const deptDays = ref([]), calWorkDays = ref(0), calStaffCount = ref(0);
+            const deptDlgVisible = ref(false), deptSubmitting = ref(false);
+            const deptForm = reactive({ start: '', end: '', scheduleId: null, longTerm: false });
+
+            const calDeptName = computed(() => {
+                const d = allDeptList.value.find(x => String(x.id) === String(calDeptId.value));
+                return d ? d.deptName : '';
+            });
+
+            const todayStr = () => {
+                const t = new Date();
+                return `${t.getFullYear()}-${String(t.getMonth()+1).padStart(2,'0')}-${String(t.getDate()).padStart(2,'0')}`;
+            };
+
+            /* --- 排班可操作区间：本月 1 号 ~ 下个月最后一天 --- */
+            const pad2 = (n) => String(n).padStart(2, '0');
+            const monthStr = (d) => `${d.getFullYear()}-${pad2(d.getMonth()+1)}`;
+            const rangeBounds = () => {
+                const t = new Date();
+                const first = new Date(t.getFullYear(), t.getMonth(), 1);
+                const last = new Date(t.getFullYear(), t.getMonth() + 2, 0); // 下月最后一天
+                return {
+                    minMonth: monthStr(first),
+                    maxMonth: monthStr(last),
+                    minDate: `${first.getFullYear()}-${pad2(first.getMonth()+1)}-01`,
+                    maxDate: `${last.getFullYear()}-${pad2(last.getMonth()+1)}-${pad2(last.getDate())}`
+                };
+            };
+            // 月份选择器：本月之前、下月之后不可选
+            const monthOutOfRange = (d) => {
+                const v = monthStr(d);
+                const b = rangeBounds();
+                return v < b.minMonth || v > b.maxMonth;
+            };
+            // 日期选择器：本月 1 号之前、下月最后一天之后不可选
+            const dateOutOfRange = (d) => {
+                const v = `${d.getFullYear()}-${pad2(d.getMonth()+1)}-${pad2(d.getDate())}`;
+                const b = rangeBounds();
+                return v < b.minDate || v > b.maxDate;
+            };
+            const canPrevMonth = computed(() => calMonth.value > rangeBounds().minMonth);
+            const canNextMonth = computed(() => calMonth.value < rangeBounds().maxMonth);
+            const rangeHint = computed(() => {
+                const b = rangeBounds();
+                return `可排范围：${b.minDate} ~ ${b.maxDate}`;
+            });
+
+            const shortShift = (name) => {
+                if (!name) return '';
+                if (name.indexOf('标准') >= 0) return '标准班';
+                if (name.indexOf('早') >= 0) return '早班';
+                if (name.indexOf('晚') >= 0) return '晚班';
+                if (name.indexOf('中') >= 0) return '中班';
+                if (name.indexOf('夜') >= 0) return '夜班';
+                return name.length > 5 ? name.slice(0, 5) : name;
+            };
+            const shiftTone = (name) => {
+                if (!name) return '';
+                if (name.indexOf('标准') >= 0) return 'tone-work';
+                if (name.indexOf('早') >= 0) return 'tone-early';
+                if (name.indexOf('晚') >= 0) return 'tone-late';
+                return 'tone-custom';
+            };
+
+            /* 找出某天某人生效的排班记录（区间覆盖，取最晚生效的一条） */
+            const pickRecord = (recs, dateStr) => {
+                let hit = null;
+                for (const r of recs) {
+                    const eff = r.effectiveDate ? String(r.effectiveDate) : '';
+                    if (!eff || eff > dateStr) continue;
+                    const exp = r.expireDate ? String(r.expireDate) : '';
+                    if (exp && exp < dateStr) continue;
+                    if (!hit || eff > String(hit.effectiveDate)) hit = r;
+                }
+                return hit;
+            };
+
             const buildCalendar = async () => {
-                calCells.value = [];
-                if (!calMonth.value || !calUserId.value) return;
+                if (!calMonth.value) return;
                 calLoading.value = true;
                 try {
                     const [year, month] = calMonth.value.split('-').map(Number);
-                    const firstDay = new Date(year, month - 1, 1);
                     const daysInMonth = new Date(year, month, 0).getDate();
-                    let firstWeekday = firstDay.getDay(); firstWeekday = firstWeekday === 0 ? 7 : firstWeekday;
+                    const today = todayStr();
+                    const mstr = String(month).padStart(2, '0');
 
-                    const today = new Date();
-                    const todayStr = `${today.getFullYear()}-${String(today.getMonth()+1).padStart(2,'0')}-${String(today.getDate()).padStart(2,'0')}`;
-
-                    const startDate = `${year}-${String(month).padStart(2,'0')}-01`;
-                    const endDate = `${year}-${String(month).padStart(2,'0')}-${String(daysInMonth).padStart(2,'0')}`;
-
-                    let calMap = {};
+                    /* --- 工作日历（同一天优先取部门记录，全公司记录兜底） --- */
+                    const calMap = {};
                     try {
                         const calData = await get('/admin/workCalendar/month', { yearMonth: calMonth.value });
                         if (calData.code === '200') {
                             for (const c of calData.data || []) {
                                 const ds = c.calendarDate ? String(c.calendarDate) : '';
-                                if (ds) calMap[ds] = { type: c.type, remark: c.remark };
+                                if (!ds) continue;
+                                const isGlobal = !c.deptId || Number(c.deptId) === 0;
+                                if (calMap[ds] && calMap[ds].deptSpecific && isGlobal) continue;
+                                calMap[ds] = { type: c.type, remark: c.remark || '', deptSpecific: !isGlobal };
                             }
                         }
                     } catch (e) {}
 
-                    let scheduleMap = {};
-                    try {
-                        const data = await get('/system/userSchedule/range', { userId: calUserId.value, startDate, endDate });
-                        if (data.code === '200') {
-                            for (const us of data.data || []) {
-                                const s = allScheduleList.value.find(x => x.id === us.scheduleId);
-                                const cur = new Date(year, month - 1, 1);
-                                const ed = us.expireDate ? new Date(us.expireDate) : new Date(year + 1, 11, 31);
-                                while (cur < ed) {
-                                    const ds = `${cur.getFullYear()}-${String(cur.getMonth()+1).padStart(2,'0')}-${String(cur.getDate()).padStart(2,'0')}`;
-                                    if (ds >= us.effectiveDate && ds >= startDate && ds <= endDate) {
-                                        const dow = cur.getDay();
-                                        const isWeekend = dow === 0 || dow === 6;
-                                        const calInfo = calMap[ds];
-                                        const calType = calInfo ? calInfo.type : null;
-                                        const isAdjustWork = calType === 3;
-                                        const isHoliday = calType === 2;
-                                        if (isHoliday) {
-                                            cur.setDate(cur.getDate() + 1); continue;
-                                        }
-                                        if (isWeekend && !isAdjustWork) {
-                                            cur.setDate(cur.getDate() + 1); continue;
-                                        }
-                                        scheduleMap[ds] = {
-                                            scheduleId: us.scheduleId,
-                                            shiftName: s ? s.scheduleName : '(已删除)',
-                                            startTime: s ? s.startTime : null,
-                                            endTime: s ? s.endTime : null,
-                                            usId: us.id
-                                        };
-                                    }
-                                    cur.setDate(cur.getDate() + 1);
-                                }
-                            }
-                        }
-                    } catch (e) {}
-
-                    for (let i = 1; i < firstWeekday; i++) calCells.value.push({});
+                    const isWorkDay = (ds, dow) => {
+                        const c = calMap[ds];
+                        if (c) return c.type === 1 || c.type === 3;
+                        return dow !== 0 && dow !== 6;
+                    };
+                    let wdCount = 0;
                     for (let d = 1; d <= daysInMonth; d++) {
-                        const ds = `${year}-${String(month).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+                        const ds = `${year}-${mstr}-${String(d).padStart(2,'0')}`;
+                        if (isWorkDay(ds, new Date(year, month - 1, d).getDay())) wdCount++;
+                    }
+                    calWorkDays.value = wdCount;
+
+                    if (!calDeptId.value) {
+                        deptDays.value = [];
+                        calStaffCount.value = 0;
+                        return;
+                    }
+
+                    /* --- 部门员工 + 排班记录 --- */
+                    const uData = await get('/system/user/list', { pageNum: 1, pageSize: 500, deptId: calDeptId.value });
+                    const users = (uData && uData.code === '200') ? ((uData.data && uData.data.list) || []) : [];
+                    calStaffCount.value = users.length;
+
+                    const usData = await get('/system/userSchedule/list', { pageNum: 1, pageSize: 3000, deptId: calDeptId.value });
+                    const usList = (usData && usData.code === '200') ? ((usData.data && usData.data.list) || []) : [];
+                    const byUser = {};
+                    for (const us of usList) (byUser[us.userId] = byUser[us.userId] || []).push(us);
+
+                    /* --- 逐日汇总这个部门当天在排什么班 --- */
+                    const firstDow = new Date(year, month - 1, 1).getDay();
+                    const lead = firstDow === 0 ? 6 : firstDow - 1;
+                    const days = [];
+                    for (let i = 0; i < lead; i++) days.push({ out: true });
+
+                    for (let d = 1; d <= daysInMonth; d++) {
+                        const ds = `${year}-${mstr}-${String(d).padStart(2,'0')}`;
                         const dow = new Date(year, month - 1, d).getDay();
                         const isWeekend = dow === 0 || dow === 6;
-                        const info = scheduleMap[ds];
-                        const calInfo = calMap[ds];
+                        const cal = calMap[ds];
+                        const calType = cal ? cal.type : null;
+                        const holiday = calType === 2;
+                        const workday = calType === 3 || calType === 1;
+                        const restDay = calType === 0 || holiday || (calType === null && isWeekend);
 
-                        let calendarType = null;
-                        let calendarRemark = '';
-                        if (calInfo) {
-                            calendarType = calInfo.type;
-                            calendarRemark = calInfo.remark || '';
-                        } else if (isWeekend) {
-                            calendarType = -1;
+                        const cnt = {};
+                        for (const u of users) {
+                            const hit = pickRecord(byUser[u.id] || [], ds);
+                            if (!hit) continue;
+                            const sch = allScheduleList.value.find(s => s.id === hit.scheduleId);
+                            const nm = sch ? sch.scheduleName : '已删除班次';
+                            cnt[nm] = (cnt[nm] || 0) + 1;
+                        }
+                        const names = Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a]);
+                        const top = names[0] || '';
+                        const total = names.reduce((s, n) => s + cnt[n], 0);
+
+                        let state = 'none', text = '', tone = '', shown = 0;
+                        if (restDay) {
+                            state = 'rest';
+                        } else if (top) {
+                            state = 'shift';
+                            text = shortShift(top);
+                            tone = shiftTone(top);
+                            shown = total;
                         }
 
-                        calCells.value.push({
-                            date: ds,
-                            dayNum: d,
-                            isToday: ds === todayStr,
-                            isWeekend,
-                            shiftName: info ? info.shiftName : '',
-                            startTime: info ? info.startTime : '',
-                            endTime: info ? info.endTime : '',
-                            scheduleId: info ? info.scheduleId : null,
-                            calendarType,
-                            calendarRemark
+                        days.push({
+                            out: false,
+                            date: ds, dayNum: d, isWeekend, isToday: ds === today,
+                            holiday, workday, restDay, state,
+                            shiftName: text, tone, shiftTotal: shown,
+                            multi: (state === 'shift' && names.length > 1) ? names.length : 0,
+                            restShort: (cal && cal.remark) ? (cal.remark.length > 2 ? '假' : cal.remark) : '假'
                         });
                     }
-                } catch (e) { ElementPlus.ElMessage.error('日历加载失败'); }
-                finally { calLoading.value = false; }
-            };
-
-            const groupedCells = computed(() => {
-                const groups = [];
-                let week = [];
-                for (const cell of calCells.value) {
-                    if (week.length === 7) {
-                        groups.push(week);
-                        week = [];
-                    }
-                    week.push(cell);
-                }
-                if (week.length) groups.push(week);
-                return groups;
-            });
-
-            const weekHasToday = (week) => week.some(c => c.isToday);
-
-            const calEmpDisplayName = computed(() => {
-                const u = allUserList.value.find(x => x.id === calUserId.value);
-                return u ? (u.username || ('ID:' + u.id)) : ('ID:' + calUserId.value);
-            });
-
-            const getShiftClass = (name) => {
-                if (!name) return 'cal-shift-none';
-                if (name.includes('标准')) return 'cal-shift-standard';
-                if (name.includes('早')) return 'cal-shift-early';
-                if (name.includes('晚')) return 'cal-shift-late';
-                return 'cal-shift-custom';
+                    deptDays.value = days;
+                } catch (e) {
+                    console.error('[deptCalendar]', e);
+                    ElementPlus.ElMessage.error('排班日历加载失败');
+                } finally { calLoading.value = false; }
             };
 
             const prevMonth = () => {
+                if (!canPrevMonth.value) { ElementPlus.ElMessage.warning('只能排到本月和下个月，再往前没有排班范围了'); return; }
                 let [y, m] = calMonth.value.split('-').map(Number);
                 m--; if (m < 1) { m = 12; y--; }
                 calMonth.value = `${y}-${String(m).padStart(2,'0')}`;
                 buildCalendar();
             };
             const nextMonth = () => {
+                if (!canNextMonth.value) { ElementPlus.ElMessage.warning('排班只开放本月和下个月，更远的月份暂不能排'); return; }
                 let [y, m] = calMonth.value.split('-').map(Number);
                 m++; if (m > 12) { m = 1; y++; }
                 calMonth.value = `${y}-${String(m).padStart(2,'0')}`;
                 buildCalendar();
             };
 
-            const openCalEdit = (cell, date) => {
-                calEditDate.value = date;
-                calEditScheduleId.value = cell.scheduleId;
-                calEditVisible.value = true;
+            /* 点某一天，或点「整个部门排班」 */
+            const openDeptBatch = (day) => {
+                if (!calDeptId.value) { ElementPlus.ElMessage.warning('请先选择部门'); return; }
+                const ds = (day && day.date) ? day.date : todayStr();
+                deptForm.start = ds;
+                deptForm.end = ds;
+                deptForm.longTerm = false;
+                deptForm.scheduleId = null;
+                deptDlgVisible.value = true;
             };
-            const submitCalEdit = async () => {
-                calEditLoading.value = true;
+
+            const submitDeptRange = async (clear) => {
+                if (!calDeptId.value) return;
+                if (!deptForm.start) { ElementPlus.ElMessage.warning('请选择开始日期'); return; }
+                if (!clear && !deptForm.scheduleId) { ElementPlus.ElMessage.warning('请选择班次'); return; }
+                const start = deptForm.start;
+                const end = deptForm.longTerm ? '2099-12-31' : (deptForm.end || deptForm.start);
+                if (end < start) { ElementPlus.ElMessage.warning('结束日期不能早于开始日期'); return; }
+                const b = rangeBounds();
+                if (start < b.minDate || start > b.maxDate) {
+                    ElementPlus.ElMessage.warning('排班只开放本月和下个月，请把开始日期选在 ' + b.minDate + ' ~ ' + b.maxDate + ' 之间');
+                    return;
+                }
+                if (!deptForm.longTerm && (end < b.minDate || end > b.maxDate)) {
+                    ElementPlus.ElMessage.warning('排班只开放本月和下个月，请把结束日期选在 ' + b.minDate + ' ~ ' + b.maxDate + ' 之间');
+                    return;
+                }
+
+                const label = (start === end) ? start : (start + ' ~ ' + (deptForm.longTerm ? '长期' : end));
+                try {
+                    await ElementPlus.ElMessageBox.confirm(
+                        clear
+                            ? `确定把 ${label} 这段清空吗？${calDeptName.value} 的 ${calStaffCount.value} 名员工这几天会变成「未排班」。`
+                            : `确定给 ${calDeptName.value} 的 ${calStaffCount.value} 名员工，把 ${label} 全部排成所选班次吗？`,
+                        clear ? '清空排班' : '部门排班',
+                        { type: 'warning', confirmButtonText: '确定', cancelButtonText: '取消' }
+                    );
+                } catch (e) { return; }
+
+                deptSubmitting.value = true;
                 try {
                     const body = {
-                        userId: calUserId.value,
-                        scheduleId: calEditScheduleId.value,
-                        effectiveDate: calEditDate.value,
-                        expireDate: null
+                        deptId: calDeptId.value,
+                        scheduleId: clear ? null : deptForm.scheduleId,
+                        effectiveDate: start,
+                        expireDate: deptForm.longTerm ? null : end,
+                        clear: !!clear
                     };
-                    const data = await post('/system/userSchedule', body);
-                    if (data.code === '200') { ElementPlus.ElMessage.success('更新成功'); calEditVisible.value = false; buildCalendar(); }
-                    else ElementPlus.ElMessage.error(data.message || '失败');
+                    const data = await post('/system/userSchedule/dept', body);
+                    if (data.code === '200') {
+                        ElementPlus.ElMessage.success(clear ? '已清空' : '部门排班已生效');
+                        deptDlgVisible.value = false;
+                        buildCalendar();
+                    } else ElementPlus.ElMessage.error(data.message || '操作失败');
                 } catch (e) { ElementPlus.ElMessage.error('请求失败'); }
-                finally { calEditLoading.value = false; }
+                finally { deptSubmitting.value = false; }
             };
 
-            watch(calUserId, () => { if (calUserId.value) buildCalendar(); });
-            watch(activeTab, (t) => {
+            watch(activeTab, async (t) => {
                 if (t === 'userSchedule') loadAllSchedules();
-                if (t === 'calendar') { loadAllSchedules(); loadEmpList(); if (calUserId.value) buildCalendar(); }
+                if (t === 'calendar') { await loadAllSchedules(); buildCalendar(); }
             });
 
-            onMounted(() => {
-                loadAllSchedules();
+            onMounted(async () => {
+                await loadAllSchedules();
                 loadTplList();
                 loadUsList();
                 loadEmpList();
                 loadDeptList();
                 loadPostList();
+                if (activeTab.value === 'calendar') buildCalendar();
             });
 
             return {
@@ -827,9 +1011,11 @@
                 batchDialogVisible, batchSubmitLoading, batchFormRef, batchForm, batchFormRules,
                 loadUsList, resetUsSearch, openUsAddDialog, openUsEditDialog, submitUsForm, handleUsDelete,
                 openBatchDialog, submitBatchForm, filteredBatchPosts, onBatchDeptChange,
-                calLoading, calUserId, calMonth, calCells, groupedCells, weekHasToday, calEmpDisplayName, allUserList, allDeptList, allPostList, weekHeaders,
-                calEditVisible, calEditDate, calEditScheduleId, calEditLoading,
-                buildCalendar, getShiftClass, prevMonth, nextMonth, openCalEdit, submitCalEdit
+                calLoading, calMonth, calDeptId, calDeptName, deptDays, calWorkDays, calStaffCount,
+                monthOutOfRange, dateOutOfRange, canPrevMonth, canNextMonth, rangeHint,
+                allUserList, allDeptList, allPostList,
+                deptDlgVisible, deptSubmitting, deptForm,
+                buildCalendar, prevMonth, nextMonth, openDeptBatch, submitDeptRange
             };
         }
     }).use(ElementPlus).mount('#app');
