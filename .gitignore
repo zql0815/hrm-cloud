@@ -21,3 +21,8 @@ _check.html
 _login_resp.json
 _token.txt
 *.har
+
+# 桌宠设计过程稿（仅本地参考，不进仓库）
+HRM_Sys/_fab_design/
+HRM_Sys/_fab_preview.png
+HRM_Sys/hrm-client/src/main/resources/static/img/ai-ghost.png
