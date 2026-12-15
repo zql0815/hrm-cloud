@@ -627,8 +627,8 @@
 
                     <div class="kv-grid" v-if="activeDeptName">
                         <dl class="kv"><dt>部门名称</dt><dd>{{ activeDeptName }}</dd></dl>
-                        <dl class="kv"><dt>部门负责人</dt><dd>{{ activeDeptStat.leaderName || '未设置' }}</dd></dl>
-                        <dl class="kv"><dt>负责人电话</dt><dd>{{ activeDeptStat.leaderPhone || '未填写' }}</dd></dl>
+                        <dl class="kv"><dt>部门负责人</dt><dd>{{ activeDeptStat.leaderName || '—' }}</dd></dl>
+                        <dl class="kv"><dt>负责人电话</dt><dd>{{ activeDeptStat.leaderPhone || '—' }}</dd></dl>
                         <dl class="kv"><dt>在职人数</dt><dd>{{ deptHead(activeDept) }} 人</dd></dl>
                         <dl class="kv"><dt>上级部门</dt><dd>{{ activeDeptParent }}</dd></dl>
                         <dl class="kv"><dt>下级部门</dt><dd>{{ childrenOf(activeDept).length }} 个</dd></dl>
