@@ -1,0 +1,11 @@
+# 编译产物
+target/
+*.class
+*.jar
+
+# IDE
+.idea/
+*.iml
+
+# 本地私有配置：数据库密码、邮箱授权码、大模型密钥都放这里，不进仓库
+application-local.yml

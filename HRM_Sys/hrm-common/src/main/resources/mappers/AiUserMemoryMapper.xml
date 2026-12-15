@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.hrm.common.mapper.AiUserMemoryMapper">
+
+    <insert id="insert" parameterType="com.hrm.common.entity.AiUserMemory" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO ai_user_memory (user_id, content, create_time)
+        VALUES (#{userId}, #{content}, NOW())
+    </insert>
+
+    <select id="listByUser" resultType="com.hrm.common.entity.AiUserMemory">
+        SELECT id, user_id, content, create_time
+        FROM ai_user_memory
+        WHERE user_id = #{userId}
+        ORDER BY id DESC
+        LIMIT #{limit}
+    </select>
+
+    <select id="countSame" resultType="int">
+        SELECT COUNT(*) FROM ai_user_memory WHERE user_id = #{userId} AND content = #{content}
+    </select>
+
+    <delete id="deleteById">
+        DELETE FROM ai_user_memory WHERE id = #{id} AND user_id = #{userId}
+    </delete>
+
+</mapper>

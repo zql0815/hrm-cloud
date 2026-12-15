@@ -86,6 +86,10 @@
                 clockBusy: false,
                 monthDays: [],
                 monthSummary: {},
+                histAtt: [],          /* 近两个月打卡汇总，AI 用来回答"上个月打了几次卡" */
+                histLoaded: false,
+                aiCalRecords: [],     /* 当前月 + 下个月的工作日历，专门给 AI 算放假（跨月也不瞎猜） */
+                aiCalLoaded: false,
                 attOpen: false,
 
                 calMonth: (function () {
@@ -98,7 +102,20 @@
 
                 nowTick: Date.now(),
 
-                askText: '', askOpen: false,
+                askText: '', askOpen: false, askLoading: false,
+
+                /* AI 对话框：aiMsgs = [{role:'user'|'ai', text, streaming}] */
+                aiOpen: false,
+                aiMsgs: [],
+                aiInput: '',
+                aiBusy: false,
+                aiLoaded: false,          // 历史是否已经从库里拉过
+                aiSamples: ['我这个月加了多少班', '请假要谁审批', '补卡怎么申请', '上班打卡在哪'],
+                aiSessOpen: false,   /* 是否展示历史会话列表 */
+                aiSessions: [],      /* 我的会话列表 */
+                aiCur: '',           /* 当前正在聊的 sessionId */
+                aiMem: [],           /* 长期记住的事，如"叫我牛大哥" */
+                aiPos: null,         /* 拖过之后的位置 {x, y}；null = 默认贴右下角 */
 
                 drawer: null,
             certDragOver: false,
@@ -367,6 +384,11 @@
             },
             weekHead: function () {
                 return ['一', '二', '三', '四', '五', '六', '日'];
+            },
+            /* 拖过就用绝对定位，没拖过还贴着右下角 */
+            aiPanelStyle: function () {
+                if (!this.aiPos) return {};
+                return { left: this.aiPos.x + 'px', top: this.aiPos.y + 'px', right: 'auto', bottom: 'auto' };
             },
             calMap: function () {
                 var map = {};
@@ -806,11 +828,14 @@
 
             /* ---------- 问一问 ---------- */
             askSamples: function () {
+                var s = 'stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none"';
                 return [
-                    { q: '我今天打卡了吗', go: 'attendance' },
-                    { q: '这个月加了多少班', go: 'apply' },
-                    { q: '我还有哪些申请在审批', go: 'apply' },
-                    { q: '我的部门和岗位', go: 'profile' }
+                    { icon: '<svg viewBox="0 0 24 24" ' + s + '><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',                      q: '我今天打卡了吗',           go: 'attendance' },
+                    { icon: '<svg viewBox="0 0 24 24" ' + s + '><path d="M12 2s4 5 4 9a4 4 0 0 1-8 0c0-2 1-3 2-4 0 2 1 3 2 3 0-3 0-5 0-8z"/></svg>',    q: '这个月加了多少班',       go: 'apply',  tab: 'overtime' },
+                    { icon: '<svg viewBox="0 0 24 24" ' + s + '><path d="M17.8 19.2L16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z"/></svg>', q: '我要出差',           go: 'apply',  tab: 'trip' },
+                    { icon: '<svg viewBox="0 0 24 24" ' + s + '><rect x="3" y="7" width="18" height="10" rx="2"/><path d="M8 11h8"/></svg>',             q: '帮我补卡',               go: 'apply',  tab: 'repair' },
+                    { icon: '<svg viewBox="0 0 24 24" ' + s + '><rect x="6" y="4" width="12" height="18" rx="2"/><path d="M9 4v2h6V4"/><path d="M9 12h6"/><path d="M9 16h4"/></svg>',  q: '我还有哪些申请在审批',   go: 'apply',  tab: 'overtime' },
+                    { icon: '<svg viewBox="0 0 24 24" ' + s + '><path d="M3 21h18"/><path d="M5 21V7l7-4 7 4v14"/><path d="M9 9h2M13 9h2M9 13h2M13 13h2"/></svg>',              q: '我的部门和岗位',         go: 'profile' }
                 ];
             },
             repairDateRange: function () {
@@ -1455,6 +1480,7 @@ if (!ghost || !cv) { done(); return; }
             askRun: function (q) {
                 this.askOpen = false;
                 this.askText = '';
+                if (q.go === 'apply' && q.tab) this.applyTab = q.tab;
                 this.go(q.go);
                 var answer = '';
                 if (q.go === 'attendance') {
@@ -1464,10 +1490,534 @@ if (!ghost || !cv) { done(); return; }
                 } else if (q.q.indexOf('审批') >= 0) {
                     var n = this.allApplies().filter(function (a) { return a.st.code === 'pending'; }).length;
                     answer = n ? (n + ' 条申请正在审批中') : '目前没有待审批的申请';
-                } else {
+                } else if (q.q.indexOf('部门') >= 0 || q.q.indexOf('岗位') >= 0) {
                     answer = (this.me.deptName || '未分配部门') + ' · ' + (this.me.postName || '未分配岗位');
+                } else if (q.q.indexOf('出差') >= 0) {
+                    answer = '已打开出差申请';
+                } else if (q.q.indexOf('补卡') >= 0) {
+                    answer = '已打开补卡申请';
+                } else {
+                    answer = '好的，正在为你跳转…';
                 }
                 this.toast(answer, 'ok');
+            },
+            askRunText: function () {
+                var text = (this.askText || '').trim();
+                if (!text) return;
+                this.askOpen = false;
+                var lower = text.toLowerCase();
+                var self = this;
+
+                // 1. 直接操作：不需要 AI，立即执行
+                var hintWords = ['哪里', '在哪', '在哪儿', '怎么', '如何', '哪找', '哪里找', '位置', '地方', '入口'];
+                var isHint = hintWords.some(function (w) { return lower.indexOf(w) >= 0; });
+
+                if (lower.indexOf('退出') >= 0 || lower.indexOf('登出') >= 0 || lower.indexOf('注销') >= 0) {
+                    if (!isHint) { this.logout(); return; }
+                }
+                if (lower.indexOf('消息') >= 0 || lower.indexOf('待办') >= 0) {
+                    if (!isHint) { this.openMessages(); return; }
+                }
+
+                // 2. 交给对话框：流式回答；不再塞 toast，也不自动跳页面
+                this.askLoading = false;
+                this.openAi(text);
+            },
+
+            /* 上下文就是钱：一行一个事实，能省的修饰全省，但数据一项不少 */
+            /* 上下文就是钱：一行一个事实，能省的修饰全省，但数据一项不少 */
+            _buildAiContext: function () {
+                var m = this.me || {};
+                var pad2 = function (x) { return x < 10 ? '0' + x : '' + x; };
+                var now = new Date();
+                var wd = ['日', '一', '二', '三', '四', '五', '六'][now.getDay()];
+                var todayStr = ymd(now);
+                var L = [];
+
+                /* 日历：只给特殊日建记录，普通周末得按星期兜底 */
+                var calByDate = {};
+                (this.aiCalRecords || []).forEach(function (r) { if (r && r.calendarDate) calByDate[String(r.calendarDate).slice(0, 10)] = r; });
+                (this.calRecords || []).forEach(function (r) { if (r && r.calendarDate) calByDate[String(r.calendarDate).slice(0, 10)] = r; });
+                var shiftMap = this.calShifts || {};
+                var todayRec = calByDate[todayStr];
+                var todayShift = shiftMap[todayStr];
+
+                /* 在途出差/请假：已通过且今天落在起止日之间，这时候催人打卡就是纯添乱 */
+                var onTrip = [], onLeave = [];
+                var today0 = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+                var applies = this.allApplies ? this.allApplies() : [];
+                applies.forEach(function (a) {
+                    if (!a || !a.st || a.st.code !== 'pass') return;
+                    if (a.type !== 'trip' && a.type !== 'leave') return;
+                    var r = a.raw || {};
+                    var s0 = toDate(r.startTime), e0 = toDate(r.endTime);
+                    if (!s0) return;
+                    if (!e0) e0 = s0;
+                    var sd = new Date(s0.getFullYear(), s0.getMonth(), s0.getDate());
+                    var ed = new Date(e0.getFullYear(), e0.getMonth(), e0.getDate());
+                    if (today0 < sd || today0 > ed) return;
+                    var txt = md(sd) + '~' + md(ed) + (r.destination ? ' ' + r.destination : '') +
+                        (r.leaveType ? ' ' + r.leaveType : '');
+                    (a.type === 'trip' ? onTrip : onLeave).push(txt);
+                });
+
+                /* 今天到底要不要打卡：休息/节假日/出差/请假都不该催 */
+                var offWhy = '';
+                if (todayRec) {
+                    var tp0 = Number(todayRec.type);
+                    if (tp0 === 0) offWhy = '休息日' + (todayRec.remark ? '(' + todayRec.remark + ')' : '');
+                    else if (tp0 === 2) offWhy = '节假日' + (todayRec.remark ? '(' + todayRec.remark + ')' : '');
+                } else if (todayShift && todayShift.rest) {
+                    offWhy = '排班休息';
+                } else if (!todayShift && !this.schedule && (now.getDay() === 0 || now.getDay() === 6)) {
+                    offWhy = '周末';
+                }
+                if (onTrip.length) offWhy = '出差中(' + onTrip.join('；') + ')，免打卡';
+                else if (onLeave.length) offWhy = '请假中(' + onLeave.join('；') + ')，免打卡';
+
+                L.push('【现在】' + todayStr + ' ' + pad2(now.getHours()) + ':' + pad2(now.getMinutes()) + ' 周' + wd);
+                L.push('【用户】' + (m.realName || m.username || '匿名') + '｜工号' + (m.empNo || '-') + '｜' +
+                    (m.deptName || '-') + '·' + (m.postName || '-') + '｜入职' + (m.formalDate || '-'));
+                if (this.aiMem && this.aiMem.length) {
+                    L.push('【关于我】' + this.aiMem.map(function (x) { return x.content; }).join('；'));
+                }
+
+                /* 班次与打卡窗口，非打卡时段不许说"快去打卡" */
+                var sch = this.schedule;
+                var slotTxt = '';
+                if (sch && sch.startTime && sch.endTime) {
+                    var slot = this.currentSlot;
+                    slotTxt = sch.startTime + '-' + sch.endTime + ' 午休' + (sch.lunchStart || '12:00') + '-' + (sch.lunchEnd || '13:30') +
+                        '｜' + (slot === 'closed' ? '现在不在打卡时段' : '现在可打卡(' +
+                            ({ IN1: '上午上班', OUT1: '午休下班', IN2: '下午上班', OUT2: '傍晚下班' }[slot] || '') + ')');
+                } else if (!offWhy) {
+                    slotTxt = '今天没有排班记录';
+                }
+                L.push('【今日班次】' + (offWhy ? offWhy : slotTxt));
+
+                var t = '未签到';
+                if (this.hasClockedIn) {
+                    t = '签到' + this.todayLogs[0].time;
+                    if (this.todayLogs.length > 1) t += '／签退' + this.todayLogs[this.todayLogs.length - 1].time;
+                } else if (offWhy) {
+                    t = '未打卡(' + offWhy + '，正常)';
+                }
+                L.push('【今日打卡】' + t);
+
+                var dwc = (this.monthDays || []).filter(function (d) { return d && d.workHours > 0; }).length;
+                L.push('【本月考勤】打卡' + (this.monthDays || []).length + '天/出勤' + dwc + '天/应出勤' +
+                    this.shouldDays + '天｜迟到' + this.lateCount + '次 早退' + this.earlyCount + '次｜日均' + this.avgHours + 'h');
+
+                var abn = (this.monthDays || []).filter(function (d) { return d && (d.lateMin > 0 || d.earlyMin > 0); })
+                    .sort(function (a, b) { return (a.day || 0) - (b.day || 0); }).slice(0, 8);
+                var det = [];
+                abn.forEach(function (d) {
+                    if (d.lateMin > 0) det.push(d.date + '迟到' + d.lateMin + '分');
+                    if (d.earlyMin > 0) det.push(d.date + '早退' + d.earlyMin + '分');
+                });
+                L.push('【本月异常】' + (det.length ? det.join('；') : '无'));
+
+                if (this.histAtt && this.histAtt.length) {
+                    L.push('【近两月】' + this.histAtt.map(function (h) {
+                        return String(h.label).replace(' 月', '月') + '打卡' + h.days + '天(迟' + h.late + '退' + h.early + ')';
+                    }).join('；'));
+                }
+
+                var pending = applies.filter(function (a) { return a.st.code === 'pending'; }).length;
+                var tripTxt = onTrip.length ? '出差中' + onTrip.join('；') : '未出差';
+                var leaveTxt = onLeave.length ? '请假中' + onLeave.join('；') : '未请假';
+                L.push('【在途】' + tripTxt + '｜' + leaveTxt + '｜加班' + (this.overtimeHoursText || '0') +
+                    'h｜待审批' + pending + '条｜未读' + (this.msgUnread || 0) + '条');
+
+                /* 申请明细：只给"待审批几条"会让它答不出"我通过几条、驳回几条" */
+                var TYPE_CN = { overtime: '加班', trip: '出差', leave: '请假', repair: '补卡', resignation: '离职' };
+                var ST_CN = { pass: '通过', pending: '待批', reject: '驳回', cancel: '撤回', other: '其他' };
+                var groups = {};
+                applies.forEach(function (a) {
+                    var g = groups[a.type] || (groups[a.type] = { n: 0, st: {}, items: [] });
+                    g.n++;
+                    g.st[a.st.code] = (g.st[a.st.code] || 0) + 1;
+                    var r = a.raw || {};
+                    var s0 = toDate(r.startTime), e0 = toDate(r.endTime);
+                    var when = s0 ? (md(s0) + (e0 && ymd(e0) !== ymd(s0) ? '~' + md(e0) : '')) : '';
+                    g.items.push({
+                        when: when,
+                        label: String(r.destination || r.title || '').slice(0, 10),
+                        st: a.st.text,
+                        id: r.id,
+                        rmb: r.reimburseStatus,
+                        at: a.at || 0
+                    });
+                });
+                var applyLines = [];
+                ['trip', 'leave', 'overtime', 'repair', 'resignation'].forEach(function (tp) {
+                    var g = groups[tp];
+                    if (!g) return;
+                    var stTxt = Object.keys(g.st).map(function (k) { return (ST_CN[k] || k) + g.st[k]; }).join('/');
+                    var items = g.items.sort(function (a, b) { return b.at - a.at; }).slice(0, 4).map(function (it) {
+                        var one = (it.when ? it.when + ' ' : '') + (it.label ? it.label + ' ' : '') + it.st;
+                        /* 出差带上单号和报销状态，不然它答不出"哪条能报销" */
+                        if (tp === 'trip' && it.id) one += ' #' + it.id + ' ' + (it.rmb || '未提交');
+                        return one;
+                    }).join('；');
+                    applyLines.push(TYPE_CN[tp] + g.n + '(' + stTxt + ')' + (items ? '：' + items : ''));
+                });
+                L.push('【我的申请】' + (applyLines.length ? applyLines.join('｜') : '无提交记录'));
+
+                var wkName = ['日', '一', '二', '三', '四', '五', '六'];
+                var restList = [], adjustList = [];
+                for (var k = 0; k < 21; k++) {
+                    var dd = new Date(now.getFullYear(), now.getMonth(), now.getDate() + k);
+                    var key = ymd(dd);
+                    var rec = calByDate[key];
+                    var sr = shiftMap[key];
+                    var tp;
+                    if (rec) tp = Number(rec.type);
+                    else if (sr && sr.rest) tp = 0;
+                    else if (sr && sr.startTime) tp = 1;
+                    else tp = (dd.getDay() === 0 || dd.getDay() === 6) ? 0 : 1;
+                    var tag = md(dd) + '周' + wkName[dd.getDay()];
+                    if (tp === 2) restList.push(tag + '(' + (rec && rec.remark ? rec.remark : '节假日') + ')');
+                    else if (tp === 0) restList.push(tag);
+                    else if (tp === 3) adjustList.push(tag);
+                }
+                L.push('【未来三周休息】' + (restList.length ? restList.slice(0, 10).join('、') : '无') +
+                    (adjustList.length ? '｜调休上班：' + adjustList.join('、') : ''));
+
+                L.push('【当前页】' + this.page);
+                L.push('【页面】左竖栏(屏幕最左，自上而下)：工作台/我的申请/我的考勤/组织架构/我的资料/消息中心(信封+红点)；' +
+                    '顶部=问候+搜索框；工作台=今日打卡卡片(中间大圆按钮"上班打卡/下班打卡")+考勤与排班；' +
+                    '我的申请=tab 切 加班/请假/出差/补卡/离职，右上角新建，已通过的出差行右侧有「报销」按钮；' +
+                    '请假详情里病假可传「医院诊断证明」(审批中可随时补传不影响审批，驳回后入口关闭，要重新提交一条)；我的考勤=月度明细+迟到早退统计；' +
+                    '消息中心=点信封后右侧滑出抽屉，公告也在这里。禁止臆造"底部导航""右上角菜单"，结构里没写的就说描述不了');
+                L.push('【可用】home/attendance/apply(overtime|leave|trip|repair|resignation)/profile/org/messages');
+                return L.join('\n');
+            },
+            /* 只把回答显示在对话框里。之前会根据回答里出现的「考勤/申请」等词强行 go 到别的页面，
+               所以问一句「你好」也会乱跳，这段逻辑已经删掉 */
+            _showAiReply: function (reply) {
+                this.openAiPanel();
+                this.aiMsgs.push({ role: 'ai', text: reply, streaming: false });
+                this.scrollAi();
+            },
+
+            _askFallback: function (text, lower, isHint) {
+                var go = null, answer = '';
+                if (lower.indexOf('首页') >= 0 || lower.indexOf('主页') >= 0) {
+                    go = 'home'; answer = '已回到首页';
+                } else if (lower.indexOf('组织') >= 0 || lower.indexOf('架构') >= 0 || lower.indexOf('团队') >= 0) {
+                    go = 'org'; answer = '已打开组织架构';
+                } else if (lower.indexOf('打卡') >= 0 || lower.indexOf('考勤') >= 0 || lower.indexOf('签到') >= 0 || lower.indexOf('上班') >= 0) {
+                    go = 'attendance';
+                    answer = this.hasClockedIn ? ('今天 ' + this.todayLogs[0].time + ' 已签到') : '今天还没签到，现在就可以打';
+                } else if (lower.indexOf('补卡') >= 0 || lower.indexOf('漏打卡') >= 0) {
+                    this.applyTab = 'repair'; go = 'apply'; answer = '已打开补卡申请';
+                } else if (lower.indexOf('加班') >= 0) {
+                    this.applyTab = 'overtime'; go = 'apply';
+                    answer = '本月加班 ' + (this.overtimeHoursText || '0') + ' 小时';
+                } else if (lower.indexOf('请假') >= 0) {
+                    this.applyTab = 'leave'; go = 'apply'; answer = '已打开请假申请';
+                } else if (lower.indexOf('出差') >= 0) {
+                    this.applyTab = 'trip'; go = 'apply'; answer = '已打开出差申请';
+                } else if (lower.indexOf('离职') >= 0 || lower.indexOf('辞职') >= 0) {
+                    this.applyTab = 'resignation'; go = 'apply'; answer = '已打开离职申请';
+                } else if (lower.indexOf('申请') >= 0 || lower.indexOf('审批') >= 0) {
+                    this.applyTab = 'overtime'; go = 'apply';
+                    var n = this.allApplies().filter(function (a) { return a.st.code === 'pending'; }).length;
+                    answer = n ? (n + ' 条申请正在审批中') : '目前没有待审批的申请';
+                } else if (lower.indexOf('个人') >= 0 || lower.indexOf('部门') >= 0 || lower.indexOf('岗位') >= 0 || lower.indexOf('资料') >= 0 || lower.indexOf('我是谁') >= 0) {
+                    go = 'profile';
+                    answer = (this.me.deptName || '未分配部门') + ' · ' + (this.me.postName || '未分配岗位');
+                } else if (lower.indexOf('日历') >= 0 || lower.indexOf('假日') >= 0 || lower.indexOf('放假') >= 0 || lower.indexOf('排班') >= 0 || lower.indexOf('休息') >= 0) {
+                    go = 'attendance'; answer = '已打开考勤日历';
+                } else {
+                    this.toast('没太听懂，试试：打卡、加班、请假、出差、补卡…', 'err');
+                    return;
+                }
+                this.askText = '';
+                if (go) this.go(go);
+                if (answer) this.toast(answer, 'ok');
+            },
+
+            /* ---------- AI 对话框 ---------- */
+            openAiPanel: function () {
+                this.aiOpen = true;
+                this.aiCur = API.aiSessionId(false);
+                this.loadAiMemory();
+                this.scrollAi();
+            },
+
+            /* 按住标题栏拖动浮窗：只是位置变了，不影响里面任何交互 */
+            aiDragStart: function (e) {
+                if (e.button !== 0) return;
+                var panel = e.currentTarget.parentNode;             // .ai-panel
+                var rect = panel.getBoundingClientRect();
+                var self = this;
+                var dx = e.clientX - rect.left;
+                var dy = e.clientY - rect.top;
+                var w = rect.width, h = rect.height;
+
+                function move(ev) {
+                    var x = ev.clientX - dx;
+                    var y = ev.clientY - dy;
+                    /* 至少留 80px 在屏幕里，别拖出去抓不回来 */
+                    x = Math.min(Math.max(x, 80 - w), window.innerWidth - 80);
+                    y = Math.min(Math.max(y, 0), window.innerHeight - 40);
+                    self.aiPos = { x: Math.round(x), y: Math.round(y) };
+                }
+                function up() {
+                    document.removeEventListener('mousemove', move);
+                    document.removeEventListener('mouseup', up);
+                    document.body.classList.remove('ai-dragging');
+                }
+                document.body.classList.add('ai-dragging');
+                document.addEventListener('mousemove', move);
+                document.addEventListener('mouseup', up);
+            },
+
+            /* 长期记忆：进对话框前拉一次，之后每次问答都能带上 */
+            loadAiMemory: function () {
+                var self = this;
+                if (!API.aiMemory) return;
+                API.aiMemory().then(function (l) { self.aiMem = l || []; }).catch(function () { });
+            },
+
+            /* ---------- 历史会话 ---------- */
+            toggleAiHistory: function () {
+                this.aiSessOpen = !this.aiSessOpen;
+                if (this.aiSessOpen) this.loadSessions();
+                else this.scrollAi();
+            },
+
+            loadSessions: function () {
+                var self = this;
+                this.aiCur = API.aiSessionId(false);
+                API.aiSessions(20).then(function (l) {
+                    /* 后端给的是 2026-12-14T16:01:40，列表里只留"12-14 16:01" */
+                    self.aiSessions = (l || []).map(function (s) {
+                        var tm = String(s.lastTime || '').replace('T', ' ');
+                        s.showTime = tm.length >= 16 ? tm.slice(5, 16) : tm;
+                        return s;
+                    });
+                }).catch(function () { self.aiSessions = []; });
+            },
+
+            /* 切到某段历史对话：换 sessionId，再把那段消息捞回来 */
+            switchSession: function (s) {
+                if (!s || !s.sessionId) return;
+                if (s.sessionId === this.aiCur) { this.aiSessOpen = false; return; }
+                API.aiUseSession(s.sessionId);
+                this.aiCur = s.sessionId;
+                this.aiMsgs = [];
+                this.aiLoaded = false;
+                this.aiSessOpen = false;
+                this.loadAiHistory();
+            },
+
+            delSession: function (s) {
+                var self = this;
+                if (!s || !s.sessionId) return;
+                if (!window.confirm('删掉这段对话？删了就找不回来了')) return;
+                API.aiDeleteSession(s.sessionId).then(function () {
+                    self.aiSessions = self.aiSessions.filter(function (x) { return x.sessionId !== s.sessionId; });
+                    if (s.sessionId === self.aiCur) {
+                        self.clearAi();
+                        self.aiCur = API.aiSessionId(false);
+                    }
+                }).catch(function () { self.toast('删除失败，待会儿再试', 'warn'); });
+            },
+
+            /* 从搜索框或示例跳进来时，直接把问题发出去 */
+            openAi: function (q) {
+                this.aiOpen = true;
+                this.loadAiMemory();
+                if (!(this.calRecords && this.calRecords.length) && this.loadCalendar) {
+                    try { this.loadCalendar(); } catch (e) { /* 日历拿不到不影响问答 */ }
+                }
+                if (q) { this.sendAi(q); return; }
+                this.loadAiHistory();
+                this.scrollAi();
+            },
+
+            /* 从会话表里把这段对话捞回来，刷新页面也不丢 */
+            loadAiHistory: function () {
+                var self = this;
+                if (this.aiLoaded || this.aiMsgs.length) { this.aiLoaded = true; return; }
+                this.aiLoaded = true;
+                API.aiHistory().then(function (rows) {
+                    if (!rows || !rows.length) return;
+                    self.aiMsgs = rows.map(function (r) {
+                        return { role: r.role === 'user' ? 'user' : 'ai', text: r.text, streaming: false };
+                    });
+                    self.scrollAi();
+                }).catch(function () { /* 拉不到就算了，不影响新对话 */ });
+            },
+
+            /* 新对话 = 换一个 sessionId，旧的那段仍留在库里 */
+            clearAi: function () {
+                this.aiMsgs = [];
+                this.aiInput = '';
+                this.aiLoaded = true;
+                if (API.aiSessionId) API.aiSessionId(true);
+                this.aiCur = API.aiSessionId(false);
+                this.aiSessOpen = false;
+            },
+
+            /* 每次追加内容都把滚动条压到底，不然流式输出会跑到看不见的地方 */
+            scrollAi: function () {
+                var self = this;
+                this.$nextTick(function () {
+                    var el = self.$refs.aiBody;
+                    if (el) el.scrollTop = el.scrollHeight;
+                });
+            },
+
+            sendAi: function (text) {
+                var self = this;
+                var q = String((text === undefined || text === null) ? this.aiInput : text).trim();
+                if (!q || this.aiBusy) return;
+
+                this.aiInput = '';
+                this.aiMsgs.push({ role: 'user', text: q });
+                var idx = this.aiMsgs.length;                       // 助手那条消息的下标
+                this.aiMsgs.push({ role: 'ai', text: '', streaming: true });
+                this.aiBusy = true;
+                this.scrollAi();
+
+                function finish(errText) {
+                    var m = self.aiMsgs[idx];
+                    if (m) {
+                        m.streaming = false;
+                        if (!m.text && errText) m.text = errText;
+                    }
+                    self.aiBusy = false;
+                    self.scrollAi();
+                }
+
+                var raw = "";            // 模型原文（可能带 [[ACTION:...]] 指令）
+                var acted = false;       // 动作只执行一次
+
+                API.aiStream(q, this._buildAiContext(), {
+                    onDelta: function (piece) {
+                        var m = self.aiMsgs[idx];
+                        if (!m) return;
+                        raw += piece;
+                        var clean = self._stripAction(raw);
+                        if (clean) m.text = clean;                   // 别用空值冲掉兜底提示
+                        self.scrollAi();
+                        if (!acted) {
+                            var act = self._extractAction(raw);
+                            if (act) { acted = true; self._runAiAction(act); }
+                        }
+                    },
+                    onError: function () {
+                        finish(self._localAnswer(q.toLowerCase()) || '我这边暂时没连上模型，试着问「打卡、加班、请假」。');
+                    },
+                    onDone: function () { finish(); }
+                }).catch(function () {
+                    finish(self._localAnswer(q.toLowerCase()) || '网络或模型出了点问题，稍后再试。');
+                });
+            },
+
+            /* 把回答里的动作指令剥掉，只留给人看的话 */
+            _stripAction: function (raw) {
+                return String(raw || '')
+                    .replace(/\[\[ACTION:[\s\S]*?\]\]/g, '')
+                    .replace(/\[\[ACTION:[\s\S]*$/, '')      // 还没吐完的标记也先藏住
+                    .replace(/\s+$/, '');
+            },
+
+            /* 取最后一个动作指令并解析 */
+            _extractAction: function (raw) {
+                var re = /\[\[ACTION:([\s\S]*?)\]\]/g, m, last = null;
+                var s = String(raw || '');
+                while ((m = re.exec(s)) !== null) last = m[1];
+                if (!last) return null;
+                try { return JSON.parse(last); } catch (e) { return null; }
+            },
+
+            /* 真正执行：跳页 / 打开申请抽屉 + 预填表单。提交仍然要用户自己点 */
+            _runAiAction: function (a) {
+                if (!a) return;
+                var names = { overtime: '加班', leave: '请假', trip: '出差', repair: '补卡', resignation: '离职' };
+                var pages = { home: '首页', attendance: '考勤', apply: '申请中心', profile: '个人信息', org: '组织架构', messages: '消息中心' };
+                /* 带 reimburse 时 tab 只是"切到出差列表"，不能再当新建表单打开 */
+                var type = a.reimburse ? null : (a.create || a.tab);
+                var note = '';
+
+                if (a.go === 'messages') {
+                    this.openMessages();                      // 消息中心是抽屉，不是路由页面
+                } else if (a.go) {
+                    this.go(a.go);
+                }
+
+                /* 记住偏好：模型吐出 remember 就落库，下次问答靠上下文带回来 */
+                if (a.remember) {
+                    var self0 = this;
+                    API.aiRemember(a.remember).then(function () { self0.loadAiMemory(); })
+                        .catch(function () { self0.toast('没记住，待会儿再说一次', 'warn'); });
+                }
+
+                if (type && names[type]) {
+                    this.applyTab = type;
+                    this.openCreate(type);                    // 抽屉打开并初始化表单
+                    var f = this.form, p = a.prefill || {};
+                    Object.keys(p).forEach(function (k) {
+                        if (p[k] !== undefined && p[k] !== null && p[k] !== '') f[k] = p[k];
+                    });
+                    note = '已帮你打开' + names[type] + '表单' + (Object.keys(p).length ? '并填好了内容' : '') + '，确认后点提交。';
+                } else if (a.go && pages[a.go]) {
+                    note = '已帮你打开' + pages[a.go] + '页面。';
+                }
+
+                /* 报销：只有审批通过的出差能报，其余交给 openReimburse 里的校验兜底 */
+                if (a.reimburse) {
+                    var want = String(a.reimburse === true ? 'auto' : a.reimburse).trim();
+                    var pool = [];
+                    (this.trip || []).forEach(function (r) {
+                        var stc = statusOf(r.auditStatus);
+                        if (stc.code !== 'pass') return;
+                        pool.push({ raw: r, st: stc });
+                    });
+                    var hit = null;
+                    if (want && want !== 'auto') {
+                        /* 点名了某一单就只认它，不能拿别的单子顶包 */
+                        hit = pool.filter(function (x) { return String(x.raw.id) === want; })[0] || null;
+                        if (!hit) {
+                            note = '这笔出差不是已通过状态，报不了；只有审批通过的出差能报销。';
+                            this.toast(note, 'warn');
+                        }
+                    } else {
+                        var selfR = this;
+                        hit = pool.filter(function (x) { return selfR.canReimburse(x); })[0] || null;
+                    }
+                    if (hit) {
+                        this.applyTab = 'trip';
+                        this.openReimburse(hit);
+                        note = '已帮你打开「出差报销」表单，关联 ' + (hit.raw.destination || '这次出差') +
+                            '，填实际费用、传发票，确认后提交。';
+                    } else {
+                        note = '暂时没有可报销的出差：得先有审批通过的出差单。';
+                    }
+                }
+
+                /* 模型有时只吐动作、不说人话，这里补一句，别留个空气泡 */
+                var last = this.aiMsgs[this.aiMsgs.length - 1];
+                if (last && last.role === 'ai' && !String(last.text || '').trim()) last.text = note;
+                if (note) this.toast(note, 'ok');
+                /* 对话框不自动关：抽屉层级比它高，本来就不会挡着，用户要能看见回答 */
+            },
+
+            /* 本地兜底：模型不可用时也能答一句，只认关键词，不乱猜 */
+            _localAnswer: function (lower) {
+                if (lower.indexOf('加班') >= 0) return '本月加班 ' + (this.overtimeHoursText || '0') + ' 小时。';
+                if (lower.indexOf('打卡') >= 0 || lower.indexOf('签到') >= 0) {
+                    return this.hasClockedIn ? ('今天 ' + this.todayLogs[0].time + ' 已签到。') : '今天还没签到，去考勤页打一下。';
+                }
+                if (lower.indexOf('补卡') >= 0 || lower.indexOf('漏打卡') >= 0) return '补卡去「申请中心 → 补卡」，选日期和时段。';
+                if (lower.indexOf('请假') >= 0) return '请假去「申请中心 → 请假」，填假别和时间，提交后走审批。';
+                if (lower.indexOf('出差') >= 0) return '出差去「申请中心 → 出差」，填行程和天数。';
+                return '';
             },
 
             /* ---------- 启动 ---------- */
@@ -1515,6 +2065,7 @@ if (!ghost || !cv) { done(); return; }
                 this.loadOrg();
                 this.loadApplies();
                 this.loadAttendance();
+                this.loadAiMemory();
                 this.loadCalendar();
                 this.loadMessages();
                 this.loadNoticeCache();
@@ -1522,9 +2073,12 @@ if (!ghost || !cv) { done(); return; }
                 this.connectSSE();
 
                 var self = this;
-                /* 兜底：后端重启等原因导致 SSE 断开时，切回本页会重新对一次日历，避免看到旧数据 */
                 document.addEventListener('visibilitychange', function () {
                     if (!document.hidden && self.page === 'attendance') self.loadCalendar();
+                });
+                document.addEventListener('click', function (e) {
+                    var w = e.target.closest('.ask-wrap');
+                    if (!w && self.askOpen) self.askOpen = false;
                 });
                 /* 兜底：停留在考勤页时每 30 秒静默对一次，SSE 万一没到也不会一直看旧数据 */
                 setInterval(function () {
@@ -1649,6 +2203,8 @@ if (!ghost || !cv) { done(); return; }
                 var end = ymd(now);
 
                 API.attendanceToday(this.userId).then(function (d) { self.todayAtt = d; }).catch(function () { });
+                this.loadHistAtt();
+                this.loadAiCalendar();
                 API.attendanceSchedule(this.userId).then(function (s) { self.schedule = s; }).catch(function () { self.schedule = null; });
 
                 API.clockList(this.userId, ymd(now)).then(function (list) {
@@ -1691,6 +2247,45 @@ if (!ghost || !cv) { done(); return; }
                         };
                     }).sort(function (a, b) { return b.date.localeCompare(a.date); });
                 }).catch(function () { self.monthDays = []; });
+            },
+
+            /* 近两个月考勤：问"上个月打了几次卡"时不用再甩"去页面看" */
+            loadHistAtt: function () {
+                var self = this;
+                if (this.histLoaded) return;
+                this.histLoaded = true;
+                var now = new Date();
+                [1, 2].forEach(function (k) {
+                    var s = new Date(now.getFullYear(), now.getMonth() - k, 1);
+                    var e = new Date(now.getFullYear(), now.getMonth() - k + 1, 0);
+                    var label = s.getFullYear() + '-' + (s.getMonth() + 1) + ' 月';
+                    API.attendanceRange(self.userId, ymd(s), ymd(e)).then(function (list) {
+                        var arr = list || [];
+                        var clocked = arr.filter(function (a) { return num(a.workHours) > 0; }).length;
+                        var late = arr.filter(function (a) { return num(a.lateMinutes) > 0; }).length;
+                        var early = arr.filter(function (a) { return num(a.earlyMinutes) > 0; }).length;
+                        self.histAtt.push({ label: label, days: clocked, late: late, early: early });
+                        /* 按月份从新到旧排 */
+                        self.histAtt.sort(function (a, b) { return a.label < b.label ? 1 : -1; });
+                    }).catch(function () { });
+                });
+            },
+
+            /* 当前月和下个月的工作日历：AI 判断"下次哪天放假"要跨月看，日历页只加载当前月不够用 */
+            loadAiCalendar: function () {
+                var self = this;
+                if (this.aiCalLoaded) return;
+                this.aiCalLoaded = true;
+                var now = new Date();
+                [0, 1].forEach(function (k) {
+                    var d = new Date(now.getFullYear(), now.getMonth() + k, 1);
+                    var ym = d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2);
+                    API.workCalendarMonth(ym).then(function (list) {
+                        (list || []).forEach(function (r) {
+                            if (r && r.calendarDate) self.aiCalRecords.push(r);
+                        });
+                    }).catch(function () { });
+                });
             },
 
             pickDay: function (c) {
@@ -2147,7 +2742,9 @@ if (!ghost || !cv) { done(); return; }
                     state: 'done',
                     note: ''
                 };
-                var canUploadCert = this.applyTab === 'leave' && raw.leaveType === '病假';
+                /* 病假才要诊断证明；单子被驳回或撤回后就别再给上传入口，要重提新单 */
+                var canUploadCert = this.applyTab === 'leave' && raw.leaveType === '病假' &&
+                    (st.code === 'pending' || st.code === 'pass');
                 this.drawer = {
                     type: 'detail',
                     title: row.title,
@@ -2261,6 +2858,22 @@ if (!ghost || !cv) { done(); return; }
             onTripTimeChange: function () {
                 this._recalcDays();
             },
+            pickLeaveCert: function () {
+                if (this.$refs.leaveCertInput) this.$refs.leaveCertInput.click();
+            },
+            onLeaveCertDrop: function (evt) {
+                var f = evt.dataTransfer && evt.dataTransfer.files && evt.dataTransfer.files[0];
+                if (!f) return;
+                this._readLeaveCert(f);
+            },
+            _readLeaveCert: function (file) {
+                var self = this;
+                if (!/^image\//.test(file.type)) { self.toast('请上传图片格式文件', 'err'); return; }
+                if (file.size > 5 * 1024 * 1024) { self.toast('图片不能超过 5MB', 'err'); return; }
+                var reader = new FileReader();
+                reader.onload = function (e) { self.form.medicalCertUrl = e.target.result; };
+                reader.readAsDataURL(file);
+            },
             onMedicalCertUpload: function (evt) {
                 var self = this;
                 var file = evt.target.files && evt.target.files[0];
@@ -2317,6 +2930,15 @@ if (!ghost || !cv) { done(); return; }
                 if (t === '' || t === null || t === undefined) return t;
                 if (String(t).indexOf('.') === -1) return t + '.00';
                 return t;
+            },
+            /* 报销按钮规则：没提过 / 未提交 / 被驳回 → 能报；审批中、已报销 → 藏起来，免得重复提交 */
+            canReimburse: function (row) {
+                var r = (row && row.raw) ? row.raw : (row || {});
+                var rs = String(r.reimburseStatus || '');
+                if (rs === '') return true;
+                if (rs.indexOf('未') === 0) return true;
+                if (rs.indexOf('驳回') >= 0) return true;
+                return false;
             },
             openReimburse: function (row) {
                 var raw = row.raw || row;
@@ -3217,6 +3839,20 @@ if (!ghost || !cv) { done(); return; }
 
         mounted: function () {
             this.boot();
+            var self = this;
+            /* Esc 关掉对话框：鼠标拖远了也有一键关 */
+            document.addEventListener('keydown', function (e) {
+                if (e.key === 'Escape' && self.aiOpen) {
+                    self.aiOpen = false;
+                }
+            });
+            /* 窗口变小了别把浮窗留在屏幕外 */
+            window.addEventListener('resize', function () {
+                if (!self.aiPos) return;
+                var x = Math.min(self.aiPos.x, window.innerWidth - 80);
+                var y = Math.min(self.aiPos.y, window.innerHeight - 40);
+                if (x !== self.aiPos.x || y !== self.aiPos.y) self.aiPos = { x: Math.max(x, 0), y: Math.max(y, 0) };
+            });
         }
     });
 

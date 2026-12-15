@@ -1,13 +1,13 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="zh-CN">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>HRM · 员工门户</title>
-    <link rel="stylesheet" href="/css/portal.css?v=20261212b2">
+    <link rel="stylesheet" href="/css/portal.css?v=20261214v">
     <script src="/vendor/vue.global.prod.js"></script>
     <script src="/vendor/axios.min.js"></script>
-    <script src="/js/api.js?v=20261212b2"></script>
+    <script src="/js/api.js?v=20261214v"></script>
 </head>
 <body>
 <div id="app" v-cloak class="introing">
@@ -95,16 +95,20 @@
                 <div class="hero-right">
                     <div class="ask-wrap">
                         <div class="ask">
+                            <svg class="ask-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"></circle><path d="M21 21l-4.35-4.35"></path></svg>
                             <input v-model="askText" placeholder="问点什么，比如：我这个月加了多少班"
-                                   @focus="askOpen = true" @blur="closeAskLater">
-                            <kbd>⏎</kbd>
+                                   @focus="askOpen = true"
+                                   @keydown.enter.prevent="askRunText">
+                            <svg v-if="askLoading" class="ask-spinner" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg>
+                            <kbd v-else>⏎</kbd>
                         </div>
                         <transition name="fade">
                             <div class="ask-pop" v-if="askOpen">
                                 <div class="cap">试试这样问</div>
                                 <button v-for="q in askSamples" :key="q.q"
                                         @mousedown.prevent="askRun(q)">
-                                    <i>›</i>{{ q.q }}
+                                    <span class="q-icon" v-html="q.icon"></span>
+                                    <span class="q-text">{{ q.q }}</span>
                                 </button>
                             </div>
                         </transition>
@@ -371,7 +375,7 @@
                             <th>时间</th>
                             <th>{{ applyTab === 'overtime' ? '时长' : (applyTab === 'trip' ? '天数' : (applyTab === 'leave' ? '请假天数' : (applyTab === 'resignation' ? '离职类型' : (applyTab === 'repair' ? '补卡类型' : '—')))) }}</th>
                             <th>状态</th>
-                            <th style="width:150px">操作</th>
+                            <th style="width:170px">操作</th>
                         </tr>
                         </thead>
                         <tbody>
@@ -384,21 +388,16 @@
                             <td class="num">{{ row.metric }}</td>
                             <td><span class="pill" :class="row.tone">{{ row.status }}</span></td>
                             <td>
-                                <button class="pill ghost" @click="openDetail(row)">详情</button>
-                                <button class="pill" v-if="row.reeditable"
-                                        style="margin-left:6px" @click="openReedit(row)">编辑</button>
-                                <button class="pill" v-if="row.cancelable && applyTab === 'overtime'"
-                                        style="margin-left:6px" @click="cancelOvertime(row)">撤回</button>
-                                <button class="pill" v-if="row.cancelable && applyTab === 'trip'"
-                                        style="margin-left:6px" @click="cancelTrip(row)">撤回</button>
-                                <button class="pill solid" v-if="applyTab === 'trip' && row.st && (row.st.code === 'pass' || row.st.code === 'done')"
-                                        style="margin-left:6px;background:#1565C0;color:#fff" @click="openReimburse(row)">报销</button>
-                                <button class="pill" v-if="row.cancelable && applyTab === 'leave'"
-                                        style="margin-left:6px" @click="cancelLeave(row)">撤回</button>
-                                <button class="pill" v-if="row.cancelable && applyTab === 'resignation'"
-                                        style="margin-left:6px" @click="cancelResignation(row)">撤回</button>
-                                <button class="pill" v-if="row.cancelable && applyTab === 'repair'"
-                                        style="margin-left:6px" @click="cancelRepair(row)">撤回</button>
+                                <div class="row-actions">
+                                    <button class="pill ghost" @click="openDetail(row)">详情</button>
+                                    <button class="pill amber" v-if="row.reeditable" @click="openReedit(row)">编辑</button>
+                                    <button class="pill red" v-if="row.cancelable && applyTab === 'overtime'" @click="cancelOvertime(row)">撤回</button>
+                                    <button class="pill red" v-if="row.cancelable && applyTab === 'trip'" @click="cancelTrip(row)">撤回</button>
+                                    <button class="pill solid" v-if="applyTab === 'trip' && row.st && (row.st.code === 'pass' || row.st.code === 'done') && canReimburse(row)" @click="openReimburse(row)">报销</button>
+                                    <button class="pill red" v-if="row.cancelable && applyTab === 'leave'" @click="cancelLeave(row)">撤回</button>
+                                    <button class="pill red" v-if="row.cancelable && applyTab === 'resignation'" @click="cancelResignation(row)">撤回</button>
+                                    <button class="pill red" v-if="row.cancelable && applyTab === 'repair'" @click="cancelRepair(row)">撤回</button>
+                                </div>
                             </td>
                         </tr>
                         </tbody>
@@ -906,12 +905,31 @@
                                 </select>
                             </div>
                             <div class="field" v-if="form.leaveType === '病假'">
-                                <label>医院诊断证明 <span style="color:#999;font-weight:normal;font-size:12px">（可选，事后可补传）</span></label>
-                                <div style="display:flex;align-items:center;gap:10px;">
-                                    <input type="file" accept="image/*" @change="onMedicalCertUpload" style="flex:1">
-                                    <img v-if="form.medicalCertUrl" :src="form.medicalCertUrl" style="width:60px;height:60px;object-fit:cover;border-radius:6px;border:1px solid #eee">
+                                <label>医院诊断证明 <span style="color:#A9A9A2;font-weight:400;font-size:11px">可选，事后也能补传</span></label>
+                                <div class="cert-up-preview" v-if="form.medicalCertUrl">
+                                    <img :src="form.medicalCertUrl" @click="previewCert(form.medicalCertUrl)" title="点击查看大图">
+                                    <div class="cert-up-meta">
+                                        <b>诊断证明图片</b>
+                                        <small>提交时一起带上；审批中还能补传</small>
+                                        <div class="cert-up-ops">
+                                            <button type="button" class="cert-up-link" @click="pickLeaveCert">重新选择</button>
+                                            <button type="button" class="cert-up-link danger" @click="form.medicalCertUrl = ''">移除</button>
+                                        </div>
+                                    </div>
                                 </div>
-                                <div style="font-size:12px;color:#999;margin-top:4px">仅支持图片格式，大小不超过 5MB</div>
+                                <div class="cert-up-drop" v-else
+                                     :class="{ 'is-over': certDragOver }"
+                                     @click="pickLeaveCert"
+                                     @dragover.prevent="certDragOver = true"
+                                     @dragleave.prevent="certDragOver = false"
+                                     @drop.prevent="onLeaveCertDrop">
+                                    <span class="cert-up-icon">＋</span>
+                                    <div>
+                                        <b>点击选择图片，或直接拖进来</b>
+                                        <small>JPG / PNG，单张不超过 5MB · 也可以先提交，事后在详情里补传</small>
+                                    </div>
+                                </div>
+                                <input ref="leaveCertInput" type="file" accept="image/*" style="display:none" @change="onMedicalCertUpload">
                             </div>
                             <div class="field">
                                 <label>请假天数</label>
@@ -1076,7 +1094,57 @@
         </aside>
     </transition>
 
-    <!-- ==================== 登录入场 ==================== -->
+    <!-- ==================== AI 助手对话框 ==================== -->
+<!-- 右下角悬浮按钮：点开就是对话框；在首页搜索框里提问也会自动开这个框 -->
+<button class="ai-fab" v-if="!aiOpen" @click="openAi()" title="问 AI 助手">
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M21 11.5a8.4 8.4 0 0 1-9 8.4 9.6 9.6 0 0 1-3.3-.6L3 21l1.7-4.7A8.4 8.4 0 0 1 12 3.1a8.4 8.4 0 0 1 9 8.4z"/>
+  </svg>
+</button>
+
+<div class="ai-panel" v-if="aiOpen" :style="aiPanelStyle">
+  <div class="ai-head" @mousedown="aiDragStart($event)" title="按住这里可以拖动，双击回到右下角" @dblclick="aiPos = null">
+    <div class="ai-title"><i class="ai-spark"></i>HR 助手</div>
+    <div class="ai-head-btns" @mousedown.stop>
+      <button @click="toggleAiHistory()" :class="{ on: aiSessOpen }" title="历史对话">历史</button>
+      <button @click="clearAi()" title="新对话">新对话</button>
+      <button @click="aiOpen = false" title="关闭（Esc 也能关）">×</button>
+    </div>
+  </div>
+
+  <!-- 历史会话：每段对话一行，点进去接着聊 -->
+  <div class="ai-sess" v-if="aiSessOpen">
+    <div class="ai-sess-bar">
+      <span>历史对话</span>
+      <button @click="aiSessOpen = false">返回聊天</button>
+    </div>
+    <div class="ai-sess-empty" v-if="!aiSessions.length">还没有历史对话，问一句就有了</div>
+    <div class="ai-sess-item" :class="{ on: s.sessionId === aiCur }" v-for="s in aiSessions" :key="s.sessionId">
+      <div class="ai-sess-main" @click="switchSession(s)">
+        <p>{{ s.title }}</p>
+        <span>{{ s.showTime }} · {{ s.msgCount }} 条</span>
+      </div>
+      <button class="ai-sess-del" @click.stop="delSession(s)" title="删除这段对话">×</button>
+    </div>
+  </div>
+
+  <div class="ai-body" ref="aiBody" v-show="!aiSessOpen">
+    <div class="ai-empty" v-if="!aiMsgs.length">
+      <p>考勤、申请、流程、页面在哪，都可以问。</p>
+      <button v-for="q in aiSamples" :key="q" @click="sendAi(q)">{{ q }}</button>
+    </div>
+    <div class="ai-msg" :class="m.role" v-for="(m, i) in aiMsgs" :key="i">
+      <div class="ai-bubble">{{ m.text }}<span class="ai-caret" v-if="m.streaming"></span></div>
+    </div>
+  </div>
+
+  <div class="ai-foot">
+    <input v-model="aiInput" :disabled="aiBusy" placeholder="说点什么…" @keydown.enter.prevent="sendAi()">
+    <button class="ai-send" :disabled="aiBusy || !aiInput.trim()" @click="sendAi()">发送</button>
+  </div>
+</div>
+
+<!-- ==================== 登录入场 ==================== -->
     <!-- 遮罩常驻：从第一帧就盖住页面，不再等头像解码后才出现；
          头像也不再单独做一个飞行元素，直接用真头像自己飞，彻底没有交接 -->
     <div class="intro" :class="{ ready: introReady, leaving: introLeaving }">
@@ -1122,6 +1190,6 @@
     </div>
 </div>
 
-<script src="/js/app.js?v=20261212b2"></script>
+<script src="/js/app.js?v=20261214v"></script>
 </body>
 </html>

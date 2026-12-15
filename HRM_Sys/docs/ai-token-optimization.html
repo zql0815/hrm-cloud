@@ -1,0 +1,70 @@
+<html style="margin:0;padding:0;">
+<div style="background-color:transparent;box-sizing:border-box;font-family:'PingFang SC','Segoe UI',Arial,sans-serif;color:#1A1B1C;padding:4px 2px;">
+
+  <div style="font-size:16px;font-weight:600;margin:0 0 4px;">AI 助手单次问答 token 账本</div>
+  <div style="font-size:12px;color:#6B7280;margin:0 0 16px;">数据来源：火山方舟 chat/completions 返回的 usage 实测值（2026-12-15，模型 doubao-seed-2-1-pro-260915，thinking 已关）</div>
+
+  <div style="display:flex;gap:12px;flex-wrap:wrap;margin:0 0 20px;">
+    <div style="flex:1 1 140px;min-width:0;padding:12px;background:rgba(139,200,234,0.16);border-radius:12px;box-sizing:border-box;">
+      <div style="font-size:12px;color:#6B7280;">单轮输入（实测）</div>
+      <div style="font-size:22px;font-weight:600;margin-top:4px;">709 <span style="font-size:12px;font-weight:400;color:#6B7280;">token</span></div>
+      <div style="font-size:11px;color:#6B7280;margin-top:2px;">system 297 + 上下文 345 + 问句 57</div>
+    </div>
+    <div style="flex:1 1 140px;min-width:0;padding:12px;background:rgba(155,187,244,0.18);border-radius:12px;box-sizing:border-box;">
+      <div style="font-size:12px;color:#6B7280;">输出上限</div>
+      <div style="font-size:22px;font-weight:600;margin-top:4px;">320 <span style="font-size:12px;font-weight:400;color:#6B7280;">token</span></div>
+      <div style="font-size:11px;color:#6B7280;margin-top:2px;">原 420，回答本来就该短</div>
+    </div>
+    <div style="flex:1 1 140px;min-width:0;padding:12px;background:rgba(148,216,195,0.22);border-radius:12px;box-sizing:border-box;">
+      <div style="font-size:12px;color:#6B7280;">带历史条数</div>
+      <div style="font-size:22px;font-weight:600;margin-top:4px;">6 <span style="font-size:12px;font-weight:400;color:#6B7280;">条</span></div>
+      <div style="font-size:11px;color:#6B7280;margin-top:2px;">原 10 条，够接上下文</div>
+    </div>
+  </div>
+
+  <div style="font-size:13.5px;font-weight:600;margin:0 0 8px;">单轮 709 token 花在哪</div>
+  <div style="display:flex;height:26px;border-radius:6px;overflow:hidden;margin:0 0 8px;">
+    <div style="width:42.5%;background:#8BC8EA;display:flex;align-items:center;justify-content:center;font-size:11px;color:#1A1B1C;">提示词 297</div>
+    <div style="width:49.3%;background:#9BBBF4;display:flex;align-items:center;justify-content:center;font-size:11px;color:#1A1B1C;">上下文 345</div>
+    <div style="width:8.2%;background:#94D8C3;display:flex;align-items:center;justify-content:center;font-size:10px;color:#1A1B1C;">57</div>
+  </div>
+  <div style="font-size:11px;color:#6B7280;margin:0 0 20px;line-height:1.6;">
+    提示词 435 字 → 297 token；上下文 483 字 → 345 token；问句与消息包装 57 token。每一轮问答都要重付这三块。
+  </div>
+
+  <div style="font-size:13.5px;font-weight:600;margin:0 0 8px;">四项压缩，改前 → 改后</div>
+  <div style="border:1px solid rgba(0,0,0,0.08);border-radius:12px;overflow:hidden;">
+    <div style="display:flex;background:rgba(0,0,0,0.03);font-size:12px;color:#6B7280;">
+      <div style="flex:1 1 40%;padding:8px 10px;box-sizing:border-box;">项目</div>
+      <div style="flex:1 1 30%;padding:8px 10px;box-sizing:border-box;">改前</div>
+      <div style="flex:1 1 30%;padding:8px 10px;box-sizing:border-box;">改后</div>
+    </div>
+    <div style="display:flex;font-size:12.5px;border-top:1px solid rgba(0,0,0,0.06);">
+      <div style="flex:1 1 40%;padding:9px 10px;box-sizing:border-box;">系统提示词</div>
+      <div style="flex:1 1 30%;padding:9px 10px;color:#6B7280;box-sizing:border-box;">11 条长句</div>
+      <div style="flex:1 1 30%;padding:9px 10px;box-sizing:border-box;">11 条同义，435 字</div>
+    </div>
+    <div style="display:flex;font-size:12.5px;border-top:1px solid rgba(0,0,0,0.06);">
+      <div style="flex:1 1 40%;padding:9px 10px;box-sizing:border-box;">前端上下文</div>
+      <div style="flex:1 1 30%;padding:9px 10px;color:#6B7280;box-sizing:border-box;">16 段长句</div>
+      <div style="flex:1 1 30%;padding:9px 10px;box-sizing:border-box;">13 行紧凑，483 字</div>
+    </div>
+    <div style="display:flex;font-size:12.5px;border-top:1px solid rgba(0,0,0,0.06);">
+      <div style="flex:1 1 40%;padding:9px 10px;box-sizing:border-box;">携带历史</div>
+      <div style="flex:1 1 30%;padding:9px 10px;color:#6B7280;box-sizing:border-box;">10 条</div>
+      <div style="flex:1 1 30%;padding:9px 10px;box-sizing:border-box;">6 条</div>
+    </div>
+    <div style="display:flex;font-size:12.5px;border-top:1px solid rgba(0,0,0,0.06);">
+      <div style="flex:1 1 40%;padding:9px 10px;box-sizing:border-box;">输出上限</div>
+      <div style="flex:1 1 30%;padding:9px 10px;color:#6B7280;box-sizing:border-box;">420</div>
+      <div style="flex:1 1 30%;padding:9px 10px;box-sizing:border-box;">320</div>
+    </div>
+  </div>
+
+  <div style="font-size:11px;color:#6B7280;margin:14px 0 0;line-height:1.7;">
+    免费额度 342,082 token（12-14 查询）：按单轮 709 算约 482 问；带上 6 条历史按每次约 1,200 估，约 280 问。<br>
+    上下文从 16 段压到 13 行、提示词改写的同时，原有能力（早退明细、近两月打卡、放假推算、页面位置、长期称呼）一条没删——回归 7 问均正常作答。
+  </div>
+
+</div>
+</html>

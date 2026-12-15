@@ -30,6 +30,7 @@ public class AuthenFilter implements jakarta.servlet.Filter {
     private final String[] whiteList = {
             "/auth/login", "/auth/register", "/auth/logout",
             "/auth/sendEmailCode", "/auth/sendResetCode", "/auth/resetPassword",
+            "/ai/health", // AI 配置自检：不登录也能打开，方便排查密钥
             "/system/user/add",
             "/system/dept/all/list",
             "/system/post/all/list",

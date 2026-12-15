@@ -1,0 +1,74 @@
+<html style="margin:0;padding:0;">
+<div style="background-color:transparent;box-sizing:border-box;font-family:'PingFang SC','Segoe UI',Arial,sans-serif;color:#1A1B1C;padding:4px 2px;">
+
+  <div style="font-size:16px;font-weight:600;margin:0 0 4px;">催打卡之前的判断顺序</div>
+  <div style="font-size:12px;color:#6B7280;margin:0 0 16px;">以前没有【今日班次】【在途】两条事实，它只会看"未签到"三个字，所以出差中也照样喊你去点按钮。现在按下面四道关卡问自己。</div>
+
+  <div style="display:flex;flex-direction:column;gap:0;">
+
+    <div style="display:flex;gap:10px;align-items:stretch;">
+      <div style="flex:0 0 26px;display:flex;flex-direction:column;align-items:center;">
+        <div style="width:22px;height:22px;border-radius:50%;background:#94D8C3;font-size:12px;display:flex;align-items:center;justify-content:center;font-weight:600;">1</div>
+        <div style="flex:1;width:2px;background:rgba(0,0,0,0.08);margin:2px 0;"></div>
+      </div>
+      <div style="flex:1;min-width:0;padding:0 0 14px;">
+        <div style="font-size:13.5px;font-weight:600;">今天是休息日或节假日吗</div>
+        <div style="font-size:12px;color:#6B7280;line-height:1.6;margin-top:2px;">看工作日历与排班。命中 →「今天休息（公司冬游），不用打卡」，到此结束。</div>
+      </div>
+    </div>
+
+    <div style="display:flex;gap:10px;align-items:stretch;">
+      <div style="flex:0 0 26px;display:flex;flex-direction:column;align-items:center;">
+        <div style="width:22px;height:22px;border-radius:50%;background:#8BC8EA;font-size:12px;display:flex;align-items:center;justify-content:center;font-weight:600;">2</div>
+        <div style="flex:1;width:2px;background:rgba(0,0,0,0.08);margin:2px 0;"></div>
+      </div>
+      <div style="flex:1;min-width:0;padding:0 0 14px;">
+        <div style="font-size:13.5px;font-weight:600;">在出差或请假期间吗</div>
+        <div style="font-size:12px;color:#6B7280;line-height:1.6;margin-top:2px;">查已通过的出差、请假单，看今天是否落在起止日内。命中 →「你在深圳出差 12-14~12-16，免打卡」，不准再提签到。</div>
+      </div>
+    </div>
+
+    <div style="display:flex;gap:10px;align-items:stretch;">
+      <div style="flex:0 0 26px;display:flex;flex-direction:column;align-items:center;">
+        <div style="width:22px;height:22px;border-radius:50%;background:#9BBBF4;font-size:12px;display:flex;align-items:center;justify-content:center;font-weight:600;">3</div>
+        <div style="flex:1;width:2px;background:rgba(0,0,0,0.08);margin:2px 0;"></div>
+      </div>
+      <div style="flex:1;min-width:0;padding:0 0 14px;">
+        <div style="font-size:13.5px;font-weight:600;">现在的钟点落在打卡时段内吗</div>
+        <div style="font-size:12px;color:#6B7280;line-height:1.6;margin-top:2px;">用班次时间和午休算出窗口。不在窗口 →「现在不是打卡时间（班次 08:30-18:00）」，不许催。</div>
+      </div>
+    </div>
+
+    <div style="display:flex;gap:10px;align-items:stretch;">
+      <div style="flex:0 0 26px;display:flex;flex-direction:column;align-items:center;">
+        <div style="width:22px;height:22px;border-radius:50%;background:#E4D48F;font-size:12px;display:flex;align-items:center;justify-content:center;font-weight:600;">4</div>
+      </div>
+      <div style="flex:1;min-width:0;padding:0 0 4px;">
+        <div style="font-size:13.5px;font-weight:600;">四关都过了，才提醒打卡</div>
+        <div style="font-size:12px;color:#6B7280;line-height:1.6;margin-top:2px;">说清当前是哪个时段、按钮在哪、要不要帮你跳过去。</div>
+      </div>
+    </div>
+
+  </div>
+
+  <div style="border-top:1px solid rgba(0,0,0,0.08);margin:18px 0 12px;"></div>
+
+  <div style="font-size:13.5px;font-weight:600;margin:0 0 8px;">改完后的实测</div>
+  <div style="display:flex;flex-direction:column;gap:8px;">
+    <div style="padding:10px 12px;background:rgba(148,216,195,0.14);border-radius:10px;font-size:12.5px;line-height:1.6;">
+      <span style="color:#6B7280;">出差中问「我要打卡吗」→</span><br>你今天在深圳出差（12-14~12-16），免打卡，不用签到签退。
+    </div>
+    <div style="padding:10px 12px;background:rgba(148,216,195,0.14);border-radius:10px;font-size:12.5px;line-height:1.6;">
+      <span style="color:#6B7280;">休息日问「今天用打卡吗」→</span><br>今天不用打卡，你是休息日（公司冬游），好好玩～
+    </div>
+    <div style="padding:10px 12px;background:rgba(139,200,234,0.14);border-radius:10px;font-size:12.5px;line-height:1.6;">
+      <span style="color:#6B7280;">正常工作日问「现在要不要打卡」→</span><br>现在可以打卡，今天班次 08:30-18:00，这会儿是上午上班签到时段，还没签到哈。按钮在工作台「今日打卡」卡片上，我帮你跳过去？
+    </div>
+  </div>
+
+  <div style="font-size:11px;color:#6B7280;margin:14px 0 0;line-height:1.7;">
+    新增的两条上下文：<b>【今日班次】</b>（休息原因／班次时段／当前是否可打卡）、<b>【在途】</b>（出差、请假是否覆盖今天）。占约 60 token，单次仍在一千以内。
+  </div>
+
+</div>
+</html>

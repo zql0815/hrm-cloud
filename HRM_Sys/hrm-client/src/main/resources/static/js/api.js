@@ -291,6 +291,122 @@
         return http.delete('/message/read', { params: { userId: userId } });
     }
 
+    /* 会话标识：同一段对话用同一个 id，后端才能把上下文接上。
+       reset=true 时换一个新的（点"新对话"时用）。 */
+    function aiSessionId(reset) {
+        var key = 'hrm_ai_session';
+        var v = sessionStorage.getItem(key);
+        if (reset || !v) {
+            v = 's' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+            sessionStorage.setItem(key, v);
+        }
+        return v;
+    }
+
+    // 当前登录用户 id（后端按用户隔离会话）
+    function aiUserId() {
+        return sessionStorage.getItem('userId') || '';
+    }
+
+    // 拉取当前会话的历史消息（刷新后能接着聊）
+    function aiHistory() {
+        return http.get('/ai/history', {
+            params: { userId: aiUserId(), sessionId: aiSessionId(false) }
+        });
+    }
+
+    // 我记住的事（称呼、习惯）
+    function aiMemory() {
+        return http.get('/ai/memory', { params: { userId: aiUserId() } });
+    }
+
+    // 记一条长期记忆
+    function aiRemember(content) {
+        return http.post('/ai/memory', { userId: aiUserId(), content: content });
+    }
+
+    // 忘掉一条
+    function aiForget(id) {
+        return http.post('/ai/memory/delete', { userId: aiUserId(), id: id });
+    }
+
+    // 我的会话列表（标题取每段对话的第一句提问）
+    function aiSessions(limit) {
+        return http.get('/ai/sessions', { params: { userId: aiUserId(), limit: limit || 20 } });
+    }
+
+    // 切到某段历史会话：把 sessionId 换掉，后续问答就接到那段对话上
+    function aiUseSession(sessionId) {
+        sessionStorage.setItem('hrm_ai_session', sessionId);
+        return sessionId;
+    }
+
+    // 删掉某段会话
+    function aiDeleteSession(sessionId) {
+        return http.post('/ai/session/delete', { userId: aiUserId(), sessionId: sessionId });
+    }
+
+    // AI 助手（豆包）：question=用户问题，context=前端拼的当前用户上下文
+    function aiChat(question, context) {
+        return http.post('/ai/chat', {
+            question: question, context: context,
+            userId: aiUserId(), sessionId: aiSessionId(false)
+        }, { timeout: 26000 });
+    }
+    /* AI 流式问答：用 fetch 读 SSE，每收到一段就回调一次，对话框里就能一个字一个字蹦出来。
+       注意不能走 http 实例（axios 拿不到流），token 手动塞到 header 里给 AuthenFilter 认。 */
+    function aiStream(question, context, handlers) {
+        handlers = handlers || {};
+        var token = sessionStorage.getItem(TOKEN_KEY) || '';
+
+        return fetch('/ai/chat/stream', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'token': token },
+            body: JSON.stringify({
+                question: question, context: context,
+                userId: aiUserId(), sessionId: aiSessionId(false)
+            })
+        }).then(function (res) {
+            if (!res.ok || !res.body) throw new Error('HTTP ' + res.status);
+            var reader = res.body.getReader();
+            var decoder = new TextDecoder('utf-8');
+            var buf = '';
+            var ended = false;
+
+            function handleBlock(block) {
+                var ev = 'message', data = [];
+                block.split('\n').forEach(function (line) {
+                    if (line.charAt(line.length - 1) === '\r') line = line.slice(0, -1);   // 兼容 CRLF
+                    if (line.indexOf('event:') === 0) ev = line.slice(6).trim();
+                    /* data: 后面不能去空格：Spring 不加分隔空格，内容本身可能就以空格开头（英文分片几乎都是），
+                       以前 replace(/^ /,'') 把词间空格全吃了，英文会粘成 Icanspeak */
+                    else if (line.indexOf('data:') === 0) data.push(line.slice(5));
+                });
+                var text = data.join('\n');
+                if (ev === 'delta') { if (handlers.onDelta) handlers.onDelta(text); }
+                else if (ev === 'done') { ended = true; if (handlers.onDone) handlers.onDone(); }
+                else if (ev === 'error') { ended = true; if (handlers.onError) handlers.onError(text); }
+            }
+
+            function pump() {
+                return reader.read().then(function (r) {
+                    if (r.done) { if (!ended && handlers.onDone) handlers.onDone(); return; }
+                    buf += decoder.decode(r.value, { stream: true });
+                    var parts = buf.split('\n\n');
+                    buf = parts.pop();                       // 最后一段可能没结束，留到下次拼
+                    parts.forEach(handleBlock);
+                    if (ended) return;
+                    return pump();
+                });
+            }
+            return pump();
+        });
+    }
+
+    // AI 健康检查：用来确认密钥/接入点是否真的生效
+    function aiHealth() {
+        return http.get('/ai/health');
+    }
     // 公告
     function noticePublished() {
         return http.get('/notice/published');
@@ -441,6 +557,17 @@
         messageDelete: messageDelete,
         messageDeleteAll: messageDeleteAll,
         messageDeleteRead: messageDeleteRead,
+        aiChat: aiChat,
+        aiStream: aiStream,
+        aiHistory: aiHistory,
+        aiSessionId: aiSessionId,
+        aiSessions: aiSessions,
+        aiMemory: aiMemory,
+        aiRemember: aiRemember,
+        aiForget: aiForget,
+        aiUseSession: aiUseSession,
+        aiDeleteSession: aiDeleteSession,
+        aiHealth: aiHealth,
         noticePublished: noticePublished,
         noticeDetail: noticeDetail
     };

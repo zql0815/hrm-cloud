@@ -423,7 +423,8 @@
             const put = (url, body) => axiosInstance.put(url, body).then(r => r.data);
             const del = (url) => axiosInstance.delete(url).then(r => r.data);
 
-            const activeTab = ref('template');
+            const urlTab = new URLSearchParams(window.location.search).get('tab');
+            const activeTab = ref(['template', 'userSchedule', 'calendar'].includes(urlTab) ? urlTab : 'template');
 
             /* ========= 共用 ========= */
             const allScheduleList = ref([]);
