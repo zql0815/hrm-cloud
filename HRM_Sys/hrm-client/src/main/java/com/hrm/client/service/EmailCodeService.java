@@ -54,9 +54,12 @@ public class EmailCodeService {
             CACHE.remove(email);
             return false;
         }
-        boolean match = info.code.equals(code);
-        if (match) CACHE.remove(email);
-        return match;
+        // 校验通过不立即销毁，5 分钟内允许重试，注册/重置成功后由 clearCode 清除
+        return info.code.equals(code);
+    }
+
+    public void clearCode(String email) {
+        CACHE.remove(email);
     }
 
     private static class CodeInfo {

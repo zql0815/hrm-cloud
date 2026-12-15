@@ -47,6 +47,7 @@ public class AuthController {
                 ErrorCodeEnum.PARAM_ERROR, "验证码错误或已过期");
 
         sysUserService.resetPassword(email, newPassword);
+        emailCodeService.clearCode(email);
         return ResponseResult.success(null);
     }
 
@@ -115,6 +116,7 @@ public class AuthController {
         sysUser.setStatus(1);
 
         sysUserService.registerByEmpNo(sysUser);
+        emailCodeService.clearCode(email);
         return ResponseResult.success(null);
     }
 }
