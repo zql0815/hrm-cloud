@@ -65,6 +65,19 @@
             <if test="hireDateEnd != null and hireDateEnd != ''">
                 and u.hire_date &lt;= #{hireDateEnd}
             </if>
+            <!-- 不显示自己 -->
+            <if test="excludeUserId != null">
+                and u.id != #{excludeUserId}
+            </if>
+            <!-- 不显示等级不低于自己的账号：admin 看不到 admin，hr 看不到 admin/hr，leader 看不到 admin/hr/leader -->
+            <if test="hideRoleKeys != null and hideRoleKeys.size() > 0">
+                and not exists (
+                    select 1 from sys_user_role ur
+                    inner join sys_role r on r.id = ur.role_id
+                    where ur.user_id = u.id and r.role_key in
+                    <foreach collection="hideRoleKeys" item="rk" open="(" separator="," close=")">#{rk}</foreach>
+                )
+            </if>
         </where>
         order by u.id desc
     </select>

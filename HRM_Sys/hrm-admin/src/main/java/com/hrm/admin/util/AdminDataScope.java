@@ -162,7 +162,7 @@ public class AdminDataScope {
         collectSubDeptIds(leader.getDeptId(), deptIds);
 
         for (Long deptId : deptIds) {
-            List<SysUser> deptUsers = userMapper.selectList(null, null, null, null, null, deptId, null, null);
+            List<SysUser> deptUsers = userMapper.selectList(null, null, null, null, null, deptId, null, null, null, null);
             if (deptUsers != null) {
                 for (SysUser u : deptUsers) {
                     if (u.getId() != null) userIds.add(u.getId().longValue());

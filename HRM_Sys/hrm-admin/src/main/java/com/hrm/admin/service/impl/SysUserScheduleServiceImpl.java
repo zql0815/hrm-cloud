@@ -121,7 +121,7 @@ public class SysUserScheduleServiceImpl implements SysUserScheduleService {
                     ErrorCodeEnum.SCHEDULE_NOT_FOUND);
         }
 
-        List<SysUser> users = sysUserMapper.selectList(null, null, null, null, null, dto.getDeptId(), null, null);
+        List<SysUser> users = sysUserMapper.selectList(null, null, null, null, null, dto.getDeptId(), null, null, null, null);
         AssertUtil.throwTf(users.isEmpty(), ErrorCodeEnum.PARAM_ERROR, "该部门下没有员工");
 
         LocalDate start = dto.getEffectiveDate();
@@ -246,7 +246,7 @@ public class SysUserScheduleServiceImpl implements SysUserScheduleService {
         }
 
         if (dto.getDeptId() != null) {
-            List<SysUser> deptUsers = sysUserMapper.selectList(null, null, null, null, null, dto.getDeptId(), null, null);
+            List<SysUser> deptUsers = sysUserMapper.selectList(null, null, null, null, null, dto.getDeptId(), null, null, null, null);
             for (SysUser u : deptUsers) {
                 if (!result.contains(u.getId())) {
                     result.add(u.getId());

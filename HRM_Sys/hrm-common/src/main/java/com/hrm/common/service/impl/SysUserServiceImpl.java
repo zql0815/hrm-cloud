@@ -61,7 +61,8 @@ public class SysUserServiceImpl implements SysUserService {
         PageHelper.startPage(query.getPageNum(), query.getPageSize());
         List<SysUser> sysUsers = sysUserMapper.selectList(
                 query.getUsername(), query.getRealName(), query.getPhone(), query.getStatus(),
-                query.getEmpNo(), query.getDeptId(), query.getHireDateStart(), query.getHireDateEnd());
+                query.getEmpNo(), query.getDeptId(), query.getHireDateStart(), query.getHireDateEnd(),
+                query.getExcludeUserId(), query.getHideRoleKeys());
         sysUsers.forEach(this::resolveAvatar);
         return new PageInfo<>(sysUsers);
     }
@@ -120,6 +121,12 @@ public class SysUserServiceImpl implements SysUserService {
     public void softDelete(Integer id) {
         SysUser existUser = sysUserMapper.selectById(id);
         AssertUtil.throwTf(existUser == null, ErrorCodeEnum.USER_NOT_FOUND);
+        // 只有已离职的账号才允许删除：离职审批通过后会把账号停用并写上离职日期
+        boolean resigned = existUser.getResignDate() != null
+                || (existUser.getStatus() != null && existUser.getStatus() == 0);
+        if (!resigned) {
+            throw new RuntimeException("该员工还没离职，不能删除；请先提交离职申请，审批通过后才能删除");
+        }
         sysUserMapper.softDeleteById(id);
     }
 

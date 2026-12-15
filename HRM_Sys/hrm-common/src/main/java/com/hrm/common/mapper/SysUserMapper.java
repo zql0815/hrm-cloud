@@ -18,7 +18,9 @@ public interface SysUserMapper {
                              @Param("empNo") String empNo,
                              @Param("deptId") Long deptId,
                              @Param("hireDateStart") String hireDateStart,
-                             @Param("hireDateEnd") String hireDateEnd);
+                             @Param("hireDateEnd") String hireDateEnd,
+                             @Param("excludeUserId") Integer excludeUserId,
+                             @Param("hideRoleKeys") List<String> hideRoleKeys);
 
     SysUser selectById(@Param("id") Integer id);
 

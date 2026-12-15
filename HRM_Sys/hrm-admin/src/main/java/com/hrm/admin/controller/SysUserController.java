@@ -15,7 +15,9 @@ import lombok.SneakyThrows;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
+import java.util.ArrayList;
 import java.util.Base64;
+import java.util.List;
 import java.util.Map;
 
 @RestController
@@ -60,8 +62,45 @@ public class SysUserController {
     }
 
     @GetMapping("/list")
-    public ResponseResult<PageInfo<SysUser>> list(SysUserQueryDTO query) {
+    public ResponseResult<PageInfo<SysUser>> list(SysUserQueryDTO query,
+                                                  @RequestHeader(value = "token", required = false) String token) {
+        applyViewerScope(query, token);
         return ResponseResult.success(sysUserService.page(query));
+    }
+
+    /** 按当前登录账号的角色收窄可见范围：看不到自己，也看不到等级不低于自己的账号 */
+    private void applyViewerScope(SysUserQueryDTO query, String token) {
+        query.setExcludeUserId(null);
+        query.setHideRoleKeys(null);
+        if (token == null || token.trim().isEmpty()) {
+            return;
+        }
+        Map<String, Object> payload;
+        try {
+            payload = jwtTemplate.parseToken(token);
+        } catch (Exception e) {
+            return;
+        }
+        Object userId = payload.get("userId");
+        if (userId != null) {
+            query.setExcludeUserId(Integer.valueOf(userId.toString()));
+        }
+        String roleKey = payload.get("roleKey") == null ? "" : payload.get("roleKey").toString().toUpperCase();
+        List<String> hide = new ArrayList<>();
+        // admin 看不到 admin；hr 看不到 admin 和 hr；leader 看不到 admin、hr 和 leader
+        if (roleKey.contains("ADMIN")) {
+            hide.add("ADMIN");
+        } else if (roleKey.contains("HR")) {
+            hide.add("ADMIN");
+            hide.add("HR");
+        } else if (roleKey.contains("LEADER")) {
+            hide.add("ADMIN");
+            hide.add("HR");
+            hide.add("LEADER");
+        }
+        if (!hide.isEmpty()) {
+            query.setHideRoleKeys(hide);
+        }
     }
 
     @GetMapping("/{id}")
