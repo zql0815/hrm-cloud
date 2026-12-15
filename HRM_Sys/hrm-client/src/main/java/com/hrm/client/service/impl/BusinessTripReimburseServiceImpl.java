@@ -13,6 +13,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.time.LocalDateTime;
 import java.util.List;
 
 @Service
@@ -40,6 +41,9 @@ public class BusinessTripReimburseServiceImpl implements BusinessTripReimburseSe
         if (trip == null) throw new RuntimeException("关联的出差申请不存在");
         if (!"approved".equalsIgnoreCase(trip.getAuditStatus())) {
             throw new RuntimeException("仅已审批通过的出差可以提交报销");
+        }
+        if (trip.getEndTime() == null || trip.getEndTime().isAfter(LocalDateTime.now())) {
+            throw new RuntimeException("出差行程结束后才能提交报销");
         }
         BusinessTripReimburse existing = reimburseMapper.selectByTripApplyId(reimburse.getTripApplyId());
         if (existing != null) {
