@@ -2421,11 +2421,23 @@ if (!ghost || !cv) { done(); return; }
                         });
                     })(list);
                     self.depts = flat;
-                    if (!self.activeDept && flat.length) {
+                    /* 默认落在自己所在的部门，进来就能看到本部门负责人 */
+                    var done = function () { self.loadPostsByDept(self.activeDept); };
+                    if (self.activeDept || !flat.length) { done(); return; }
+                    var pick = function (mine) {
+                        var hit = null;
+                        if (mine) {
+                            hit = flat.filter(function (d) { return String(d.id) === String(mine); })[0];
+                        }
                         var root = flat.filter(function (d) { return !d.parentId || d.parentId === 0; })[0];
-                        self.activeDept = (root || flat[0]).id;
-                    }
-                    self.loadPostsByDept(self.activeDept);
+                        self.activeDept = (hit || root || flat[0]).id;
+                        done();
+                    };
+                    if (self.me && self.me.deptId) { pick(self.me.deptId); return; }
+                    API.userDetail(self.userId).then(function (u) {
+                        if (u && u.deptId && self.me) self.me.deptId = u.deptId;
+                        pick(u && u.deptId);
+                    }).catch(function () { pick(null); });
                 }).catch(function () { self.depts = []; });
             },
             loadPostsByDept: function (deptId) {
