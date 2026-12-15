@@ -4,10 +4,10 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>HRM · 员工门户</title>
-    <link rel="stylesheet" href="/css/portal.css?v=20261215w">
+    <link rel="stylesheet" href="/css/portal.css?v=20261215x">
     <script src="/vendor/vue.global.prod.js"></script>
     <script src="/vendor/axios.min.js"></script>
-    <script src="/js/api.js?v=20261215w"></script>
+    <script src="/js/api.js?v=20261215x"></script>
 </head>
 <body>
 <div id="app" v-cloak class="introing">
@@ -1157,7 +1157,10 @@
   <div class="ai-sess" v-if="aiSessOpen">
     <div class="ai-sess-bar">
       <span>历史对话</span>
-      <button @click="aiSessOpen = false">返回聊天</button>
+      <span class="ai-sess-ops">
+        <button class="ai-sess-clear" v-if="aiSessions.length" @click="clearAiSessions">清空</button>
+        <button @click="aiSessOpen = false">返回聊天</button>
+      </span>
     </div>
     <div class="ai-sess-empty" v-if="!aiSessions.length">还没有历史对话，问一句就有了</div>
     <div class="ai-sess-item" :class="{ on: s.sessionId === aiCur }" v-for="s in aiSessions" :key="s.sessionId">
@@ -1231,6 +1234,6 @@
     </div>
 </div>
 
-<script src="/js/app.js?v=20261215w"></script>
+<script src="/js/app.js?v=20261215x"></script>
 </body>
 </html>

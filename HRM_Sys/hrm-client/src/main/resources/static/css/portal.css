@@ -2288,6 +2288,9 @@ body.ai-dragging, body.ai-dragging * { cursor: grabbing !important; user-select:
 .ai-sess { flex: 1; overflow-y: auto; padding: 10px 12px; background: var(--shell); }
 .ai-sess-bar { display: flex; justify-content: space-between; align-items: center; padding: 2px 2px 10px;
   font-size: 12px; color: var(--ink-2); }
+.ai-sess-ops { display: flex; align-items: center; gap: 10px; }
+.ai-sess-clear { color: #c2696b !important; }
+.ai-sess-clear:hover { color: #a84c4f !important; }
 .ai-sess-bar button { border: none; background: transparent; color: var(--ink-2); font-size: 12px;
   cursor: pointer; font-family: inherit; }
 .ai-sess-bar button:hover { color: var(--ink); }

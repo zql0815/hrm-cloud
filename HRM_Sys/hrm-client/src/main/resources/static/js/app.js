@@ -1924,6 +1924,30 @@ if (!ghost || !cv) { done(); return; }
                 this.loadAiHistory();
             },
 
+            /* 一键清空全部历史：反复拉列表删干净（只删自己的，别人看不到也删不到） */
+            clearAiSessions: function () {
+                var self = this;
+                if (!this.aiSessions.length) return;
+                if (!window.confirm('清空全部历史对话？清空就找不回来了')) return;
+                var total = 0, rounds = 0;
+                function one() {
+                    rounds++;
+                    return API.aiSessions(200).then(function (list) {
+                        list = list || [];
+                        if (!list.length) return total;
+                        if (rounds > 20) return total;          /* 兜底，别死循环 */
+                        return Promise.all(list.map(function (s) {
+                            return API.aiDeleteSession(s.sessionId).then(function () { total++; }).catch(function () {});
+                        })).then(one);
+                    });
+                }
+                one().then(function () {
+                    self.aiSessions = [];
+                    self.clearAi();
+                    self.toast('历史对话已清空', 'ok');
+                }).catch(function () { self.toast('清空失败，过会儿再试', 'warn'); });
+            },
+
             delSession: function (s) {
                 var self = this;
                 if (!s || !s.sessionId) return;
@@ -2016,13 +2040,15 @@ if (!ghost || !cv) { done(); return; }
             },
 
             openAi: function (q) {
+                var reopening = !this.aiOpen;
                 this.aiOpen = true;
                 this.loadAiMemory();
                 if (!(this.calRecords && this.calRecords.length) && this.loadCalendar) {
                     try { this.loadCalendar(); } catch (e) { /* 日历拿不到不影响问答 */ }
                 }
+                /* 每次点开都从新会话开始；聊过的旧对话仍在历史列表里，随时能翻回去 */
+                if (reopening) this.clearAi();
                 if (q) { this.sendAi(q); return; }
-                this.loadAiHistory();
                 this.scrollAi();
             },
 
