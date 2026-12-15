@@ -160,6 +160,7 @@
     <update id="updateById" parameterType="com.hrm.common.entity.SysUser">
         update sys_user
         <trim prefix="set" suffixOverrides=",">
+            <if test="username != null and username != ''">username = #{username},</if>
             <if test="password != null and password != ''">password = #{password},</if>
             <if test="empNo != null">emp_no = #{empNo},</if>
             <if test="realName != null and realName != ''">real_name = #{realName},</if>

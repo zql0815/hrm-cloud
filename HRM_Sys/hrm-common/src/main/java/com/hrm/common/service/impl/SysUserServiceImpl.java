@@ -77,6 +77,7 @@ public class SysUserServiceImpl implements SysUserService {
     @Override
     @Transactional
     public void add(SysUser sysUser) {
+        validatePhone(sysUser);
         // 入职建档：系统自动生成工号，登录账号等员工注册后再开通
         if (sysUser.getEmpNo() == null || sysUser.getEmpNo().isBlank()) {
             sysUser.setEmpNo(generateEmpNo());
@@ -150,9 +151,18 @@ public class SysUserServiceImpl implements SysUserService {
         return String.format("EMP%03d", next);
     }
 
+    private void validatePhone(SysUser sysUser) {
+        String phone = sysUser.getPhone();
+        if (phone != null && !phone.isBlank()) {
+            AssertUtil.throwTf(!phone.matches("^1[3-9]\\d{9}$"),
+                    ErrorCodeEnum.PARAM_ERROR, "手机号格式不正确");
+        }
+    }
+
     @Override
     @Transactional
     public void update(SysUser sysUser) {
+        validatePhone(sysUser);
         SysUser existUser = sysUserMapper.selectById(sysUser.getId());
         AssertUtil.throwTf(existUser == null, ErrorCodeEnum.USER_NOT_FOUND);
 
