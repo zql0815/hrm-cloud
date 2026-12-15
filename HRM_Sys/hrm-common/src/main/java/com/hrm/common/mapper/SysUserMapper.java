@@ -26,6 +26,10 @@ public interface SysUserMapper {
 
     SysUser selectByUsername(@Param("username") String username);
 
+    SysUser selectByEmpNo(@Param("empNo") String empNo);
+
+    Integer selectMaxEmpSeq();
+
     void insert(SysUser sysUser);
 
     void updateById(SysUser sysUser);

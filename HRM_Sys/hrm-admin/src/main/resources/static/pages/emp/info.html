@@ -116,7 +116,8 @@
                 </el-table-column>
                 <el-table-column prop="status" label="状态" width="90" align="center">
                     <template #default="{ row }">
-                        <el-tag v-if="row.status === 1" type="success" size="small">正常</el-tag>
+                        <el-tag v-if="!row.username" type="warning" size="small">待注册</el-tag>
+                        <el-tag v-else-if="row.status === 1" type="success" size="small">正常</el-tag>
                         <el-tag v-else type="info" size="small">停用</el-tag>
                     </template>
                 </el-table-column>
@@ -165,7 +166,7 @@
                 </el-col>
                 <el-col :span="12">
                     <el-form-item label="员工编号">
-                        <el-input v-model="form.empNo" placeholder="请输入员工编号"></el-input>
+                        <el-input v-model="form.empNo" :disabled="!isEdit" :placeholder="isEdit ? '请输入员工编号' : '保存后自动生成'"></el-input>
                     </el-form-item>
                 </el-col>
                 <el-col :span="12">
@@ -264,7 +265,7 @@
                         </el-date-picker>
                     </el-form-item>
                 </el-col>
-                <el-col :span="12">
+                <el-col :span="12" v-if="isEdit">
                     <el-form-item label="账号状态">
                         <el-radio-group v-model="form.status">
                             <el-radio :label="1">正常</el-radio>
@@ -498,6 +499,11 @@
                     Object.keys(form).forEach(key => {
                         payload[key] = form[key] === '' ? null : form[key];
                     });
+                    // 新增时工号由后端自动生成，账号先待注册，不提交状态
+                    if (!isEdit.value) {
+                        delete payload.empNo;
+                        delete payload.status;
+                    }
 
                     let resp;
                     if (isEdit.value) {

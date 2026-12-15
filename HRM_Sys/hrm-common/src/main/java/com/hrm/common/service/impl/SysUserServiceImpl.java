@@ -77,13 +77,21 @@ public class SysUserServiceImpl implements SysUserService {
     @Override
     @Transactional
     public void add(SysUser sysUser) {
-        SysUser existUser = sysUserMapper.selectByUsername(sysUser.getUsername());
-        AssertUtil.throwTf(existUser != null, ErrorCodeEnum.USERNAME_ALREADY_EXISTS);
-        if (sysUser.getStatus() == null) {
-            sysUser.setStatus(1);
+        // 入职建档：系统自动生成工号，登录账号等员工注册后再开通
+        if (sysUser.getEmpNo() == null || sysUser.getEmpNo().isBlank()) {
+            sysUser.setEmpNo(generateEmpNo());
         }
-        sysUser.setHireDate(LocalDate.now());
-        sysUser.setFormalDate(LocalDate.now().plusMonths(3));
+        sysUser.setUsername(null);
+        sysUser.setPassword(null);
+        if (sysUser.getStatus() == null) {
+            sysUser.setStatus(0); // 待注册激活
+        }
+        if (sysUser.getHireDate() == null) {
+            sysUser.setHireDate(LocalDate.now());
+        }
+        if (sysUser.getFormalDate() == null) {
+            sysUser.setFormalDate(LocalDate.now().plusMonths(3));
+        }
         sysUserMapper.insert(sysUser);
 
         Integer userId = sysUser.getId();
@@ -101,6 +109,45 @@ public class SysUserServiceImpl implements SysUserService {
         userSchedule.setScheduleId(1L);
         userSchedule.setEffectiveDate(LocalDate.now());
         sysUserScheduleMapper.insert(userSchedule);
+    }
+
+    @Override
+    @Transactional
+    public void registerByEmpNo(SysUser sysUser) {
+        String empNo = sysUser.getEmpNo();
+        AssertUtil.throwTf(empNo == null || empNo.isBlank(), ErrorCodeEnum.PARAM_ERROR, "请填写工号");
+        SysUser pending = sysUserMapper.selectByEmpNo(empNo.trim());
+        AssertUtil.throwTf(pending == null, ErrorCodeEnum.USER_NOT_FOUND, "工号不存在，请联系人事");
+        AssertUtil.throwTf(pending.getUsername() != null, ErrorCodeEnum.PARAM_ERROR, "该工号已注册账号，请勿重复注册");
+        AssertUtil.throwTf(sysUser.getRealName() == null || sysUser.getRealName().isBlank()
+                || !sysUser.getRealName().equals(pending.getRealName()),
+                ErrorCodeEnum.PARAM_ERROR, "姓名与工号档案不一致");
+        AssertUtil.throwTf(sysUser.getUsername() == null || sysUser.getUsername().isBlank(),
+                ErrorCodeEnum.PARAM_ERROR, "登录账号不能为空");
+        AssertUtil.throwTf(sysUser.getPassword() == null || sysUser.getPassword().length() < 6,
+                ErrorCodeEnum.PARAM_ERROR, "密码至少6位");
+        SysUser existUser = sysUserMapper.selectByUsername(sysUser.getUsername());
+        AssertUtil.throwTf(existUser != null, ErrorCodeEnum.USERNAME_ALREADY_EXISTS);
+        // 邮箱以档案为准：档案已填邮箱则必须一致，未填则允许回填
+        if (pending.getEmail() != null && !pending.getEmail().isBlank()
+                && !pending.getEmail().equalsIgnoreCase(sysUser.getEmail())) {
+            AssertUtil.throwTf(true, ErrorCodeEnum.PARAM_ERROR, "邮箱与工号档案不一致");
+        }
+
+        SysUser update = new SysUser();
+        update.setId(pending.getId());
+        update.setUsername(sysUser.getUsername());
+        update.setPassword(sysUser.getPassword());
+        update.setPhone(sysUser.getPhone());
+        update.setEmail(sysUser.getEmail());
+        update.setStatus(1);
+        sysUserMapper.updateById(update);
+    }
+
+    private String generateEmpNo() {
+        Integer max = sysUserMapper.selectMaxEmpSeq();
+        int next = (max == null ? 0 : max) + 1;
+        return String.format("EMP%03d", next);
     }
 
     @Override

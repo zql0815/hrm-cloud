@@ -89,48 +89,32 @@ public class AuthController {
     @Operation(summary = "员工注册")
     @PostMapping("/register")
     public ResponseResult<Void> register(@RequestBody Map<String, Object> body) {
+        String empNo       = (String) body.get("empNo");
         String username    = (String) body.get("username");
         String password    = (String) body.get("password");
         String realName    = (String) body.get("realName");
-        String empNo       = (String) body.get("empNo");
+        String phone       = (String) body.get("phone");
         String email       = (String) body.get("email");
         String emailCode   = (String) body.get("emailCode");
-        String idCard      = (String) body.get("idCard");
-        String emergencyContact = (String) body.get("emergencyContact");
-        String emergencyPhone   = (String) body.get("emergencyPhone");
 
-        AssertUtil.throwTf(username == null || username.isBlank(), ErrorCodeEnum.PARAM_ERROR, "用户名不能为空");
+        AssertUtil.throwTf(empNo == null || empNo.isBlank(), ErrorCodeEnum.PARAM_ERROR, "请填写工号");
+        AssertUtil.throwTf(username == null || username.isBlank(), ErrorCodeEnum.PARAM_ERROR, "登录账号不能为空");
         AssertUtil.throwTf(password == null || password.length() < 6, ErrorCodeEnum.PARAM_ERROR, "密码至少6位");
+        AssertUtil.throwTf(realName == null || realName.isBlank(), ErrorCodeEnum.PARAM_ERROR, "真实姓名不能为空");
+        AssertUtil.throwTf(phone == null || !phone.matches("^1[3-9]\\d{9}$"), ErrorCodeEnum.PARAM_ERROR, "手机号格式不正确");
         AssertUtil.throwTf(email == null || !email.matches("^[\\w.+-]+@[\\w-]+\\.[\\w.-]+$"), ErrorCodeEnum.PARAM_ERROR, "邮箱格式不正确");
         AssertUtil.throwTf(emailCode == null || !emailCodeService.verifyCode(email, emailCode), ErrorCodeEnum.PARAM_ERROR, "验证码错误或已过期");
-        if (idCard != null && !idCard.isBlank()) {
-            AssertUtil.throwTf(!idCard.matches("^[1-9]\\d{5}(18|19|20)\\d{2}(0[1-9]|1[0-2])(0[1-9]|[12]\\d|3[01])\\d{3}[\\dXx]$"), ErrorCodeEnum.PARAM_ERROR, "身份证号格式不正确");
-        }
-        if (emergencyPhone != null && !emergencyPhone.isBlank()) {
-            AssertUtil.throwTf(!emergencyPhone.matches("^1[3-9]\\d{9}$"), ErrorCodeEnum.PARAM_ERROR, "紧急联系人电话格式不正确");
-        }
 
         SysUser sysUser = new SysUser();
-        sysUser.setUsername(username);
+        sysUser.setEmpNo(empNo.trim());
+        sysUser.setUsername(username.trim());
         sysUser.setPassword(password);
-        sysUser.setEmpNo(empNo);
-        sysUser.setRealName(realName);
-        sysUser.setEmail(email);
-        sysUser.setIdCard(idCard);
-        sysUser.setEmergencyContact(emergencyContact);
-        sysUser.setEmergencyPhone(emergencyPhone);
+        sysUser.setRealName(realName.trim());
+        sysUser.setPhone(phone.trim());
+        sysUser.setEmail(email.trim());
         sysUser.setStatus(1);
 
-        Object sexObj   = body.get("sex");
-        Object phoneObj  = body.get("phone");
-        Object deptObj   = body.get("deptId");
-        Object postObj   = body.get("postId");
-        if (sexObj   != null) sysUser.setSex(((Number) sexObj).intValue());
-        if (phoneObj != null) sysUser.setPhone((String) phoneObj);
-        if (deptObj  != null) sysUser.setDeptId(((Number) deptObj).longValue());
-        if (postObj  != null) sysUser.setPostId(((Number) postObj).longValue());
-
-        sysUserService.add(sysUser);
+        sysUserService.registerByEmpNo(sysUser);
         return ResponseResult.success(null);
     }
 }

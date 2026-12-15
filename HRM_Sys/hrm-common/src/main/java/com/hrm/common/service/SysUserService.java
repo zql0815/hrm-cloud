@@ -17,6 +17,8 @@ public interface SysUserService {
 
     void add(SysUser sysUser);
 
+    void registerByEmpNo(SysUser sysUser);
+
     void update(SysUser sysUser);
 
     void softDelete(Integer id);

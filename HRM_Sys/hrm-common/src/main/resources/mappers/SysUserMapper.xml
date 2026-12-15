@@ -95,6 +95,19 @@
         where username = #{username} and is_deleted = 0
     </select>
 
+    <select id="selectByEmpNo" resultMap="SysUserMap">
+        select * from sys_user
+        where emp_no = #{empNo} and is_deleted = 0
+    </select>
+
+    <select id="selectMaxEmpSeq" resultType="java.lang.Integer">
+        SELECT CAST(SUBSTRING(emp_no, 4) AS UNSIGNED)
+        FROM sys_user
+        WHERE emp_no LIKE 'EMP%' AND emp_no REGEXP '^EMP[0-9]+$'
+        ORDER BY CAST(SUBSTRING(emp_no, 4) AS UNSIGNED) DESC
+        LIMIT 1
+    </select>
+
     <insert id="insert" parameterType="com.hrm.common.entity.SysUser"
             useGeneratedKeys="true" keyProperty="id">
         insert into sys_user

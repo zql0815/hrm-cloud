@@ -40,6 +40,10 @@
 
         <form @submit.prevent="doRegister">
             <div class="field-block">
+                <label>工号</label>
+                <input class="inp" v-model="form.empNo" placeholder="人事建档后发放的工号" autocomplete="off">
+            </div>
+            <div class="field-block">
                 <label>登录账号</label>
                 <input class="inp" v-model="form.username" placeholder="字母或数字，登录使用" autocomplete="username">
             </div>
@@ -80,7 +84,7 @@
         </div>
 
         <div class="auth-tip">
-            注册接口：POST /auth/register（字段 username / password / realName / phone / email / emailCode）<br>
+            注册接口：POST /auth/register（字段 empNo / username / password / realName / phone / email / emailCode）<br>
             验证码接口：POST /auth/sendEmailCode（字段 email）
         </div>
     </div>
@@ -101,7 +105,7 @@
                 </div>
                 <div class="aside-item">
                     <span class="ico"><svg viewBox="0 0 24 24"><rect x="3.6" y="5.4" width="16.8" height="14.6" rx="2.2"/><path d="M8 3.4v3.4M16 3.4v3.4M3.6 10h16.8"/></svg></span>
-                    注册即写入 sys_user，并绑定员工角色
+                    凭工号匹配人事档案，激活登录账号
                 </div>
                 <div class="aside-item">
                     <span class="ico"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.4"/><path d="M12 7.6V12l3.2 2"/></svg></span>
@@ -138,7 +142,7 @@
 
     createApp({
         setup() {
-            const form = ref({ username: '', password: '', realName: '', phone: '', email: '', emailCode: '' });
+            const form = ref({ empNo: '', username: '', password: '', realName: '', phone: '', email: '', emailCode: '' });
             const loading = ref(false);
             const sending = ref(false);
             const counting = ref(0);
@@ -178,6 +182,7 @@
             const doRegister = () => {
                 msg.value = { type: '', text: '' };
                 const f = form.value;
+                if (!f.empNo) return fail('请填写工号');
                 if (!f.username) return fail('请填写登录账号');
                 if (!f.password || f.password.length < 6) return fail('密码至少 6 位');
                 if (!f.realName) return fail('请填写真实姓名');
@@ -187,6 +192,7 @@
 
                 loading.value = true;
                 API.register({
+                    empNo: f.empNo.trim(),
                     username: f.username.trim(),
                     password: f.password,
                     realName: f.realName.trim(),
