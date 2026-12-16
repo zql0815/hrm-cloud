@@ -89,7 +89,7 @@ public class BusinessTripScheduledTasks {
                 SimpleMailMessage msg = new SimpleMailMessage();
                 msg.setFrom("2493471782@qq.com");
                 msg.setTo(to);
-                msg.setSubject("【HRM人事系统】" + subject);
+                msg.setSubject("【和序人事系统】" + subject);
                 msg.setText(text);
                 mailSender.send(msg);
             } catch (Exception ignored) {

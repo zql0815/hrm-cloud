@@ -27,12 +27,12 @@ public class ApprovalNotifyService {
 
         String typeLabel = typeLabel(applyType);
         String actionLabel = "APPROVE".equals(action) ? "已通过" : "已驳回";
-        String subject = "【HRM人事系统】您的" + typeLabel + "申请" + actionLabel;
+        String subject = "【和序人事系统】您的" + typeLabel + "申请" + actionLabel;
         String text = "您好 " + (user.getRealName() != null ? user.getRealName() : "用户") + "：\n\n"
                 + "您提交的【" + typeLabel + "申请】" + actionLabel + "了。\n"
                 + (remark != null && !remark.trim().isEmpty() ? "审批意见：" + remark + "\n" : "")
-                + "\n请登录 HRM 系统查看详情。\n\n"
-                + "HRM 人事系统";
+                + "\n请登录和序系统查看详情。\n\n"
+                + "和序 · 人事系统";
 
         new Thread(() -> {
             try {

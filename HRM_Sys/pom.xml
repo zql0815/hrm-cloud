@@ -9,8 +9,8 @@
     <version>1.0-SNAPSHOT</version>
     <packaging>pom</packaging>
 
-    <name>HRM_Sys</name>
-    <description>人事管理系统（HRM）：通用模块 + 前台模块（客户端） + 后台模块（管理员端）</description>
+    <name>和序 Hrmony</name>
+    <description>和序（Hrmony）人力资源管理系统：通用模块 + 员工端 + 管理端</description>
 
     <modules>
         <module>hrm-common</module>

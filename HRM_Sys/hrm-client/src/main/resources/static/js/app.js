@@ -1,5 +1,5 @@
 /* =====================================================================
-   HRM 员工门户 · 应用脚本
+   和序 Hrmony · 员工门户应用脚本
    技术栈：Vue 3（全局构建）+ axios + 原生 CSS
    数据来源：hrm-client 现有接口（见 js/api.js）
    边界：只读「我」的数据 —— 不含全员名册、公司编制、他人申请
@@ -4335,7 +4335,7 @@ if (!ghost || !cv) { done(); return; }
     // 兜底：模板里某个表达式出错时，至少把错误留在控制台，便于定位，不静默白屏
     if (app && app.config) {
         app.config.errorHandler = function (err, vm, info) {
-            console.error('[HRM] 渲染出错:', info, err);
+            console.error('[和序] 渲染出错:', info, err);
         };
     }
 

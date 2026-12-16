@@ -15,12 +15,12 @@ public class SwaggerConfig {
     @Bean("clientOpenAPI")
     public OpenAPI clientOpenAPI() {
         Contact contact = new Contact();
-        contact.setName("HRM_Sys");
+        contact.setName("和序 Hrmony");
         contact.setEmail("3501716197@qq.com");
 
         return new OpenAPI()
                 .info(new Info()
-                        .title("HRM_Sys 前台模块（客户端）API")
+                        .title("和序 Hrmony · 员工端 API")
                         .version("1.0")
                         .description("面向员工的客户端接口")
                         .contact(contact));

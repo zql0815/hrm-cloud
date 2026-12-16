@@ -37,7 +37,7 @@ public class EmailCodeService {
                 SimpleMailMessage msg = new SimpleMailMessage();
                 msg.setFrom("2493471782@qq.com");
                 msg.setTo(email);
-                msg.setSubject("【HRM人事系统】注册验证码");
+                msg.setSubject("【和序人事系统】注册验证码");
                 msg.setText("您的注册验证码是：" + code + "，5分钟内有效，请勿泄露给他人。");
                 mailSender.send(msg);
             } catch (Exception e) {
