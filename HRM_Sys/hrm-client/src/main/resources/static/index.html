@@ -123,7 +123,7 @@
                         <span v-if="msgUnread > 0" class="bell-badge">{{ msgUnread > 9 ? '9+' : msgUnread }}</span>
                     </div>
 
-                    <div class="hero-ava" :class="{ 'has-dot': pendingCount > 0 }"
+                    <div class="hero-ava"
                          @click="go('profile')">
                         <img v-if="me.avatar" :src="me.avatar" alt="">
                         <span v-else>{{ initials }}</span>

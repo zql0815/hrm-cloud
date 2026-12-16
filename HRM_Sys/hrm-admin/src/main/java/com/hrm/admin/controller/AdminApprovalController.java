@@ -86,6 +86,52 @@ public class AdminApprovalController {
         return ResponseResult.success(recordMapper.selectByApply(applyType, applyId));
     }
 
+    @GetMapping("/pendingCount")
+    public ResponseResult<Map<String, Object>> pendingCount(@RequestParam Long userId) {
+        boolean all = userId != null && (hasRole(userId, GlobalConstant.ROLE_KEY_ADMIN)
+                || hasRole(userId, GlobalConstant.ROLE_KEY_HR));
+        long count = 0;
+        count += countPending(overtimeMapper.selectAll(), all, userId,
+                o -> ((OvertimeApply) o).getAuditStatus(),
+                o -> ((OvertimeApply) o).getCurrentAuditorId() == null ? null : ((OvertimeApply) o).getCurrentAuditorId().longValue());
+        count += countPending(tripMapper.selectAll(), all, userId,
+                o -> ((BusinessTripApply) o).getAuditStatus(),
+                o -> ((BusinessTripApply) o).getCurrentAuditorId());
+        count += countPending(reimburseMapper.selectAll(), all, userId,
+                o -> ((BusinessTripReimburse) o).getAuditStatus(),
+                o -> ((BusinessTripReimburse) o).getCurrentAuditorId());
+        count += countPending(clockMapper.selectAll(), all, userId,
+                o -> ((ClockRepairApply) o).getAuditStatus(),
+                o -> ((ClockRepairApply) o).getCurrentAuditorId());
+        count += countPending(leaveMapper.selectAll(), all, userId,
+                o -> ((LeaveApply) o).getAuditStatus(),
+                o -> ((LeaveApply) o).getCurrentAuditorId() == null ? null : ((LeaveApply) o).getCurrentAuditorId().longValue());
+        count += countPending(resignationMapper.selectAll(), all, userId,
+                o -> ((ResignationApply) o).getAuditStatus(),
+                o -> ((ResignationApply) o).getCurrentAuditorId());
+        count += countPending(regularMapper.selectAll(), all, userId,
+                o -> ((RegularApply) o).getAuditStatus(),
+                o -> ((RegularApply) o).getCurrentAuditorId());
+        Map<String, Object> data = new HashMap<>();
+        data.put("count", count);
+        return ResponseResult.success(data);
+    }
+
+    private long countPending(List<?> list, boolean all, Long userId,
+                              java.util.function.Function<Object, String> statusFn,
+                              java.util.function.Function<Object, Long> auditorFn) {
+        if (list == null) return 0;
+        long n = 0;
+        for (Object o : list) {
+            String st = statusFn.apply(o);
+            if (st == null || !"PENDING".equalsIgnoreCase(st.trim())) continue;
+            if (all) { n++; continue; }
+            Long auditor = auditorFn.apply(o);
+            if (auditor != null && auditor.equals(userId)) n++;
+        }
+        return n;
+    }
+
     @PostMapping("/approve")
     @Transactional
     public ResponseResult<Void> approve(@RequestBody Map<String, Object> params) {

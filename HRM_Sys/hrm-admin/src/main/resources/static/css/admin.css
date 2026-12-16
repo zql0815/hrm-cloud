@@ -342,6 +342,23 @@ html, body {
 .el-sub-menu.is-active .el-sub-menu__title { color: var(--ink) !important; }
 .el-menu--collapse .el-menu-item, .el-menu--collapse .el-sub-menu__title { padding-left: 0 !important; justify-content: center; }
 
+.menu-badge {
+    margin-left: auto;
+    min-width: 18px;
+    height: 16px;
+    padding: 0 5px;
+    border-radius: 9px;
+    background: #E5484D;
+    color: #fff;
+    font-size: 10px;
+    font-weight: 600;
+    line-height: 16px;
+    text-align: center;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
 .adm-rail-foot { border-top: 1px solid var(--line); padding: 10px 8px 12px; }
 .adm-workcard {
     display: flex; align-items: center; gap: 8px;
