@@ -1555,15 +1555,33 @@ if (!ghost || !cv) { done(); return; }
                     var typeTitleMap = { overtime: '加班申请', trip: '出差申请', leave: '请假申请', repair: '补卡申请', resignation: '离职申请', reimburse: '报销申请' };
                     this.form.title = typeTitleMap[p.type] || '申请';
                     this.form.reason = raw.reason || '';
-                    var sStr = clampDt(raw.startTime, 9, 0);
-                    var eStr = clampDt(raw.endTime, 17, 0);
-                    if (sStr && eStr && new Date(eStr).getTime() <= new Date(sStr).getTime()) {
-                        var sd = new Date(sStr); sd.setHours(sd.getHours() + 8);
-                        eStr = fmt(sd);
+                    var isSpan = (p.type === 'trip' || p.type === 'leave');
+                    var rawS = toDate(raw.startTime);
+                    var rawE = toDate(raw.endTime);
+                    var sStr = '';
+                    var eStr = '';
+                    if (isSpan && rawS && rawE && rawS.getTime() >= todayTs.getTime()) {
+                        /* 跨天的出差/请假、且还没开始：起止时间原样保留，不能压成今天一天 */
+                        sStr = fmt(rawS);
+                        eStr = fmt(rawE);
+                    } else if (isSpan && rawS && rawE) {
+                        /* 已经过去或已开始：整段平移到今天，天数保持不变 */
+                        var shiftMs = todayTs.getTime() - new Date(rawS.getFullYear(), rawS.getMonth(), rawS.getDate()).getTime();
+                        sStr = fmt(new Date(rawS.getTime() + shiftMs));
+                        eStr = fmt(new Date(rawE.getTime() + shiftMs));
+                    } else {
+                        sStr = clampDt(raw.startTime, 9, 0);
+                        eStr = clampDt(raw.endTime, 17, 0);
+                        if (sStr && eStr && new Date(eStr).getTime() <= new Date(sStr).getTime()) {
+                            var sd = new Date(sStr); sd.setHours(sd.getHours() + 8);
+                            eStr = fmt(sd);
+                        }
                     }
                     this.form.startTime = sStr;
                     this.form.endTime = eStr;
-                    /* 时间已换到今天：加班时长按新时间重算，不能沿用被驳回那条的旧值 */
+                    this.drawer.title = '重新提交' + (typeTitleMap[p.type] || '申请');
+                    this.drawer.sub = '该申请被驳回，修改后可再次提交审批';
+                    /* 时间已经变了：加班时长必须按新时间重算，不能沿用被驳回那条的旧值 */
                     this._recalcOvertimeHours();
                     this.form.overtimeLocation = raw.overtimeLocation || '';
                     this.form.destination = raw.destination || '';
@@ -1571,8 +1589,10 @@ if (!ghost || !cv) { done(); return; }
                     this.form.hotelFee = raw.hotelFee != null && raw.hotelFee !== '' ? this.roundFee(raw.hotelFee) : '0.00';
                     this.form.transportFee = raw.transportFee != null && raw.transportFee !== '' ? this.roundFee(raw.transportFee) : '0.00';
                     this.form.leaveType = raw.leaveType || '事假';
-                    this.form.totalDay = raw.totalDay || '';
-                    this.form.workDay = raw.workDay || raw.totalDay || '';
+                    this.form.totalDay = '';
+                    this.form.workDay = '';
+                    this._recalcDays();
+                    if (p.type === 'leave') this.form.workDay = this.form.totalDay;
                     this.form.clockType = raw.clockType || 'IN';
                     this.form.targetClockTime = isRepair ? (function () {
                         var d = toDate(raw.targetClockTime); if (!d) return '';
