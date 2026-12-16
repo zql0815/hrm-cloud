@@ -380,7 +380,7 @@
                         <tr>
                             <th style="width:34%">标题</th>
                             <th>时间</th>
-                            <th>{{ applyTab === 'overtime' ? '时长' : (applyTab === 'trip' ? '天数' : (applyTab === 'leave' ? '请假天数' : (applyTab === 'resignation' ? '离职类型' : (applyTab === 'repair' ? '补卡类型' : '—')))) }}</th>
+                            <th>{{ applyTab === 'overtime' ? '时长' : (applyTab === 'trip' ? '天数' : (applyTab === 'leave' ? '请假天数' : (applyTab === 'regular' ? '转正日期' : (applyTab === 'resignation' ? '离职类型' : (applyTab === 'repair' ? '补卡类型' : '—'))))) }}</th>
                             <th>状态</th>
                             <th style="width:170px">操作</th>
                         </tr>
@@ -403,6 +403,7 @@
                                     <button class="pill solid" v-if="applyTab === 'trip' && row.st && (row.st.code === 'pass' || row.st.code === 'done') && canReimburse(row)" @click="openReimburse(row)">报销</button>
                                     <button class="pill red" v-if="row.cancelable && applyTab === 'leave'" @click="cancelLeave(row)">撤回</button>
                                     <button class="pill red" v-if="row.cancelable && applyTab === 'resignation'" @click="cancelResignation(row)">撤回</button>
+                                    <button class="pill red" v-if="row.cancelable && applyTab === 'regular'" @click="cancelRegular(row)">撤回</button>
                                     <button class="pill red" v-if="row.cancelable && applyTab === 'repair'" @click="cancelRepair(row)">撤回</button>
                                 </div>
                             </td>
@@ -982,6 +983,18 @@
                             </div>
                         </template>
 
+                        <!-- 转正 -->
+                        <template v-else-if="drawer.type === 'regular' || drawer.type === 'reedit_regular'">
+                            <div class="field">
+                                <label>拟转正日期</label>
+                                <input type="date" v-model="form.expectDate" :min="todayMinDate" @keydown.prevent>
+                            </div>
+                            <div class="field full">
+                                <label>试用期述职</label>
+                                <textarea v-model="form.selfReview" placeholder="简要说明试用期工作表现、成果与不足"></textarea>
+                            </div>
+                        </template>
+
                         <!-- 离职 -->
                         <template v-else-if="drawer.type === 'resignation' || drawer.type === 'reedit_resignation'">
                             <div class="field">
@@ -1003,7 +1016,7 @@
                             </div>
                         </template>
 
-                        <div class="field full" v-if="drawer.type !== 'reimburse'">
+                        <div class="field full" v-if="drawer.type !== 'reimburse' && drawer.type !== 'regular' && drawer.type !== 'reedit_regular'">
                             <label>{{ (drawer.type === 'leave' || drawer.type === 'reedit_leave') ? '请假原因' : ((drawer.type === 'repair' || drawer.type === 'reedit_repair') ? '补卡原因' : ((drawer.type === 'resignation' || drawer.type === 'reedit_resignation') ? '离职原因' : ((drawer.type === 'trip' || drawer.type === 'reedit_trip') ? '出差事由' : '加班原因'))) }}</label>
                             <textarea v-model="form.reason" placeholder="简要说明事由，便于审批人判断"></textarea>
                         </div>

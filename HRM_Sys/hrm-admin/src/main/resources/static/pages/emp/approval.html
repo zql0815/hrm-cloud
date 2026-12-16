@@ -408,6 +408,48 @@
             </div>
         </el-tab-pane>
 
+        <el-tab-pane label="转正申请" name="regular">
+            <div class="toolbar">
+                <el-select v-model="statusFilter" placeholder="全部状态" clearable style="width:140px">
+                    <el-option label="待审批" value="pending"></el-option>
+                    <el-option label="已通过" value="approved"></el-option>
+                    <el-option label="已撤回" value="withdrawn"></el-option>
+                </el-select>
+                <el-input v-model="keyword" placeholder="搜索标题 / 申请人" clearable style="width:220px"></el-input>
+                <el-button @click="loadRegular">刷新</el-button>
+                <span class="muted" style="margin-left:auto;font-size:12px">共 {{ rowsOf('regular').length }} 条</span>
+            </div>
+            <div class="table-wrap">
+            <el-table :data="rowsOf('regular')" v-loading="loading.regular" border stripe>
+                <el-table-column prop="title" label="申请标题" min-width="180">
+                    <template #default="{ row }">{{ row.title || '转正申请' }}</template>
+                </el-table-column>
+                <el-table-column label="申请人" width="120">
+                    <template #default="{ row }">{{ nameOf(row.userId) }}</template>
+                </el-table-column>
+                <el-table-column label="拟转正日期" width="140">
+                    <template #default="{ row }">{{ dt(row.expectDate) }}</template>
+                </el-table-column>
+                <el-table-column label="试用期述职" min-width="180" show-overflow-tooltip>
+                    <template #default="{ row }">{{ row.selfReview || '—' }}</template>
+                </el-table-column>
+                <el-table-column label="状态" width="110" align="center">
+                    <template #default="{ row }">
+                        <el-tag size="small" :type="statusOf(row.auditStatus).type">{{ statusOf(row.auditStatus).text }}</el-tag>
+                    </template>
+                </el-table-column>
+                <el-table-column label="当前审批人" width="120">
+                    <template #default="{ row }">{{ row.currentAuditorId ? nameOf(row.currentAuditorId) : '—' }}</template>
+                </el-table-column>
+                <el-table-column label="操作" width="90" align="center" fixed="right">
+                    <template #default="{ row }">
+                        <el-button link type="primary" @click="showDetail('regular', row)">查看</el-button>
+                    </template>
+                </el-table-column>
+            </el-table>
+            </div>
+        </el-tab-pane>
+
         <el-tab-pane label="离职申请" name="resign">
             <div class="toolbar">
                 <el-select v-model="statusFilter" placeholder="全部状态" clearable style="width:140px">
@@ -488,6 +530,10 @@
                         <img v-for="(u, i) in parseInvoiceUrls(detailRow.invoiceUrls)" :key="i" :src="u" style="width:90px;height:90px;object-fit:cover;border:1px solid #eee;border-radius:6px;cursor:pointer" @click="previewCert(u)">
                     </div>
                 </el-descriptions-item>
+            </template>
+            <template v-else-if="detailType === 'regular'">
+                <el-descriptions-item label="拟转正日期">{{ dt(detailRow.expectDate) }}</el-descriptions-item>
+                <el-descriptions-item label="试用期述职" :span="2">{{ detailRow.selfReview || '—' }}</el-descriptions-item>
             </template>
             <template v-else-if="detailType === 'resign'">
                 <el-descriptions-item label="离职类型">
@@ -818,8 +864,8 @@
             const activeTab = ref(_defaultTab);
             const statusFilter = ref('');
             const keyword = ref('');
-            const loading = reactive({ overtime: false, trip: false, tripReimburse: false, clock: false, leave: false, resign: false });
-            const data = reactive({ overtime: [], trip: [], tripReimburse: [], clock: [], leave: [], resign: [] });
+            const loading = reactive({ overtime: false, trip: false, tripReimburse: false, clock: false, leave: false, regular: false, resign: false });
+            const data = reactive({ overtime: [], trip: [], tripReimburse: [], clock: [], leave: [], regular: [], resign: [] });
             const userMap = ref({});
 
             const detailVisible = ref(false);
@@ -916,11 +962,11 @@
             };
 
             const auditTypeLabel = () => {
-                const map = { overtime: '加班申请', trip: '出差申请', tripReimburse: '出差报销', clock: '补卡申请', leave: '请假申请', resign: '离职申请' };
+                const map = { overtime: '加班申请', trip: '出差申请', tripReimburse: '出差报销', clock: '补卡申请', leave: '请假申请', regular: '转正申请', resign: '离职申请' };
                 return map[detailType.value] || '申请';
             };
             const auditTypeBadgeClass = () => {
-                const map = { overtime: 'ad-type-overtime', trip: 'ad-type-trip', tripReimburse: 'ad-type-reimburse', clock: 'ad-type-clock', leave: 'ad-type-leave', resign: 'ad-type-resign' };
+                const map = { overtime: 'ad-type-overtime', trip: 'ad-type-trip', tripReimburse: 'ad-type-reimburse', clock: 'ad-type-clock', leave: 'ad-type-leave', regular: 'ad-type-leave', resign: 'ad-type-resign' };
                 return map[detailType.value] || 'ad-type-overtime';
             };
 
@@ -959,7 +1005,7 @@
             };
 
             const counts = computed(() => {
-                const all = _scopeListForNormalUser([...data.overtime, ...data.trip, ...data.tripReimburse, ...data.clock, ...data.leave, ...data.resign]);
+                const all = _scopeListForNormalUser([...data.overtime, ...data.trip, ...data.tripReimburse, ...data.clock, ...data.leave, ...data.regular, ...data.resign]);
                 const c = { pending: 0, approved: 0, rejected: 0, cancelled: 0, withdrawn: 0, total: all.length };
                 all.forEach(r => {
                     const k = statusOf(r.auditStatus).key;
@@ -1067,6 +1113,18 @@
                 }
             };
 
+            const loadRegular = async () => {
+                loading.regular = true;
+                try {
+                    const { data: res } = await axiosInstance.get('/admin/regular/list');
+                    data.regular = (res.code === '200' && Array.isArray(res.data)) ? res.data : [];
+                } catch (e) {
+                    data.regular = [];
+                } finally {
+                    loading.regular = false;
+                }
+            };
+
             const loadTripReimburse = async () => {
                 loading.tripReimburse = true;
                 try {
@@ -1086,19 +1144,20 @@
                 if (name === 'tripReimburse' && !data.trip.length) loadTrips();
                 if (name === 'clock' && !data.clock.length) loadClockRepair();
                 if (name === 'leave' && !data.leave.length) loadLeave();
+                if (name === 'regular' && !data.regular.length) loadRegular();
                 if (name === 'resign' && !data.resign.length) loadResignation();
             };
 
             const showDetail = async (type, row) => {
                 detailType.value = type;
                 detailRow.value = row;
-                const titles = { overtime: '加班申请详情', trip: '出差申请详情', tripReimburse: '出差报销详情', clock: '补卡申请详情', leave: '请假申请详情', resign: '离职申请详情' };
+                const titles = { overtime: '加班申请详情', trip: '出差申请详情', tripReimburse: '出差报销详情', clock: '补卡申请详情', leave: '请假申请详情', regular: '转正申请详情', resign: '离职申请详情' };
                 detailTitle.value = (titles[type] || '申请详情') + ' #' + row.id;
                 detailRecords.value = [];
                 auditRemark.value = '';
                 auditVisible.value = false;
                 try {
-                    const applyTypeMap = { overtime: 'OVERTIME', trip: 'TRIP', tripReimburse: 'TRIP_REIMBURSE', clock: 'CLOCK_REPAIR', leave: 'LEAVE', resign: 'RESIGNATION' };
+                    const applyTypeMap = { overtime: 'OVERTIME', trip: 'TRIP', tripReimburse: 'TRIP_REIMBURSE', clock: 'CLOCK_REPAIR', leave: 'LEAVE', regular: 'REGULAR', resign: 'RESIGNATION' };
                     const { data: res } = await axiosInstance.get('/approval/records', {
                         params: { applyType: applyTypeMap[type] || 'OVERTIME', applyId: row.id }
                     });
@@ -1145,7 +1204,7 @@
 
                 try {
                     const api = action === 'approve' ? '/approval/approve' : '/approval/reject';
-                    const applyTypeMap = { trip: 'TRIP', tripReimburse: 'TRIP_REIMBURSE', clock: 'CLOCK_REPAIR', leave: 'LEAVE', resign: 'RESIGNATION' };
+                    const applyTypeMap = { trip: 'TRIP', tripReimburse: 'TRIP_REIMBURSE', clock: 'CLOCK_REPAIR', leave: 'LEAVE', regular: 'REGULAR', resign: 'RESIGNATION' };
                     const applyType = applyTypeMap[detailType.value] || 'OVERTIME';
                     const body = {
                         applyType: applyType,
@@ -1165,6 +1224,7 @@
                         else if (detailType.value === 'tripReimburse') { await loadTripReimburse(); await loadTrips(); }
                         else if (detailType.value === 'clock') await loadClockRepair();
                         else if (detailType.value === 'leave') await loadLeave();
+                        else if (detailType.value === 'regular') await loadRegular();
                         else if (detailType.value === 'resign') await loadResignation();
                         else await loadOvertime();
                     } else {
@@ -1186,6 +1246,7 @@
                 else if (activeTab.value === 'tripReimburse') { loadTripReimburse(); loadTrips(); }
                 else if (activeTab.value === 'clock') loadClockRepair();
                 else if (activeTab.value === 'leave') loadLeave();
+                else if (activeTab.value === 'regular') loadRegular();
                 else if (activeTab.value === 'resign') loadResignation();
                 else loadOvertime();
             });
@@ -1199,7 +1260,7 @@
                 leaveTypeLabel, resignTypeLabel, auditTypeLabel, auditTypeBadgeClass,
                 statusOf, tripStatusOf, dt, nameOf, rowsOf, counts, actionLabelOf, timelineTypeOf,
                 fmtFee, countInvoice, parseInvoiceUrls, tripTitleOf, previewCert,
-                loadOvertime, loadTrips, loadTripReimburse, loadClockRepair, loadLeave, loadResignation, onTabChange,
+                loadOvertime, loadTrips, loadTripReimburse, loadClockRepair, loadLeave, loadRegular, loadResignation, onTabChange,
                 showDetail, openAudit, submitAudit
             };
         }

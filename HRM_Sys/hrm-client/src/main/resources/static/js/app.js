@@ -148,6 +148,7 @@
 
                 applyTab: 'overtime',
                 resignation: [],
+                regular: [],
 
                 expanded: {},
                 activeDept: null,
@@ -794,6 +795,7 @@
                     { key: 'trip', name: '出差', count: this.trip.length },
                     { key: 'leave', name: '请假', count: this.leave.length },
                     { key: 'repair', name: '补卡', count: this.repair.length },
+                    { key: 'regular', name: '转正', count: this.regular.length },
                     { key: 'resignation', name: '离职', count: this.resignation.length }
                 ];
             },
@@ -806,7 +808,7 @@
                 return this.rowsOf(this.applyTab).map(function (r) { return self.decorateRow(r); });
             },
             allApplyCount: function () {
-                return this.overtime.length + this.trip.length + this.leave.length + this.repair.length + this.resignation.length;
+                return this.overtime.length + this.trip.length + this.leave.length + this.repair.length + this.regular.length + this.resignation.length;
             },
             passedCount: function () {
                 return this.allApplies().filter(function (a) { return a.st.code === 'pass'; }).length;
@@ -1552,7 +1554,7 @@ if (!ghost || !cv) { done(); return; }
                         return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
                     };
                     var isRepair = (p.type === 'repair');
-                    var typeTitleMap = { overtime: '加班申请', trip: '出差申请', leave: '请假申请', repair: '补卡申请', resignation: '离职申请', reimburse: '报销申请' };
+                    var typeTitleMap = { overtime: '加班申请', trip: '出差申请', leave: '请假申请', repair: '补卡申请', regular: '转正申请', resignation: '离职申请', reimburse: '报销申请' };
                     this.form.title = typeTitleMap[p.type] || '申请';
                     this.form.reason = raw.reason || '';
                     var isSpan = (p.type === 'trip' || p.type === 'leave');
@@ -1607,6 +1609,8 @@ if (!ghost || !cv) { done(); return; }
                     this.form.resignType = raw.resignType || '主动辞职';
                     this.form.applyDate = clampD(raw.applyDate);
                     this.form.expectLeaveDate = clampD(raw.expectLeaveDate);
+                    this.form.expectDate = clampD(raw.expectDate);
+                    this.form.selfReview = raw.selfReview || '';
                 } else if (p.kind === 'pending') {
                     this.applyTab = p.type;
                     this.go('apply');
@@ -1811,7 +1815,7 @@ if (!ghost || !cv) { done(); return; }
                     'h｜待审批' + pending + '条｜未读' + (this.msgUnread || 0) + '条');
 
                 /* 申请明细：只给"待审批几条"会让它答不出"我通过几条、驳回几条" */
-                var TYPE_CN = { overtime: '加班', trip: '出差', leave: '请假', repair: '补卡', resignation: '离职' };
+                var TYPE_CN = { overtime: '加班', trip: '出差', leave: '请假', repair: '补卡', regular: '转正', resignation: '离职' };
                 var ST_CN = { pass: '通过', pending: '待批', reject: '驳回', cancel: '撤回', other: '其他' };
                 var groups = {};
                 applies.forEach(function (a) {
@@ -1831,7 +1835,7 @@ if (!ghost || !cv) { done(); return; }
                     });
                 });
                 var applyLines = [];
-                ['trip', 'leave', 'overtime', 'repair', 'resignation'].forEach(function (tp) {
+                ['trip', 'leave', 'overtime', 'repair', 'regular', 'resignation'].forEach(function (tp) {
                     var g = groups[tp];
                     if (!g) return;
                     var stTxt = Object.keys(g.st).map(function (k) { return (ST_CN[k] || k) + g.st[k]; }).join('/');
@@ -1871,7 +1875,7 @@ if (!ghost || !cv) { done(); return; }
                     '我的申请=tab 切 加班/请假/出差/补卡/离职，右上角新建，已通过的出差行右侧有「报销」按钮；' +
                     '请假详情里病假可传「医院诊断证明」(审批中可随时补传不影响审批，驳回后入口关闭，要重新提交一条)；我的考勤=月度明细+迟到早退统计；' +
                     '消息中心=点信封后右侧滑出抽屉，公告也在这里。禁止臆造"底部导航""右上角菜单"，结构里没写的就说描述不了');
-                L.push('【可用】home/attendance/apply(overtime|leave|trip|repair|resignation)/profile/org/messages');
+                L.push('【可用】home/attendance/apply(overtime|leave|trip|repair|regular|resignation)/profile/org/messages');
                 return L.join('\n');
             },
             /* 只把回答显示在对话框里。之前会根据回答里出现的「考勤/申请」等词强行 go 到别的页面，
@@ -1900,6 +1904,8 @@ if (!ghost || !cv) { done(); return; }
                     this.applyTab = 'leave'; go = 'apply'; answer = '已打开请假申请';
                 } else if (lower.indexOf('出差') >= 0) {
                     this.applyTab = 'trip'; go = 'apply'; answer = '已打开出差申请';
+                } else if (lower.indexOf('转正') >= 0) {
+                    this.applyTab = 'regular'; go = 'apply'; answer = '已打开转正申请';
                 } else if (lower.indexOf('离职') >= 0 || lower.indexOf('辞职') >= 0) {
                     this.applyTab = 'resignation'; go = 'apply'; answer = '已打开离职申请';
                 } else if (lower.indexOf('申请') >= 0 || lower.indexOf('审批') >= 0) {
@@ -2233,7 +2239,7 @@ if (!ghost || !cv) { done(); return; }
             /* 真正执行：跳页 / 打开申请抽屉 + 预填表单。提交仍然要用户自己点 */
             _runAiAction: function (a) {
                 if (!a) return;
-                var names = { overtime: '加班', leave: '请假', trip: '出差', repair: '补卡', resignation: '离职' };
+                var names = { overtime: '加班', leave: '请假', trip: '出差', repair: '补卡', regular: '转正', resignation: '离职' };
                 var pages = { home: '首页', attendance: '考勤', apply: '申请中心', profile: '个人信息', org: '组织架构', messages: '消息中心' };
                 /* 带 reimburse 时 tab 只是"切到出差列表"，不能再当新建表单打开 */
                 var type = a.reimburse ? null : (a.create || a.tab);
@@ -2525,6 +2531,7 @@ if (!ghost || !cv) { done(); return; }
                 API.leaveMine(self.userId).then(function (l) { self.leave = l || []; }).catch(function () { });
                 API.repairMine(self.userId).then(function (l) { self.repair = l || []; }).catch(function () { });
                 API.resignationMine(self.userId).then(function (l) { self.resignation = l || []; }).catch(function () { });
+                API.regularMine(self.userId).then(function (l) { self.regular = l || []; }).catch(function () { });
             },
             /* 今日状态：打卡记录 / 今日考勤 / 今日排班（决定「待我处理」里有没有未打卡那条） */
             loadTodayClock: function () {
@@ -2696,6 +2703,7 @@ if (!ghost || !cv) { done(); return; }
                 if (type === 'overtime') return this.overtime;
                 if (type === 'trip') return this.trip;
                 if (type === 'leave') return this.leave;
+                if (type === 'regular') return this.regular;
                 if (type === 'resignation') return this.resignation;
                 return this.repair;
             },
@@ -2747,6 +2755,12 @@ if (!ghost || !cv) { done(); return; }
                     r.extra = raw.leaveType || '未填类型';
                     r.cancelable = st.code === 'pending';
                     r.reeditable = st.code === 'pending';
+                } else if (type === 'regular') {
+                    r.range = raw.expectDate || '—';
+                    r.metric = '转正';
+                    r.extra = raw.selfReview || '未填述职说明';
+                    r.cancelable = st.code === 'pending';
+                    r.reeditable = st.code === 'pending';
                 } else if (type === 'resignation') {
                     r.range = raw.expectLeaveDate || '—';
                     r.metric = raw.resignType || '—';
@@ -2792,7 +2806,7 @@ if (!ghost || !cv) { done(); return; }
                             title: raw.title || (type === 'repair' ? '补卡申请' : '未命名申请'),
                             st: st,
                             timeText: d ? (fmtDT(d) + ' · ' + {
-                                overtime: '加班', trip: '出差', leave: '请假', repair: '补卡', resignation: '离职'
+                                overtime: '加班', trip: '出差', leave: '请假', repair: '补卡', regular: '转正', resignation: '离职'
                             }[type]) : '—',
                             at: d ? d.getTime() : 0
                         });
@@ -2802,6 +2816,7 @@ if (!ghost || !cv) { done(); return; }
                 push(this.trip, 'trip');
                 push(this.leave, 'leave');
                 push(this.repair, 'repair');
+                push(this.regular, 'regular');
                 push(this.resignation, 'resignation');
                 out.sort(function (a, b) { return b.at - a.at; });
                 var suppressed = this._suppressedRejectIds || [];
@@ -2817,7 +2832,7 @@ if (!ghost || !cv) { done(); return; }
                 this.refreshActiveTab();
             },
             refreshActiveTab: function () {
-                var map = { overtime: 'overtime', trip: 'trip', leave: 'leave', repair: 'repair', resignation: 'resignation' };
+                var map = { overtime: 'overtime', trip: 'trip', leave: 'leave', repair: 'repair', regular: 'regular', resignation: 'resignation' };
                 if (!map[this.applyTab]) this.applyTab = 'overtime';
             },
 
@@ -2956,6 +2971,7 @@ if (!ghost || !cv) { done(); return; }
                     trip: { title: '新建出差申请', sub: '支持跨天出差，系统自动计算天数' },
                     leave: { title: '新建请假申请', sub: '固定时段 09:00 - 18:00' },
                     repair: { title: '新建补卡申请', sub: '四个时段可选：09:00 / 12:00 / 13:30 / 18:00' },
+                    regular: { title: '新建转正申请', sub: '填写拟转正日期与试用期述职' },
                     resignation: { title: '新建离职申请', sub: '填写离职类型与最后工作日' },
                     reimburse: { title: '出差报销', sub: '填写实际费用并上传发票' }
                 };
@@ -2969,7 +2985,10 @@ if (!ghost || !cv) { done(); return; }
                 var initRepairDate = '';
                 var initApplyDate = '';
                 var initExpectDate = '';
-                if (type === 'overtime') {
+                var initRegularDate = '';
+                if (type === 'regular') {
+                    initRegularDate = s;
+                } else if (type === 'overtime') {
                     initStartTime = s + 'T18:00';
                     initEndTime = s + 'T21:00';
                     initHours = 3;
@@ -3006,6 +3025,7 @@ if (!ghost || !cv) { done(); return; }
                     clockType: 'IN', targetClockTime: initClockTime,
                     repairDate: initRepairDate,
                     resignType: '主动辞职', applyDate: initApplyDate, expectLeaveDate: initExpectDate,
+                    expectDate: initRegularDate, selfReview: '',
                     tripApplyId: 0,
                     actualHotelFee: '0.00', actualTransportFee: '0.00', actualMealFee: '0.00', actualOtherFee: '0.00',
                     invoices: [], remark: ''
@@ -3035,7 +3055,7 @@ if (!ghost || !cv) { done(); return; }
                             }
                         }
                     });
-                } else if (type === 'resignation' || type === 'reedit_resignation') {
+                } else if (type === 'resignation' || type === 'reedit_resignation' || type === 'regular' || type === 'reedit_regular') {
                     this.$nextTick(function () {
                         var todayMinVal = todayStr();
                         var dateInputs = document.querySelectorAll('input[type="date"]');
@@ -3077,6 +3097,12 @@ if (!ghost || !cv) { done(); return; }
                         { k: '结束时间', v: fmtDT(raw.endTime) },
                         { k: '请假天数', v: num(raw.totalDay) ? num(raw.totalDay) + ' 天' : '—' },
                         { k: '请假原因', v: raw.reason || '—' },
+                        { k: '提交时间', v: fmtDT(raw.createTime) }
+                    ];
+                } else if (this.applyTab === 'regular') {
+                    fields = [
+                        { k: '拟转正日期', v: raw.expectDate || '—' },
+                        { k: '试用期述职', v: raw.selfReview || '—' },
                         { k: '提交时间', v: fmtDT(raw.createTime) }
                     ];
                 } else if (this.applyTab === 'resignation') {
@@ -3479,6 +3505,17 @@ if (!ghost || !cv) { done(); return; }
                         reason: f.reason
                     };
                     call = API.leaveApply(payload);
+                } else if (type === 'regular') {
+                    checkD(f.expectDate, '拟转正日期');
+                    if (!f.expectDate) { this.toast('请选择拟转正日期', 'err'); return; }
+                    payload = {
+                        userId: Number(this.userId),
+                        title: f.title || '转正申请',
+                        expectDate: f.expectDate,
+                        selfReview: f.selfReview
+                    };
+                    if (this.form.id) payload.id = Number(this.form.id);
+                    call = this.form.id ? API.regularReedit(payload) : API.regularApply(payload);
                 } else if (type === 'resignation') {
                     checkD(f.applyDate, '申请日期');
                     checkD(f.expectLeaveDate, '期望离职日期');
@@ -3591,6 +3628,16 @@ if (!ghost || !cv) { done(); return; }
                     self.toast(e.message || '撤回失败', 'err');
                 });
             },
+            cancelRegular: function (row) {
+                var self = this;
+                if (!row.id) { this.toast('缺少记录 ID', 'err'); return; }
+                API.regularDelete(row.id).then(function () {
+                    self.toast('已撤回该转正申请', 'ok');
+                    self.loadApplies();
+                }).catch(function (e) {
+                    self.toast(e.message || '撤回失败', 'err');
+                });
+            },
             openReedit: function (row) {
                 var raw = row.raw || {};
                 var type = this.applyTab;
@@ -3599,6 +3646,7 @@ if (!ghost || !cv) { done(); return; }
                     trip: { title: '重新编辑出差申请', sub: '修改后重新提交审批' },
                     leave: { title: '重新编辑请假申请', sub: '修改后重新提交审批' },
                     repair: { title: '重新编辑补卡申请', sub: '修改后重新提交审批' },
+                    regular: { title: '重新编辑转正申请', sub: '修改后重新提交审批' },
                     resignation: { title: '重新编辑离职申请', sub: '修改后重新提交审批' }
                 };
                 var initFmt = function (v) {
@@ -3632,7 +3680,9 @@ if (!ghost || !cv) { done(); return; }
                     repairDate: initDate(raw.targetClockTime),
                     resignType: raw.resignType || '主动辞职',
                     applyDate: initDate(raw.applyDate),
-                    expectLeaveDate: initDate(raw.expectLeaveDate)
+                    expectLeaveDate: initDate(raw.expectLeaveDate),
+                    expectDate: initDate(raw.expectDate),
+                    selfReview: raw.selfReview || ''
                 };
                 this.drawer = {
                     type: 'reedit_' + type,
@@ -3719,6 +3769,17 @@ if (!ghost || !cv) { done(); return; }
                         reason: f.reason
                     };
                     call = API.leaveReedit(payload);
+                } else if (type === 'regular') {
+                    if (checkD(f.expectDate, '拟转正日期')) return;
+                    if (!f.expectDate) { this.toast('请选择拟转正日期', 'err'); return; }
+                    payload = {
+                        id: f.id,
+                        userId: Number(this.userId),
+                        title: f.title || '转正申请',
+                        expectDate: f.expectDate,
+                        selfReview: f.selfReview
+                    };
+                    call = API.regularReedit(payload);
                 } else if (type === 'resignation') {
                     if (checkD(f.applyDate, '申请日期')) return;
                     if (checkD(f.expectLeaveDate, '期望离职日期')) return;
@@ -4037,7 +4098,7 @@ if (!ghost || !cv) { done(); return; }
 
             /* 审批消息点进去，直接打开对应申请详情 */
             openApplyFromMessage: function (msg) {
-                var map = { OVERTIME: 'overtime', TRIP: 'trip', LEAVE: 'leave', CLOCK_REPAIR: 'repair', RESIGNATION: 'resignation' };
+                var map = { OVERTIME: 'overtime', TRIP: 'trip', LEAVE: 'leave', CLOCK_REPAIR: 'repair', REGULAR: 'regular', RESIGNATION: 'resignation' };
                 var type = map[msg.bizType] || 'overtime';
                 var self = this;
                 this.msgDrawer = false;

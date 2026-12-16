@@ -4,7 +4,10 @@ import com.hrm.common.config.GlobalConstant;
 import com.hrm.common.dto.ResponseResult;
 import com.hrm.common.entity.*;
 import com.hrm.common.mapper.*;
+import com.hrm.admin.service.NoticeBroadcastService;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.client.RestTemplate;
 
@@ -30,11 +33,14 @@ public class AdminApprovalController {
     private final ClockRepairApplyMapper clockMapper;
     private final LeaveApplyMapper leaveMapper;
     private final ResignationApplyMapper resignationMapper;
+    private final RegularApplyMapper regularMapper;
     private final ApprovalFlowRecordMapper recordMapper;
     private final SysUserRoleMapper userRoleMapper;
     private final SysRoleMapper roleMapper;
     private final SysDeptMapper deptMapper;
     private final SysUserMapper userMapper;
+    private final SysNoticeMapper noticeMapper;
+    private final NoticeBroadcastService noticeBroadcastService;
     private final RestTemplate restTemplate;
 
     public AdminApprovalController(OvertimeApplyMapper overtimeMapper,
@@ -43,11 +49,14 @@ public class AdminApprovalController {
                                    ClockRepairApplyMapper clockMapper,
                                    LeaveApplyMapper leaveMapper,
                                    ResignationApplyMapper resignationMapper,
+                                   RegularApplyMapper regularMapper,
                                    ApprovalFlowRecordMapper recordMapper,
                                    SysUserRoleMapper userRoleMapper,
                                    SysRoleMapper roleMapper,
                                    SysDeptMapper deptMapper,
                                    SysUserMapper userMapper,
+                                   SysNoticeMapper noticeMapper,
+                                   NoticeBroadcastService noticeBroadcastService,
                                    RestTemplate restTemplate) {
         this.overtimeMapper = overtimeMapper;
         this.tripMapper = tripMapper;
@@ -55,11 +64,14 @@ public class AdminApprovalController {
         this.clockMapper = clockMapper;
         this.leaveMapper = leaveMapper;
         this.resignationMapper = resignationMapper;
+        this.regularMapper = regularMapper;
         this.recordMapper = recordMapper;
         this.userRoleMapper = userRoleMapper;
         this.roleMapper = roleMapper;
         this.deptMapper = deptMapper;
         this.userMapper = userMapper;
+        this.noticeMapper = noticeMapper;
+        this.noticeBroadcastService = noticeBroadcastService;
         this.restTemplate = restTemplate;
     }
 
@@ -166,6 +178,7 @@ public class AdminApprovalController {
             case "LEAVE": return "请假";
             case "CLOCK_REPAIR": return "补卡";
             case "RESIGNATION": return "离职";
+            case "REGULAR": return "转正";
             default: return "申请";
         }
     }
@@ -228,6 +241,10 @@ public class AdminApprovalController {
             notifyHandoverPerson(h);
         }
 
+        if ("REGULAR".equalsIgnoreCase(applyType) && "approved".equals(afterStatus)) {
+            regularizeUser(h, auditorId);
+        }
+
         if ("pending".equals(afterStatus) && nextAuditorId != null) {
             Map<String, Object> body = new HashMap<>();
             body.put("receiverId", nextAuditorId);
@@ -260,6 +277,41 @@ public class AdminApprovalController {
         userMapper.updateById(update);
 
         userRoleMapper.deleteByUserId(user.getId().longValue());
+    }
+
+    private void regularizeUser(ApplyHolder h, Long auditorId) {
+        if (h == null || h.userId == null) return;
+        SysUser user = userMapper.selectById(h.userId.intValue());
+        if (user == null) return;
+
+        LocalDate formalDate = h.expectDate != null ? h.expectDate : LocalDate.now();
+
+        SysUser update = new SysUser();
+        update.setId(user.getId());
+        update.setFormalDate(formalDate);
+        userMapper.updateById(update);
+
+        String name = user.getRealName() != null ? user.getRealName() : "该员工";
+        SysNotice notice = new SysNotice();
+        notice.setTitle("恭喜 " + name + " 正式转正");
+        notice.setContent(name + " 已于 " + formalDate
+                + " 通过转正审批，正式成为公司正式员工。");
+        notice.setNoticeType("公告");
+        notice.setPublishStatus(1);
+        notice.setPublishTime(LocalDateTime.now());
+        notice.setCreateBy(auditorId);
+        noticeMapper.insert(notice);
+
+        if (TransactionSynchronizationManager.isActualTransactionActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    noticeBroadcastService.broadcast(notice);
+                }
+            });
+        } else {
+            noticeBroadcastService.broadcast(notice);
+        }
     }
 
     private void notifyHandoverPerson(ApplyHolder h) {
@@ -470,6 +522,16 @@ public class AdminApprovalController {
                 resignationMapper.update(r);
                 break;
             }
+            case "REGULAR": {
+                RegularApply r = new RegularApply();
+                r.setId(h.id);
+                r.setAuditStatus(status);
+                r.setCurrentAuditorId(currentAuditorId);
+                r.setCurrentNodeId(currentNodeId);
+                r.setAuditLevel(auditLevel);
+                regularMapper.update(r);
+                break;
+            }
             case "TRIP_REIMBURSE": {
                 BusinessTripReimburse r = new BusinessTripReimburse();
                 r.setId(h.id);
@@ -565,6 +627,19 @@ public class AdminApprovalController {
                 h.handoverPersonId = r.getHandoverPersonId();
                 return h;
             }
+            case "REGULAR": {
+                RegularApply r = regularMapper.selectById(applyId);
+                if (r == null) return null;
+                ApplyHolder h = new ApplyHolder();
+                h.type = "REGULAR";
+                h.id = applyId;
+                h.userId = r.getUserId();
+                h.auditStatus = r.getAuditStatus();
+                h.currentAuditorId = r.getCurrentAuditorId();
+                h.auditLevel = r.getAuditLevel();
+                h.expectDate = r.getExpectDate();
+                return h;
+            }
             case "TRIP_REIMBURSE": {
                 BusinessTripReimburse r = reimburseMapper.selectById(applyId);
                 if (r == null) return null;
@@ -594,6 +669,7 @@ public class AdminApprovalController {
         LocalDateTime startTime;
         LocalDateTime endTime;
         LocalDate expectLeaveDate;
+        LocalDate expectDate;
         Long handoverPersonId;
     }
 }

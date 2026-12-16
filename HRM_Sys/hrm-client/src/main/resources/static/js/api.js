@@ -464,6 +464,19 @@
         return http.delete('/resignationApply/' + id);
     }
 
+    function regularMine(userId) {
+        return http.get('/regularApply/mine', { params: { userId: userId } });
+    }
+    function regularApply(apply) {
+        return http.post('/regularApply/apply', apply);
+    }
+    function regularReedit(apply) {
+        return http.put('/regularApply/reedit', apply);
+    }
+    function regularDelete(id) {
+        return http.delete('/regularApply/' + id);
+    }
+
     function reimburseSubmit(reimburse) {
         return http.post('/reimburse/trip/submit', reimburse);
     }
@@ -550,6 +563,10 @@
         resignationApply: resignationApply,
         resignationReedit: resignationReedit,
         resignationDelete: resignationDelete,
+        regularMine: regularMine,
+        regularApply: regularApply,
+        regularReedit: regularReedit,
+        regularDelete: regularDelete,
         reimburseSubmit: reimburseSubmit,
         reimburseMine: reimburseMine,
         reimburseDetail: reimburseDetail,
