@@ -9,6 +9,7 @@ import com.hrm.common.service.SysLogService;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 
+import java.time.LocalDateTime;
 import java.util.List;
 
 @Service
@@ -37,5 +38,20 @@ public class SysLogServiceImpl implements SysLogService {
                 query.getStartTime(),
                 query.getEndTime());
         return new PageInfo<>(list);
+    }
+
+    @Override
+    public int cleanBefore(int keepDays) {
+        LocalDateTime before = LocalDateTime.now().minusDays(keepDays);
+        int total = 0;
+        // 分批删，每批 5000 条，避免一次性大事务把表锁住
+        while (true) {
+            int n = sysLogMapper.deleteBefore(before);
+            total += n;
+            if (n < 5000) {
+                break;
+            }
+        }
+        return total;
     }
 }

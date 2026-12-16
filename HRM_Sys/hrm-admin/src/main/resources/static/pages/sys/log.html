@@ -12,24 +12,39 @@
         .page-wrap { padding: 4px; }
         .search-form { margin-bottom: 16px; }
         .search-form .el-form-item { margin-bottom: 12px; }
-        .param-pre {
-            background: #f5f7fa;
-            padding: 10px;
-            border-radius: 4px;
-            font-size: 12px;
-            max-height: 300px;
-            overflow-y: auto;
-            white-space: pre-wrap;
-            word-break: break-all;
-            font-family: Consolas, Monaco, monospace;
+        .op-text { color: #303133; }
+        .log-summary {
+            background: #f4f8ff;
+            border-left: 4px solid #3b82f6;
+            border-radius: 6px;
+            padding: 14px 16px;
+            margin-bottom: 16px;
+            font-size: 15px;
+            line-height: 1.7;
+            color: #303133;
         }
+        .log-summary.is-bad { background: #fff5f5; border-left-color: #f56c6c; }
+        .log-summary .who { font-weight: 700; color: #1d4ed8; }
+        .log-summary.is-bad .who { color: #c0392b; }
+        .log-summary .what { font-weight: 700; }
+        .log-summary .res { color: #4b5563; }
+        .log-fail {
+            margin-top: 14px;
+            background: #fff5f5;
+            border: 1px solid #fbc4c4;
+            border-radius: 6px;
+            padding: 12px 14px;
+        }
+        .log-fail-t { font-size: 13px; color: #c0392b; font-weight: 700; margin-bottom: 6px; }
+        .log-fail-b { font-size: 13px; color: #6b2c2c; line-height: 1.6; word-break: break-all; }
+        .log-note { margin: 14px 0 0; font-size: 12px; color: #909399; line-height: 1.6; }
     </style>
     <link rel="stylesheet" href="/css/admin.css">
 </head>
 <body>
 <div id="app" class="page-wrap">
     <h2 class="adm-title">操作日志</h2>
-    <p class="adm-sub">系统自动记录每一次接口调用，可按操作人、操作描述、状态、IP、时间范围筛选。</p>
+    <p class="adm-sub">记录系统里每一次关键操作：谁、在什么时候、做了什么、有没有成功。日志只保留最近 30 天，到期自动清理。</p>
 
     <div class="toolbar">
     <el-form :model="searchForm" inline class="search-form">
@@ -63,29 +78,27 @@
 
     <div class="table-wrap">
     <el-table :data="logList" v-loading="loading" border stripe>
-        <el-table-column prop="id" label="ID" width="70" align="center"></el-table-column>
-        <el-table-column prop="username" label="操作人" width="120"></el-table-column>
-        <el-table-column prop="operation" label="操作描述" width="160"></el-table-column>
-        <el-table-column label="请求" min-width="280">
+        <el-table-column prop="createTime" label="操作时间" width="170"></el-table-column>
+        <el-table-column label="操作人" width="120">
+            <template #default="scope">{{ scope.row.username || '未知' }}</template>
+        </el-table-column>
+        <el-table-column label="做了什么" min-width="220">
             <template #default="scope">
-                <el-tag size="small" :type="scope.row.requestMethod === 'GET' ? 'success' : scope.row.requestMethod === 'POST' ? 'primary' : scope.row.requestMethod === 'DELETE' ? 'danger' : 'warning'">
-                    {{ scope.row.requestMethod }}
-                </el-tag>
-                <span style="margin-left:6px;color:#606266;word-break:break-all;">{{ scope.row.requestUrl }}</span>
+                <span class="op-text">{{ scope.row.operation || '—' }}</span>
             </template>
         </el-table-column>
-        <el-table-column prop="ip" label="IP 地址" width="140"></el-table-column>
-        <el-table-column prop="costTime" label="耗时(ms)" width="100" align="center"></el-table-column>
-        <el-table-column prop="status" label="状态" width="80" align="center">
+        <el-table-column label="结果" width="90" align="center">
             <template #default="scope">
                 <el-tag v-if="scope.row.status === 1" type="success" size="small">成功</el-tag>
                 <el-tag v-else type="danger" size="small">失败</el-tag>
             </template>
         </el-table-column>
-        <el-table-column prop="createTime" label="操作时间" width="180"></el-table-column>
-        <el-table-column label="详情" width="120" fixed="right" align="center">
+        <el-table-column label="来源 IP" width="150">
+            <template #default="scope">{{ prettyIp(scope.row.ip) }}</template>
+        </el-table-column>
+        <el-table-column label="详情" width="100" fixed="right" align="center">
             <template #default="scope">
-                <el-button type="primary" size="small" link @click="openDetail(scope.row)">查看详情</el-button>
+                <el-button type="primary" size="small" link @click="openDetail(scope.row)">查看</el-button>
             </template>
         </el-table-column>
     </el-table>
@@ -104,32 +117,32 @@
     </div>
     </div>
 
-    <el-dialog v-model="dialogVisible" title="操作日志详情" width="640px" destroy-on-close>
-        <el-descriptions :column="1" border>
-            <el-descriptions-item label="日志 ID">{{ currentLog.id }}</el-descriptions-item>
-            <el-descriptions-item label="操作人">{{ currentLog.userId }} / {{ currentLog.username }}</el-descriptions-item>
-            <el-descriptions-item label="操作描述">{{ currentLog.operation }}</el-descriptions-item>
-            <el-descriptions-item label="请求方式">
-                <el-tag size="small" :type="currentLog.requestMethod === 'GET' ? 'success' : currentLog.requestMethod === 'POST' ? 'primary' : currentLog.requestMethod === 'DELETE' ? 'danger' : 'warning'">
-                    {{ currentLog.requestMethod }}
-                </el-tag>
-            </el-descriptions-item>
-            <el-descriptions-item label="请求 URL">{{ currentLog.requestUrl }}</el-descriptions-item>
-            <el-descriptions-item label="IP 地址">{{ currentLog.ip }}</el-descriptions-item>
-            <el-descriptions-item label="耗时">{{ currentLog.costTime }} ms</el-descriptions-item>
-            <el-descriptions-item label="状态">
+    <el-dialog v-model="dialogVisible" title="这条操作记录" width="580px" destroy-on-close>
+        <div class="log-summary" :class="currentLog.status === 1 ? 'is-ok' : 'is-bad'">
+            <span class="who">{{ currentLog.username || '未知用户' }}</span>
+            在 {{ currentLog.createTime }}，
+            <span class="what">{{ currentLog.operation || '做了一次操作' }}</span>
+            <span class="res">{{ currentLog.status === 1 ? '，操作成功' : '，操作失败' }}</span>
+        </div>
+
+        <el-descriptions :column="2" border>
+            <el-descriptions-item label="操作人">{{ currentLog.username || '—' }}</el-descriptions-item>
+            <el-descriptions-item label="操作时间">{{ currentLog.createTime }}</el-descriptions-item>
+            <el-descriptions-item label="做了什么">{{ currentLog.operation || '—' }}</el-descriptions-item>
+            <el-descriptions-item label="结果">
                 <el-tag v-if="currentLog.status === 1" type="success" size="small">成功</el-tag>
                 <el-tag v-else type="danger" size="small">失败</el-tag>
             </el-descriptions-item>
-            <el-descriptions-item label="操作时间">{{ currentLog.createTime }}</el-descriptions-item>
-            <el-descriptions-item label="请求参数" v-if="currentLog.requestParam">
-                <div class="param-pre">{{ currentLog.requestParam }}</div>
-            </el-descriptions-item>
-            <el-descriptions-item label="请求参数" v-else>（无）</el-descriptions-item>
-            <el-descriptions-item label="错误信息" v-if="currentLog.errorMsg">
-                <div class="param-pre" style="color:#f56c6c;">{{ currentLog.errorMsg }}</div>
-            </el-descriptions-item>
+            <el-descriptions-item label="来源 IP">{{ prettyIp(currentLog.ip) }}</el-descriptions-item>
+            <el-descriptions-item label="耗时">{{ currentLog.costTime }} 毫秒</el-descriptions-item>
         </el-descriptions>
+
+        <div class="log-fail" v-if="currentLog.status !== 1 && currentLog.errorMsg">
+            <div class="log-fail-t">失败原因</div>
+            <div class="log-fail-b">{{ currentLog.errorMsg }}</div>
+        </div>
+
+        <p class="log-note">出于安全和隐私考虑，这里不展示请求内容和表单数据；日志保留 30 天后自动清理。</p>
         <template #footer>
             <el-button @click="dialogVisible = false">关闭</el-button>
         </template>
@@ -206,6 +219,14 @@
                 loadLogs();
             };
 
+            // 把 IPv6 本机地址翻译成人话，老板看得懂
+            const prettyIp = (ip) => {
+                if (!ip) return '—';
+                if (ip === '::1' || /^(0:){3,}/.test(ip) || ip === '127.0.0.1') return '本机';
+                if (ip.startsWith('192.168.') || ip.startsWith('10.') || ip.startsWith('172.16.')) return ip + '（内网）';
+                return ip;
+            };
+
             const openDetail = (row) => {
                 Object.assign(currentLog, row);
                 dialogVisible.value = true;
@@ -218,7 +239,7 @@
             return {
                 loading, logList, pageNum, pageSize, total,
                 searchForm, dialogVisible, currentLog,
-                loadLogs, resetSearch, openDetail
+                loadLogs, resetSearch, openDetail, prettyIp
             };
         }
     }).use(ElementPlus, { locale: ElementPlusLocaleZhCn }).mount('#app');

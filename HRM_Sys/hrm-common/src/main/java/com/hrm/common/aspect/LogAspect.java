@@ -54,6 +54,23 @@ public class LogAspect {
             "/message/internal/notify"
     );
 
+    /**
+     * 特殊接口的“人话”描述：按 URI 前缀匹配，优先级最高。
+     * 目的：老板打开日志看到的是「使用 AI 助手提问」，而不是「新增stream」。
+     */
+    private static final String[][] URI_RULES = {
+            {"/ai/chat", "使用 AI 助手提问"},
+            {"/ai/session/delete", "删除 AI 对话记录"},
+            {"/ai/memory", "维护 AI 记忆"},
+            {"/message/readAll", "全部消息标记已读"},
+            {"/message/read", "标记消息已读"},
+            {"/message/send", "发送消息"},
+            {"/system/log", "查询操作日志"},
+            {"/file/upload", "上传文件"},
+            {"/file/download", "下载文件"},
+            {"/file/delete", "删除文件"}
+    };
+
     private static final Map<String, String> ACTION_MAP = new HashMap<>();
     private static final Map<String, String> RESOURCE_MAP = new HashMap<>();
     private static final Map<String, String> APPLY_TYPE_MAP = new HashMap<>();
@@ -264,9 +281,28 @@ public class LogAspect {
         }
     }
 
+    /** 资源名转中文：查不到且是英文标识时，统一叫「数据」，别让日志里冒出 stream、readByBiz 这种词 */
+    private String humanResource(String key) {
+        if (StrUtil.isBlank(key)) {
+            return "";
+        }
+        String cn = RESOURCE_MAP.get(key);
+        if (cn != null) {
+            return cn;
+        }
+        return key.matches("[A-Za-z0-9_\\-]+") ? "数据" : key;
+    }
+
     private String resolveOperation(HttpServletRequest request, ProceedingJoinPoint point) {
         String uri = request.getRequestURI();
         String method = request.getMethod();
+
+        // 先走“人话”规则表，命中就直接用，避免拼出「新增stream」这种机器话
+        for (String[] rule : URI_RULES) {
+            if (uri.startsWith(rule[0])) {
+                return rule[1];
+            }
+        }
 
         String lastPart = extractLastSegment(uri);
         String secondLastPart = extractSecondLastSegment(uri);
@@ -283,7 +319,7 @@ public class LogAspect {
                 }
                 return specialAction + applyTypeCn + "审批";
             }
-            String resource = RESOURCE_MAP.getOrDefault(secondLastPart, secondLastPart);
+            String resource = humanResource(secondLastPart);
             String result;
             if (StrUtil.isNotBlank(resource)) {
                 result = specialAction + resource;
@@ -296,7 +332,7 @@ public class LogAspect {
             return result;
         }
 
-        String resource = RESOURCE_MAP.getOrDefault(lastPart, lastPart);
+        String resource = humanResource(lastPart);
         String action;
         switch (method) {
             case "POST":   action = "新增"; break;

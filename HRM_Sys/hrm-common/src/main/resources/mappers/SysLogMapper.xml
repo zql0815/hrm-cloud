@@ -51,4 +51,8 @@
         order by id desc
     </select>
 
+    <delete id="deleteBefore">
+        delete from sys_log where create_time &lt; #{before} limit 5000
+    </delete>
+
 </mapper>
