@@ -3102,6 +3102,24 @@ if (!ghost || !cv) { done(); return; }
                     invoices: [], remark: ''
                 };
                 this.drawer = { type: type, title: m.title, sub: m.sub };
+                /* 补卡：按今天实际缺的那张卡自动选好时段，用户只要填原因就能提交。
+                   必须放到 nextTick —— form.repairDate 的 watch 会在本轮结束后清空 targetClockTime */
+                if (type === 'repair') {
+                    var prefLabel = !this.hasClockedIn ? '上班打卡' : (this.hasClockedOut ? '' : '下班打卡');
+                    if (prefLabel) {
+                        var vm = this;
+                        this.$nextTick(function () {
+                            var all = vm.repairSlots; /* Vue3 computed 直接是值，不能加括号调用 */
+                            for (var k = 0; k < all.length; k++) {
+                                if (all[k].label === prefLabel && !all[k].disabled) {
+                                    vm.selectRepairSlot(all[k]);
+                                    vm.drawer.sub = '已为你选中' + all[k].label + ' ' + all[k].timeText + '，填个原因就能提交';
+                                    break;
+                                }
+                            }
+                        });
+                    }
+                }
                 var self = this;
                 if (type === 'overtime' || type === 'reedit_overtime' || type === 'trip' || type === 'reedit_trip' || type === 'leave' || type === 'reedit_leave') {
                     this.$nextTick(function () {
