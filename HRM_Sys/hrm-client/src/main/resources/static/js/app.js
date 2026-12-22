@@ -690,10 +690,20 @@
                 var s = this.schedule && this.schedule.startTime ? String(this.schedule.startTime) : '';
                 return s ? s.slice(0, 5) : '09:00';
             },
+            /* 文案里用的下班时间，同上 */
+            clockEndText: function () {
+                var e = this.schedule && this.schedule.endTime ? String(this.schedule.endTime) : '';
+                return e ? e.slice(0, 5) : '18:00';
+            },
             /* 下班卡的可打时间是否已经过去（过了下午窗就补不了，只能走补卡） */
             clockOutMissed: function () {
                 var now = new Date(this.nowTick);
                 return (now.getHours() * 60 + now.getMinutes()) > hmToMin(CLOCK_WINDOWS[3].end);
+            },
+            /* 上班卡有了、下班卡漏了、而且已经过了下班打卡窗 —— 这才是“该补下班卡” */
+            clockOutPending: function () {
+                return this.hasClockedIn && !this.hasClockedOut && this.clockOutMissed
+                    && !this.todayExcused && !this.todayOff;
             },
 
             pendingList: function () {
@@ -712,6 +722,14 @@
                                 ? ('上班时间 ' + this.clockStartText + '，全天未打卡，可提交补卡申请')
                                 : ('上班时间 ' + this.clockStartText + '，已过打卡时段，可提交补卡申请'))
                             : ('上班时间 ' + this.clockStartText + '，现在还没记录')
+                    });
+                } else if (this.clockOutPending) {
+                    /* 上班卡有了、下班卡漏了：过了下班窗就是补卡，别再催人去点灰按钮 */
+                    list.push({
+                        kind: 'clock',
+                        mark: '卡', bg: '#E9F0FE', fg: '#2459BF',
+                        title: '今天还差一张下班卡',
+                        desc: '下班时间 ' + this.clockEndText + '，已过打卡时段，可提交补卡申请'
                     });
                 }
                 var rejects = this.allApplies().filter(function (a) { return a.st.code === 'reject'; });
@@ -762,17 +780,14 @@
             /* 简报开头一句。注意模板是「今天<em>{{briefHead}}</em>。」，
                这里返回的必须能直接接在“今天”后面，否则会出现“今天有没有待办事项”这种病句 */
             briefHead: function () {
+                /* 只差一张下班卡时直接点出来，比笼统说“有 1 件事”有用 */
+                if (this.clockOutPending && this.pendingCount <= 1) return '还差一张下班卡';
                 if (this.pendingCount > 0) return '有 ' + this.pendingCount + ' 件事需要你处理';
-                /* 没待办时，只有真的漏了下班卡才提醒一句；还没到点就别硬凑一件事 */
-                if (this.hasClockedIn && !this.hasClockedOut && this.clockOutMissed
-                    && !this.todayExcused && !this.todayOff) return '还差一张下班卡';
                 return '没有待办事项';
             },
             /* 无待办时不上告警色，避免“没有待办事项”也标成橙色 */
             briefCalm: function () {
-                if (this.pendingCount > 0) return false;
-                return !(this.hasClockedIn && !this.hasClockedOut && this.clockOutMissed
-                    && !this.todayExcused && !this.todayOff);
+                return this.pendingCount === 0;
             },
             briefTail: function () {
                 var parts = [];
@@ -2630,7 +2645,7 @@ if (!ghost || !cv) { done(); return; }
                 API.attendanceSchedule(this.userId).then(function (s) { self.schedule = s; }).catch(function () { self.schedule = null; });
 
                 API.clockList(this.userId, ymd(now)).then(function (list) {
-                    self.todayLogs = (list || []).map(function (l) {
+                    var logs = (list || []).map(function (l) {
                         var d = toDate(l.clockTime);
                         return {
                             clockType: l.clockType,
@@ -2640,6 +2655,24 @@ if (!ghost || !cv) { done(); return; }
                         };
                     }).filter(function (l) { return !!l.raw; })
                         .sort(function (a, b) { return a.raw - b.raw; });
+
+                    /* 已通过的补卡也算今天打过卡。后端审批通过时只重算 attendance 汇总，
+                       不会往打卡流水表补写记录，所以这里必须自己叠加上，
+                       否则补卡批了首页还在催“今天没有打卡记录”。 */
+                    return API.repairMine(self.userId).then(function (repairs) {
+                        (repairs || []).forEach(function (r) {
+                            if (statusOf(r.auditStatus).code !== 'pass') return;
+                            var d = toDate(r.targetClockTime);
+                            if (!d || ymd(d) !== ymd(now)) return;
+                            var tp = String(r.clockType || 'IN').toUpperCase();
+                            /* 同一侧已经有流水就不再叠加，跟后端“有真卡就不采用补卡时间”的口径一致 */
+                            var has = logs.some(function (l) { return String(l.clockType).toUpperCase() === tp; });
+                            if (has) return;
+                            logs.push({ clockType: tp, time: hm(d), raw: d, location: '补卡', repair: true });
+                        });
+                        logs.sort(function (a, b) { return a.raw - b.raw; });
+                        self.todayLogs = logs;
+                    }).catch(function () { self.todayLogs = logs; });
                 }).catch(function () { self.todayLogs = []; });
             },
             /* 首页「待我处理」：实时向后端要一遍（申请 5 类 + 今日打卡） */
