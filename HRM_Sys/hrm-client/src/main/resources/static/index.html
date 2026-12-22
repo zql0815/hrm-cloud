@@ -240,11 +240,14 @@
                     <div class="sched-head">
                         <div>
                             <div class="card-title">今日考勤</div>
-                            <div class="card-sub">{{ (schedule && schedule.startTime) ? (schedule.startTime.slice(0,5) + ' – ' + schedule.endTime.slice(0,5)) : '今日无排班' }} · {{ todayLogs.length }} 次打卡</div>
+                            <div class="card-sub">{{ (schedule && schedule.startTime) ? (schedule.startTime.slice(0,5) + ' – ' + schedule.endTime.slice(0,5)) : '今日无排班' }} · 已打 {{ clockDoneCount }}/4 次</div>
                         </div>
-                        <span class="pill amber" v-if="hasClockedIn && !hasClockedOut && clockOutMissed">缺下班卡</span>
-                        <span class="pill green" v-else-if="hasClockedIn">
-                            <span class="dot-live"></span>已上班打卡
+                        <span class="pill amber" v-if="missedSlots.length">{{ missedText }}</span>
+                        <span class="pill green" v-else-if="clockDoneCount >= 4">
+                            <span class="dot-live"></span>今日 4 次卡已完成
+                        </span>
+                        <span class="pill green" v-else-if="clockDoneCount">
+                            <span class="dot-live"></span>已打 {{ clockDoneCount }}/4 次
                         </span>
                         <span class="pill blue" v-else-if="todayExcused">
                             {{ todayExcuse.kind === 'trip' ? '出差中' : '请假中' }}

@@ -33,6 +33,20 @@
         { key: 'IN2', label: '午休返岗', start: '13:50', end: '14:30' },
         { key: 'OUT2', label: '下午下班', start: '18:00', end: '18:30' }
     ];
+    /* 四段卡在文案里的短名（“还差一张下班卡”这种句式比“还差一张下班打卡”顺） */
+    var SLOT_SHORT = { IN1: '上班卡', OUT1: '午休下班卡', IN2: '午休上班卡', OUT2: '下班卡' };
+    var SLOT_ORDER = ['IN1', 'OUT1', 'IN2', 'OUT2'];
+
+    /* 把一条打卡记录归到四段中的哪一段：上午/下午用 12:30 和 16:00 切分。
+       这样补卡的 09:00 / 12:00 / 13:30 / 18:00 都能落到正确的一段，
+       不会因为“上午补了上班卡”被当成“下午也上过班”。 */
+    function slotKeyOf(clockType, minutes) {
+        if (minutes === null || minutes === undefined || isNaN(minutes)) return '';
+        if (String(clockType).toUpperCase() === 'IN') {
+            return minutes < 12 * 60 + 30 ? 'IN1' : 'IN2';
+        }
+        return minutes < 16 * 60 ? 'OUT1' : 'OUT2';
+    }
 
     /* 单次请假天数上限，与后端 MAX_LEAVE_DAYS 保持一致 */
     var MAX_LEAVE_DAYS = 30;
@@ -341,23 +355,33 @@
             },
 
             scheduleTitle: function () {
-                if (!this.hasClockedIn) {
-                    if (this.todayExcused) return this.todayExcuseText;
-                    if (this.todayOff) return this.todayOffText;
-                    if (this.clockInMissed) return this.todayLogs.length ? '今天缺一张上班卡' : '今天没有打卡记录';
-                    return '今天还没上班打卡';
+                if (this.todayExcused) return this.todayExcuseText;
+                if (this.todayOff) return this.todayOffText;
+                var doneN = this.clockDoneCount;
+                if (doneN >= 4) return '今日 4 次卡已完成';
+                var missed = this.missedSlots;
+                if (missed.length === 1) return '缺一张' + missed[0].label;
+                if (missed.length > 1) return '缺 ' + missed.length + ' 张卡';
+                if (!doneN) {
+                    var n0 = this.nextOpenSlot;
+                    return n0 ? ('下一张：' + n0.label) : '今天还没打卡';
                 }
-                if (!this.hasClockedOut) {
-                    return this.clockOutMissed ? '缺一张下班卡' : '已签到，别忘了下班打卡';
-                }
-                return '今日打卡已完成';
+                var next = this.nextOpenSlot;
+                return next ? ('已打 ' + doneN + '/4，下一张' + next.label) : ('已打 ' + doneN + '/4 次');
             },
             scheduleSub: function () {
+                if (this.todayExcused) return '出差 / 请假期间无需打卡';
+                if (this.todayOff) return this.todayOffText + '，无需打卡';
+                var missed = this.missedSlots;
+                if (missed.length === 1) {
+                    return missed[0].startText + '–' + missed[0].endText + ' 已过点，需补卡';
+                }
+                if (missed.length > 1) {
+                    return '还缺' + this.missedLabels + '，已过点需补卡';
+                }
                 if (!this.todayLogs.length) {
-                    if (this.todayExcused) return '出差 / 请假期间无需打卡';
-                    if (this.todayOff) return this.todayOffText + '，无需打卡';
-                    if (this.clockInMissed) return '上班时间 ' + this.clockStartText + '，全天未打卡，需补卡';
-                    return '点右侧「考勤详情」去打卡';
+                    var n0 = this.nextOpenSlot;
+                    return n0 ? ('下一张 ' + n0.label + ' 在 ' + n0.startText + '–' + n0.endText + ' 打') : '点右侧「考勤详情」去打卡';
                 }
                 var first = this.todayLogs[0];
                 var last = this.todayLogs[this.todayLogs.length - 1];
@@ -700,36 +724,66 @@
                 var now = new Date(this.nowTick);
                 return (now.getHours() * 60 + now.getMinutes()) > hmToMin(CLOCK_WINDOWS[3].end);
             },
-            /* 上班卡有了、下班卡漏了、而且已经过了下班打卡窗 —— 这才是“该补下班卡” */
-            clockOutPending: function () {
-                return this.hasClockedIn && !this.hasClockedOut && this.clockOutMissed
-                    && !this.todayExcused && !this.todayOff;
+            /* 今天的四段卡：每段是否已打、是否已过点。一天是四次卡，不是“有 IN 有 OUT”就算齐 */
+            clockSlots: function () {
+                var logs = this.todayLogs || [];
+                var got = {};
+                for (var i = 0; i < logs.length; i++) {
+                    var k = slotKeyOf(logs[i].clockType, hmToMin(logs[i].time));
+                    if (k && !got[k]) got[k] = logs[i];
+                }
+                var d = new Date(this.nowTick);
+                var nowMin = d.getHours() * 60 + d.getMinutes();
+                return CLOCK_WINDOWS.map(function (w) {
+                    var hit = got[w.key] || null;
+                    var endMin = hmToMin(w.end);
+                    return {
+                        key: w.key,
+                        label: SLOT_SHORT[w.key] || w.label,
+                        startText: w.start,
+                        endText: w.end,
+                        log: hit,
+                        done: !!hit,
+                        /* 本段打卡窗已经过去还没打 → 只能补卡 */
+                        missed: !hit && nowMin > endMin,
+                        /* 还没到本段结束 → 正常等，不催 */
+                        waiting: !hit && nowMin <= endMin
+                    };
+                });
+            },
+            clockDoneCount: function () {
+                return this.clockSlots.filter(function (s) { return s.done; }).length;
+            },
+            /* 今天已经错过、需要补的卡（休息日 / 请假出差不算） */
+            missedSlots: function () {
+                if (this.todayOff || this.todayExcused) return [];
+                return this.clockSlots.filter(function (s) { return s.missed; });
+            },
+            missedLabels: function () {
+                return this.missedSlots.map(function (s) { return s.label; }).join('、');
+            },
+            /* 缺卡张数的一句话说法，简报、待办卡片、考勤徽章三处共用，避免各处口径不一 */
+            missedText: function () {
+                var m = this.missedSlots;
+                if (!m.length) return '';
+                return m.length === 1 ? ('还差一张' + m[0].label) : ('还差 ' + m.length + ' 张卡');
+            },
+            /* 下一次要打的卡（四段里第一段还没打的），还没到点也返回，供提示用 */
+            nextOpenSlot: function () {
+                return this.clockSlots.filter(function (s) { return !s.done; })[0] || null;
             },
 
             pendingList: function () {
                 var list = [];
-                if (!this.hasClockedIn && !this.todayExcused && !this.todayOff) {
-                    var missed = this.clockInMissed;
-                    var noLog = !this.todayLogs.length;
+                var missed = this.missedSlots;
+                if (missed.length) {
                     list.push({
                         kind: 'clock',
                         mark: '卡', bg: '#E9F0FE', fg: '#2459BF',
-                        title: missed
-                            ? (noLog ? '今天没有打卡记录' : '今天缺一张上班卡')
-                            : '今天还没上班打卡',
-                        desc: missed
-                            ? (noLog
-                                ? ('上班时间 ' + this.clockStartText + '，全天未打卡，可提交补卡申请')
-                                : ('上班时间 ' + this.clockStartText + '，已过打卡时段，可提交补卡申请'))
-                            : ('上班时间 ' + this.clockStartText + '，现在还没记录')
-                    });
-                } else if (this.clockOutPending) {
-                    /* 上班卡有了、下班卡漏了：过了下班窗就是补卡，别再催人去点灰按钮 */
-                    list.push({
-                        kind: 'clock',
-                        mark: '卡', bg: '#E9F0FE', fg: '#2459BF',
-                        title: '今天还差一张下班卡',
-                        desc: '下班时间 ' + this.clockEndText + '，已过打卡时段，可提交补卡申请'
+                        title: '今天' + this.missedText,
+                        desc: missed.length === 1
+                            ? (missed[0].startText + '–' + missed[0].endText + ' 这一张没打上，已过点，可提交补卡申请')
+                            : (this.missedLabels + '都没打上，已过点，可提交补卡申请')
                     });
                 }
                 var rejects = this.allApplies().filter(function (a) { return a.st.code === 'reject'; });
@@ -780,8 +834,9 @@
             /* 简报开头一句。注意模板是「今天<em>{{briefHead}}</em>。」，
                这里返回的必须能直接接在“今天”后面，否则会出现“今天有没有待办事项”这种病句 */
             briefHead: function () {
-                /* 只差一张下班卡时直接点出来，比笼统说“有 1 件事”有用 */
-                if (this.clockOutPending && this.pendingCount <= 1) return '还差一张下班卡';
+                var missed = this.missedSlots;
+                /* 唯一的待办就是缺卡时直接点出来，比笼统说“有 1 件事”有用 */
+                if (missed.length && this.pendingCount === 1) return this.missedText;
                 if (this.pendingCount > 0) return '有 ' + this.pendingCount + ' 件事需要你处理';
                 return '没有待办事项';
             },
@@ -791,22 +846,24 @@
             },
             briefTail: function () {
                 var parts = [];
-                if (this.hasClockedIn) {
-                    var inT = this.todayLogs[0].time;
-                    if (this.hasClockedOut) {
-                        var outT = this.todayLogs[this.todayLogs.length - 1].time;
-                        parts.push('你 ' + inT + ' 上班打卡、' + outT + ' 下班打卡，今天的卡打齐了');
-                    } else {
-                        parts.push('你 ' + inT + ' 已完成上班打卡');
-                    }
+                var doneN = this.clockDoneCount;
+                var missed = this.missedSlots;
+                if (this.todayOff) {
+                    parts.push(this.todayOffText);
                 } else if (this.todayExcused) {
                     parts.push(this.todayExcuseText);
-                } else if (this.todayOff) {
-                    parts.push(this.todayOffText);
-                } else if (this.clockInMissed) {
-                    parts.push(this.todayLogs.length ? '今天缺一张上班卡' : '今天没有打卡记录');
+                } else if (doneN >= 4) {
+                    parts.push('今天 4 次卡都打齐了');
+                } else if (missed.length) {
+                    parts.push('今天已打 ' + doneN + '/4 次卡，还缺' + this.missedLabels);
+                } else if (doneN) {
+                    var next = this.nextOpenSlot;
+                    parts.push('今天已打 ' + doneN + '/4 次卡'
+                        + (next ? '，下一张是' + next.label + '（' + next.startText + '–' + next.endText + '）' : ''));
                 } else {
-                    parts.push('今天还没打卡');
+                    parts.push(this.nextOpenSlot
+                        ? ('今天还没打卡，第一张是' + this.nextOpenSlot.label + '（' + this.nextOpenSlot.startText + '–' + this.nextOpenSlot.endText + '）')
+                        : '今天还没打卡');
                 }
                 parts.push('本月出勤 ' + this.attendDays + ' 天');
                 if (this.overtimeHours > 0) parts.push('累计加班 ' + this.overtimeHoursText + ' 小时');
@@ -1618,11 +1675,9 @@ if (!ghost || !cv) { done(); return; }
                 var p = this.curPending;
                 if (!p) return;
                 if (p.kind === 'clock') {
-                    /* 还在打卡时间窗内 → 去考勤页直接打；
-                       已经过了时间窗就打不了了，别让人白跑一趟，直接开补卡申请 */
-                    var missedIn = this.clockInMissed;
-                    var missedOut = this.hasClockedIn && !this.hasClockedOut && this.clockOutMissed;
-                    if (missedIn || missedOut) {
+                    /* 有已经过点的缺卡 → 直接开补卡，别把人甩到考勤页看着灰按钮；
+                       否则（还有没到点的段）去考勤页正常打 */
+                    if (this.missedSlots.length) {
                         this.openCreate('repair');
                     } else {
                         this.go('attendance');
@@ -2665,10 +2720,15 @@ if (!ghost || !cv) { done(); return; }
                             var d = toDate(r.targetClockTime);
                             if (!d || ymd(d) !== ymd(now)) return;
                             var tp = String(r.clockType || 'IN').toUpperCase();
-                            /* 同一侧已经有流水就不再叠加，跟后端“有真卡就不采用补卡时间”的口径一致 */
-                            var has = logs.some(function (l) { return String(l.clockType).toUpperCase() === tp; });
+                            var tpTime = hm(d);
+                            var tpKey = slotKeyOf(tp, hmToMin(tpTime));
+                            /* 按“四段里的哪一段”去重，而不是按 IN/OUT：
+                               上午有真卡时，下午的补卡仍然要能叠进来 */
+                            var has = logs.some(function (l) {
+                                return slotKeyOf(l.clockType, hmToMin(l.time)) === tpKey;
+                            });
                             if (has) return;
-                            logs.push({ clockType: tp, time: hm(d), raw: d, location: '补卡', repair: true });
+                            logs.push({ clockType: tp, time: tpTime, raw: d, location: '补卡', repair: true });
                         });
                         logs.sort(function (a, b) { return a.raw - b.raw; });
                         self.todayLogs = logs;
@@ -3151,23 +3211,25 @@ if (!ghost || !cv) { done(); return; }
                     invoices: [], remark: ''
                 };
                 this.drawer = { type: type, title: m.title, sub: m.sub };
-                /* 补卡：按今天实际缺的那张卡自动选好时段，用户只要填原因就能提交。
+                /* 补卡：按四段里实际缺的那张卡自动选好时段，用户只要填原因就能提交。
                    必须放到 nextTick —— form.repairDate 的 watch 会在本轮结束后清空 targetClockTime */
                 if (type === 'repair') {
-                    var prefLabel = !this.hasClockedIn ? '上班打卡' : (this.hasClockedOut ? '' : '下班打卡');
-                    if (prefLabel) {
-                        var vm = this;
-                        this.$nextTick(function () {
-                            var all = vm.repairSlots; /* Vue3 computed 直接是值，不能加括号调用 */
-                            for (var k = 0; k < all.length; k++) {
-                                if (all[k].label === prefLabel && !all[k].disabled) {
-                                    vm.selectRepairSlot(all[k]);
-                                    vm.drawer.sub = '已为你选中' + all[k].label + ' ' + all[k].timeText + '，填个原因就能提交';
-                                    break;
-                                }
+                    var vm = this;
+                    this.$nextTick(function () {
+                        var all = vm.repairSlots; /* Vue3 computed 直接是值，不能加括号调用 */
+                        /* 优先已过点的缺卡，其次还没打的段；都已打完就交给用户自己选 */
+                        var cand = vm.missedSlots.slice();
+                        vm.clockSlots.forEach(function (s) { if (!s.done) cand.push(s); });
+                        for (var i = 0; i < cand.length; i++) {
+                            var idx = SLOT_ORDER.indexOf(cand[i].key);
+                            var slot = all[idx];
+                            if (slot && !slot.disabled) {
+                                vm.selectRepairSlot(slot);
+                                vm.drawer.sub = '已为你选中' + slot.label + ' ' + slot.timeText + '，填个原因就能提交';
+                                break;
                             }
-                        });
-                    }
+                        }
+                    });
                 }
                 var self = this;
                 if (type === 'overtime' || type === 'reedit_overtime' || type === 'trip' || type === 'reedit_trip' || type === 'leave' || type === 'reedit_leave') {
