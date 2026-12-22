@@ -759,15 +759,31 @@
                     .map(function (p) { return p.title; }).join('、');
             },
 
+            /* 简报开头一句。注意模板是「今天<em>{{briefHead}}</em>。」，
+               这里返回的必须能直接接在“今天”后面，否则会出现“今天有没有待办事项”这种病句 */
             briefHead: function () {
-                if (this.pendingCount > 0) return this.pendingCount + ' 件事需要你处理';
-                if (!this.hasClockedIn && !this.todayExcused && !this.todayOff) return '1 件事需要你处理';
+                if (this.pendingCount > 0) return '有 ' + this.pendingCount + ' 件事需要你处理';
+                /* 没待办时，只有真的漏了下班卡才提醒一句；还没到点就别硬凑一件事 */
+                if (this.hasClockedIn && !this.hasClockedOut && this.clockOutMissed
+                    && !this.todayExcused && !this.todayOff) return '还差一张下班卡';
                 return '没有待办事项';
+            },
+            /* 无待办时不上告警色，避免“没有待办事项”也标成橙色 */
+            briefCalm: function () {
+                if (this.pendingCount > 0) return false;
+                return !(this.hasClockedIn && !this.hasClockedOut && this.clockOutMissed
+                    && !this.todayExcused && !this.todayOff);
             },
             briefTail: function () {
                 var parts = [];
                 if (this.hasClockedIn) {
-                    parts.push('你 ' + this.todayLogs[0].time + ' 已完成上班打卡');
+                    var inT = this.todayLogs[0].time;
+                    if (this.hasClockedOut) {
+                        var outT = this.todayLogs[this.todayLogs.length - 1].time;
+                        parts.push('你 ' + inT + ' 上班打卡、' + outT + ' 下班打卡，今天的卡打齐了');
+                    } else {
+                        parts.push('你 ' + inT + ' 已完成上班打卡');
+                    }
                 } else if (this.todayExcused) {
                     parts.push(this.todayExcuseText);
                 } else if (this.todayOff) {

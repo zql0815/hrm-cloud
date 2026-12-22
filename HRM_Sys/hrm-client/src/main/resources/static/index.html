@@ -146,7 +146,7 @@
                     </div>
 
                     <p class="brief-text">
-                        今天有 <em>{{ briefHead }}</em>。{{ briefTail }}
+                        今天<em :class="{ calm: briefCalm }">{{ briefHead }}</em>。{{ briefTail }}
                     </p>
 
                     <div class="brief-foot">

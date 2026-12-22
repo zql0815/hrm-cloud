@@ -430,6 +430,7 @@ img { max-width: 100%; }
     max-width: 560px;
 }
 .brief-text em { font-style: normal; color: var(--orange); }
+.brief-text em.calm { color: var(--ink); }
 
 .brief-foot {
     display: flex;
