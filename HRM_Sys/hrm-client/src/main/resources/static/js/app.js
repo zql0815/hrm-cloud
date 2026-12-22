@@ -344,17 +344,19 @@
                 if (!this.hasClockedIn) {
                     if (this.todayExcused) return this.todayExcuseText;
                     if (this.todayOff) return this.todayOffText;
-                    if (this.clockInMissed) return '今天缺一张上班卡';
+                    if (this.clockInMissed) return this.todayLogs.length ? '今天缺一张上班卡' : '今天没有打卡记录';
                     return '今天还没上班打卡';
                 }
-                if (!this.hasClockedOut) return '已签到，别忘了下班打卡';
+                if (!this.hasClockedOut) {
+                    return this.clockOutMissed ? '缺一张下班卡' : '已签到，别忘了下班打卡';
+                }
                 return '今日打卡已完成';
             },
             scheduleSub: function () {
                 if (!this.todayLogs.length) {
                     if (this.todayExcused) return '出差 / 请假期间无需打卡';
                     if (this.todayOff) return this.todayOffText + '，无需打卡';
-                    if (this.clockInMissed) return '上班时间 ' + this.clockStartText + '，已过打卡时段，需补卡';
+                    if (this.clockInMissed) return '上班时间 ' + this.clockStartText + '，全天未打卡，需补卡';
                     return '点右侧「考勤详情」去打卡';
                 }
                 var first = this.todayLogs[0];
@@ -688,17 +690,27 @@
                 var s = this.schedule && this.schedule.startTime ? String(this.schedule.startTime) : '';
                 return s ? s.slice(0, 5) : '09:00';
             },
+            /* 下班卡的可打时间是否已经过去（过了下午窗就补不了，只能走补卡） */
+            clockOutMissed: function () {
+                var now = new Date(this.nowTick);
+                return (now.getHours() * 60 + now.getMinutes()) > hmToMin(CLOCK_WINDOWS[3].end);
+            },
 
             pendingList: function () {
                 var list = [];
                 if (!this.hasClockedIn && !this.todayExcused && !this.todayOff) {
                     var missed = this.clockInMissed;
+                    var noLog = !this.todayLogs.length;
                     list.push({
                         kind: 'clock',
                         mark: '卡', bg: '#E9F0FE', fg: '#2459BF',
-                        title: missed ? '今天缺一张上班卡' : '今天还没上班打卡',
+                        title: missed
+                            ? (noLog ? '今天没有打卡记录' : '今天缺一张上班卡')
+                            : '今天还没上班打卡',
                         desc: missed
-                            ? ('上班时间 ' + this.clockStartText + '，已过打卡时段，可提交补卡申请')
+                            ? (noLog
+                                ? ('上班时间 ' + this.clockStartText + '，全天未打卡，可提交补卡申请')
+                                : ('上班时间 ' + this.clockStartText + '，已过打卡时段，可提交补卡申请'))
                             : ('上班时间 ' + this.clockStartText + '，现在还没记录')
                     });
                 }
@@ -761,7 +773,7 @@
                 } else if (this.todayOff) {
                     parts.push(this.todayOffText);
                 } else if (this.clockInMissed) {
-                    parts.push('今天缺一张上班卡');
+                    parts.push(this.todayLogs.length ? '今天缺一张上班卡' : '今天没有打卡记录');
                 } else {
                     parts.push('今天还没打卡');
                 }
