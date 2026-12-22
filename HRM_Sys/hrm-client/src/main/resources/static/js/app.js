@@ -1025,7 +1025,8 @@
                 return '上班打卡';
             },
             todayStatusText: function () {
-                if (this.clockBtnState === 'done') return '今日已完工';
+                if (this.missedSlots.length) return this.missedText;
+                if (this.clockBtnState === 'done') return '今日 4 次卡已完成';
                 if (this.clockBtnState === 'closed') return this.inPunchOverdue ? '已过打卡时间' : '非打卡时段';
                 if (this.clockBtnState === 'filled') return '本时段已打卡';
                 if (this.clockBtnState === 'deadline_in') return '上班卡已截止，请补卡';
@@ -1043,13 +1044,34 @@
                 if (nowMin > hmToMin(CLOCK_WINDOWS[2].end) && nowMin < hmToMin(CLOCK_WINDOWS[3].start)) return true;
                 return false;
             },
-            // 打卡卡片副标题：直接写清楚上午和下班的打卡时间段
+            // 打卡卡片副标题：四次卡的时间段都要写清楚，不能只写上班和下班的
             clockHintText: function () {
                 if (!this.schedule) return '今日无排班';
-                return '上班 ' + CLOCK_WINDOWS[0].start + '–' + CLOCK_WINDOWS[0].end
-                    + '，下班 ' + CLOCK_WINDOWS[3].start + '–' + CLOCK_WINDOWS[3].end;
+                return '四次卡 ' + CLOCK_WINDOWS.map(function (w) { return w.start + '–' + w.end; }).join(' · ');
             },
+            /* 打卡卡片正下方那行：按四段说清打了多少、还缺什么 */
+            clockStatusLine: function () {
+                if (this.todayExcused) return this.todayExcuseText;
+                if (this.todayOff) return this.todayOffText;
+                var doneN = this.clockDoneCount;
+                if (doneN >= 4) return '今天 4 次卡都打齐了';
+                var missed = this.missedSlots;
+                if (missed.length) {
+                    return '今天已打 ' + doneN + '/4 次，还缺' + this.missedLabels + '，已过点需补卡';
+                }
+                var next = this.nextOpenSlot;
+                if (!doneN) {
+                    return next
+                        ? ('今天还没打卡，第一张是' + next.label + '（' + next.startText + '–' + next.endText + '）')
+                        : '今天还没打卡';
+                }
+                return next
+                    ? ('今天已打 ' + doneN + '/4 次，下一张是' + next.label + '（' + next.startText + '–' + next.endText + '）')
+                    : ('今天已打 ' + doneN + '/4 次');
+            },
+            /* 打卡记录小标签上的段名：让 12:00 和 18:00 能一眼分清是午休下班还是下班（见 methods.logSlotLabel） */
             todayStatusTone: function () {
+                if (this.missedSlots.length) return 'amber';
                 if (this.clockBtnState === 'done') return 'green';
                 if (this.clockBtnState === 'closed' || this.clockBtnState === 'filled'
                     || this.clockBtnState === 'deadline_in' || this.clockBtnState === 'deadline_out') return 'gray';
@@ -1231,6 +1253,13 @@
         methods: {
             fmtDT: fmtDT,
             fmtDay: fmtDay,
+
+            /* 打卡记录小标签上的段名：让 12:00 和 18:00 能一眼分清是午休下班还是下班 */
+            logSlotLabel: function (l) {
+                var k = slotKeyOf(l && l.clockType, hmToMin(l && l.time));
+                if (k && SLOT_SHORT[k]) return SLOT_SHORT[k];
+                return (l && l.clockType === 'OUT') ? '下班' : '上班';
+            },
 
             /* 消息唯一业务键：有业务 id 按 类型+业务id，否则按消息 id。展示、计数、已读都用同一口径去重 */
             msgKey: function (m) {

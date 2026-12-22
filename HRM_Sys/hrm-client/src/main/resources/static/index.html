@@ -445,14 +445,14 @@
                         <div class="clock-info">
                             <div class="big">{{ currentClock }}</div>
                             <div class="sub">
-                                {{ hasClockedIn ? '今天已签到，记得下班打卡' : '今天还没签到' }}
+                                {{ clockStatusLine }}
                                 · 本月已出勤 {{ attendDays }} 天
                             </div>
 
                             <div class="clock-logs">
                                 <span class="pill" v-for="(l, i) in todayLogs" :key="'cl' + i"
                                       :class="l.clockType === 'OUT' ? 'amber' : 'blue'">
-                                    {{ l.clockType === 'OUT' ? '下班' : (l.clockType === 'TEMP' ? '外出' : '上班') }}
+                                    {{ logSlotLabel(l) }}
                                     {{ l.time }}
                                 </span>
                                 <span class="pill gray" v-if="!todayLogs.length">今日暂无打卡</span>
