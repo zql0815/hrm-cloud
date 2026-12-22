@@ -1587,7 +1587,15 @@ if (!ghost || !cv) { done(); return; }
                 var p = this.curPending;
                 if (!p) return;
                 if (p.kind === 'clock') {
-                    this.go('attendance');
+                    /* 还在打卡时间窗内 → 去考勤页直接打；
+                       已经过了时间窗就打不了了，别让人白跑一趟，直接开补卡申请 */
+                    var missedIn = this.clockInMissed;
+                    var missedOut = this.hasClockedIn && !this.hasClockedOut && this.clockOutMissed;
+                    if (missedIn || missedOut) {
+                        this.openCreate('repair');
+                    } else {
+                        this.go('attendance');
+                    }
                 } else if (p.kind === 'reject') {
                     var rid = p.raw && p.raw.id;
                     this._pendingSuppressId = rid;
