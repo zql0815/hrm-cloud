@@ -342,6 +342,8 @@ html, body {
 .el-sub-menu.is-active .el-sub-menu__title { color: var(--ink) !important; }
 .el-menu--collapse .el-menu-item, .el-menu--collapse .el-sub-menu__title { padding-left: 0 !important; justify-content: center; }
 
+.el-sub-menu__title .menu-badge { margin-right: 16px; }
+
 .menu-badge {
     margin-left: auto;
     min-width: 18px;

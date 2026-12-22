@@ -90,30 +90,44 @@ public class AdminApprovalController {
     public ResponseResult<Map<String, Object>> pendingCount(@RequestParam Long userId) {
         boolean all = userId != null && (hasRole(userId, GlobalConstant.ROLE_KEY_ADMIN)
                 || hasRole(userId, GlobalConstant.ROLE_KEY_HR));
-        long count = 0;
-        count += countPending(overtimeMapper.selectAll(), all, userId,
+        long overtimeCount = countPending(overtimeMapper.selectAll(), all, userId,
                 o -> ((OvertimeApply) o).getAuditStatus(),
                 o -> ((OvertimeApply) o).getCurrentAuditorId() == null ? null : ((OvertimeApply) o).getCurrentAuditorId().longValue());
-        count += countPending(tripMapper.selectAll(), all, userId,
+        long tripCount = countPending(tripMapper.selectAll(), all, userId,
                 o -> ((BusinessTripApply) o).getAuditStatus(),
                 o -> ((BusinessTripApply) o).getCurrentAuditorId());
-        count += countPending(reimburseMapper.selectAll(), all, userId,
+        long reimburseCount = countPending(reimburseMapper.selectAll(), all, userId,
                 o -> ((BusinessTripReimburse) o).getAuditStatus(),
                 o -> ((BusinessTripReimburse) o).getCurrentAuditorId());
-        count += countPending(clockMapper.selectAll(), all, userId,
+        long clockCount = countPending(clockMapper.selectAll(), all, userId,
                 o -> ((ClockRepairApply) o).getAuditStatus(),
                 o -> ((ClockRepairApply) o).getCurrentAuditorId());
-        count += countPending(leaveMapper.selectAll(), all, userId,
+        long leaveCount = countPending(leaveMapper.selectAll(), all, userId,
                 o -> ((LeaveApply) o).getAuditStatus(),
                 o -> ((LeaveApply) o).getCurrentAuditorId() == null ? null : ((LeaveApply) o).getCurrentAuditorId().longValue());
-        count += countPending(resignationMapper.selectAll(), all, userId,
+        long resignCount = countPending(resignationMapper.selectAll(), all, userId,
                 o -> ((ResignationApply) o).getAuditStatus(),
                 o -> ((ResignationApply) o).getCurrentAuditorId());
-        count += countPending(regularMapper.selectAll(), all, userId,
+        long regularCount = countPending(regularMapper.selectAll(), all, userId,
                 o -> ((RegularApply) o).getAuditStatus(),
                 o -> ((RegularApply) o).getCurrentAuditorId());
+
+        long count = overtimeCount + tripCount + reimburseCount + clockCount
+                + leaveCount + resignCount + regularCount;
+
+        /* detail：按申请类型拆开，前端每个审批子菜单只报自己这一类的数量 */
+        Map<String, Object> detail = new HashMap<>();
+        detail.put("overtime", overtimeCount);
+        detail.put("trip", tripCount);
+        detail.put("tripReimburse", reimburseCount);
+        detail.put("leave", leaveCount);
+        detail.put("clock", clockCount);
+        detail.put("resign", resignCount);
+        detail.put("regular", regularCount);
+
         Map<String, Object> data = new HashMap<>();
         data.put("count", count);
+        data.put("detail", detail);
         return ResponseResult.success(data);
     }
 

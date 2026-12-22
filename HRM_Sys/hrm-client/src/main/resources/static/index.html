@@ -4,10 +4,10 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>HRM · 员工门户</title>
-    <link rel="stylesheet" href="/css/portal.css?v=20261216a">
+    <link rel="stylesheet" href="/css/portal.css?v=20261216f">
     <script src="/vendor/vue.global.prod.js"></script>
     <script src="/vendor/axios.min.js"></script>
-    <script src="/js/api.js?v=20261216a"></script>
+    <script src="/js/api.js?v=20261216f"></script>
 </head>
 <body>
 <div id="app" v-cloak class="introing">
@@ -1123,7 +1123,7 @@
 
     <!-- ==================== AI 助手对话框 ==================== -->
 <!-- 右下角悬浮按钮：点开就是对话框；在首页搜索框里提问也会自动开这个框 -->
-<button class="ai-fab" v-if="!aiOpen" :style="aiFabStyle" :class="{ 'is-drag': aiFabDrag }"
+<button class="ai-fab" v-if="!aiOpen && aiVisible" :style="aiFabStyle" :class="{ 'is-drag': aiFabDrag }"
         @pointerdown="aiFabDown($event)" @click="aiFabClick"
         title="HR 助手：考勤、请假、报销都能问我">
   <svg class="ai-pet" viewBox="0 0 100 100" aria-hidden="true">
@@ -1254,6 +1254,6 @@
     </div>
 </div>
 
-<script src="/js/app.js?v=20261216a"></script>
+<script src="/js/app.js?v=20261216f"></script>
 </body>
 </html>
