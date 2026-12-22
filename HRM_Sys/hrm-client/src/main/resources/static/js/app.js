@@ -343,6 +343,8 @@
             scheduleTitle: function () {
                 if (!this.hasClockedIn) {
                     if (this.todayExcused) return this.todayExcuseText;
+                    if (this.todayOff) return this.todayOffText;
+                    if (this.clockInMissed) return '今天缺一张上班卡';
                     return '今天还没上班打卡';
                 }
                 if (!this.hasClockedOut) return '已签到，别忘了下班打卡';
@@ -350,7 +352,10 @@
             },
             scheduleSub: function () {
                 if (!this.todayLogs.length) {
-                    return this.todayExcused ? '出差 / 请假期间无需打卡' : '点右侧「考勤详情」去打卡';
+                    if (this.todayExcused) return '出差 / 请假期间无需打卡';
+                    if (this.todayOff) return this.todayOffText + '，无需打卡';
+                    if (this.clockInMissed) return '上班时间 ' + this.clockStartText + '，已过打卡时段，需补卡';
+                    return '点右侧「考勤详情」去打卡';
                 }
                 var first = this.todayLogs[0];
                 var last = this.todayLogs[this.todayLogs.length - 1];
@@ -647,14 +652,54 @@
                 }
                 return '今天请假中，不用打卡';
             },
+
+            /* 今天本来就无需打卡的日子：休息日 / 节假日 / 排班休息 / 周末
+               （出差、请假由 todayExcuse 单独处理，两者互不覆盖） */
+            todayOff: function () {
+                var now = new Date(this.nowTick);
+                var todayStr = ymd(now);
+                var rec = null;
+                (this.calRecords || []).some(function (r) {
+                    if (r && String(r.calendarDate || '').slice(0, 10) === todayStr) { rec = r; return true; }
+                    return false;
+                });
+                if (rec) {
+                    var tp = Number(rec.type);
+                    if (tp === 0) return '休息日';
+                    if (tp === 2) return '节假日';
+                }
+                var sh = (this.calShifts || {})[todayStr];
+                if (sh && sh.rest) return '排班休息';
+                if (!sh && !this.schedule && (now.getDay() === 0 || now.getDay() === 6)) return '周末';
+                return '';
+            },
+            todayOffText: function () {
+                return this.todayOff ? ('今天' + this.todayOff + '，不用打卡') : '';
+            },
+
+            /* 上班卡的可打时间是否已经过去：过了上午窗（09:30）就补不上了，
+               此时只该提示"缺卡、去补卡"，不能再说"现在还没记录"催人去点按钮 */
+            clockInMissed: function () {
+                var now = new Date(this.nowTick);
+                return (now.getHours() * 60 + now.getMinutes()) > hmToMin(CLOCK_WINDOWS[0].end);
+            },
+            /* 文案里用的上班时间，取不到排班就退回默认值 */
+            clockStartText: function () {
+                var s = this.schedule && this.schedule.startTime ? String(this.schedule.startTime) : '';
+                return s ? s.slice(0, 5) : '09:00';
+            },
+
             pendingList: function () {
                 var list = [];
-                if (!this.hasClockedIn && !this.todayExcused) {
+                if (!this.hasClockedIn && !this.todayExcused && !this.todayOff) {
+                    var missed = this.clockInMissed;
                     list.push({
                         kind: 'clock',
                         mark: '卡', bg: '#E9F0FE', fg: '#2459BF',
-                        title: '今天还没上班打卡',
-                        desc: '上班时间 09:00，现在还没记录'
+                        title: missed ? '今天缺一张上班卡' : '今天还没上班打卡',
+                        desc: missed
+                            ? ('上班时间 ' + this.clockStartText + '，已过打卡时段，可提交补卡申请')
+                            : ('上班时间 ' + this.clockStartText + '，现在还没记录')
                     });
                 }
                 var rejects = this.allApplies().filter(function (a) { return a.st.code === 'reject'; });
@@ -704,7 +749,7 @@
 
             briefHead: function () {
                 if (this.pendingCount > 0) return this.pendingCount + ' 件事需要你处理';
-                if (!this.hasClockedIn && !this.todayExcused) return '1 件事需要你处理';
+                if (!this.hasClockedIn && !this.todayExcused && !this.todayOff) return '1 件事需要你处理';
                 return '没有待办事项';
             },
             briefTail: function () {
@@ -713,6 +758,10 @@
                     parts.push('你 ' + this.todayLogs[0].time + ' 已完成上班打卡');
                 } else if (this.todayExcused) {
                     parts.push(this.todayExcuseText);
+                } else if (this.todayOff) {
+                    parts.push(this.todayOffText);
+                } else if (this.clockInMissed) {
+                    parts.push('今天缺一张上班卡');
                 } else {
                     parts.push('今天还没打卡');
                 }

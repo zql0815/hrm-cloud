@@ -240,7 +240,7 @@
                     <div class="sched-head">
                         <div>
                             <div class="card-title">今日考勤</div>
-                            <div class="card-sub">08:00 – 22:00 · {{ todayLogs.length }} 次打卡</div>
+                            <div class="card-sub">{{ (schedule && schedule.startTime) ? (schedule.startTime.slice(0,5) + ' – ' + schedule.endTime.slice(0,5)) : '今日无排班' }} · {{ todayLogs.length }} 次打卡</div>
                         </div>
                         <span class="pill green" v-if="hasClockedIn">
                             <span class="dot-live"></span>已上班打卡
@@ -248,6 +248,8 @@
                         <span class="pill blue" v-else-if="todayExcused">
                             {{ todayExcuse.kind === 'trip' ? '出差中' : '请假中' }}
                         </span>
+                        <span class="pill blue" v-else-if="todayOff">{{ todayOff }}</span>
+                        <span class="pill amber" v-else-if="clockInMissed">缺上班卡</span>
                         <span class="pill amber" v-else>尚未打卡</span>
                         <span class="spacer"></span>
                         <button class="pill ghost" @click="go('attendance')">考勤详情</button>
