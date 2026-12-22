@@ -41,28 +41,33 @@
                         <el-sub-menu v-if="hasVisibleChildren(menu)" :index="String(menu.id)">
                             <template #title>
                                 <span>{{ menu.menuName }}</span>
+                                <span v-if="hasApprovalChild(menu) && approvalPending > 0" class="menu-badge">{{ approvalPending > 99 ? '99+' : approvalPending }}</span>
                             </template>
                             <template v-for="child in menu.children" :key="child.id">
                                 <el-sub-menu v-if="hasVisibleChildren(child)" :index="String(child.id)">
                                     <template #title>
                                         <span>{{ child.menuName }}</span>
+                                        <span v-if="hasApprovalChild(child) && approvalPending > 0" class="menu-badge">{{ approvalPending > 99 ? '99+' : approvalPending }}</span>
                                     </template>
                                     <el-menu-item
                                         v-for="gc in child.children"
                                         :key="gc.id"
                                         :index="gc.path ? gc.path : String(gc.id)">
                                         <span>{{ gc.menuName }}</span>
+                                        <span v-if="pendingOf(gc) > 0" class="menu-badge">{{ pendingOf(gc) > 99 ? '99+' : pendingOf(gc) }}</span>
                                     </el-menu-item>
                                 </el-sub-menu>
                                 <el-menu-item
                                     v-else
                                     :index="child.path ? child.path : String(child.id)">
                                     <span>{{ child.menuName }}</span>
+                                    <span v-if="pendingOf(child) > 0" class="menu-badge">{{ pendingOf(child) > 99 ? '99+' : pendingOf(child) }}</span>
                                 </el-menu-item>
                             </template>
                         </el-sub-menu>
                         <el-menu-item v-else :index="menu.path ? menu.path : String(menu.id)">
                             <span>{{ menu.menuName }}</span>
+                            <span v-if="isApprovalMenu(menu) && approvalPending > 0" class="menu-badge">{{ approvalPending > 99 ? '99+' : approvalPending }}</span>
                         </el-menu-item>
                     </template>
                 </el-menu>
@@ -173,6 +178,7 @@
             const roleKey = ref(initRoleKey);
             const avatar = ref('');
             const menuTree = ref([]);
+            const approvalPending = ref(0);
             const collapsed = ref(false);
             const activeMenu = ref('/emp/dashboard');
             // 带票据进来时 token 要等异步兑换，没拿到之前不能渲染 iframe，
@@ -265,6 +271,48 @@
             };
 
             const hasVisibleChildren = (menu) => !!(menu.children && menu.children.length);
+
+            /* 分组里有没有审批类菜单：有就把待办角标挂在分组标题上，子项不再各挂一个 */
+            const hasApprovalChild = (node) => {
+                if (!node || !node.children || !node.children.length) return false;
+                const walk = (arr) => arr.some(c => isApprovalMenu(c) || (c.children && c.children.length > 0 && walk(c.children)));
+                return walk(node.children);
+            };
+
+            const isApprovalMenu = (item) => {
+                if (!item) return false;
+                const p = item.path || '';
+                return p === '/emp/approval' || p === '/approval/my' || !!APPROVAL_TAB_MAP[p];
+            };
+
+            /* 某个菜单自己的待办数：审批分类取 detail 里对应的值，审批入口取合计 */
+            const approvalTabCount = ref({});
+            const pendingOf = (item) => {
+                if (!item) return 0;
+                const p = item.path || '';
+                if (p === '/emp/approval' || p === '/approval/my') return approvalPending.value;
+                const key = APPROVAL_TAB_MAP[p];
+                if (!key) return 0;
+                return Number(approvalTabCount.value[key]) || 0;
+            };
+
+            const loadPendingCount = async () => {
+                try {
+                    const uid = AuthStore.getItem('userId');
+                    if (!uid) { approvalPending.value = 0; return; }
+                    const { data } = await axiosInstance.get('/approval/pendingCount', { params: { userId: uid } });
+                    if (data.code === '200' && data.data) {
+                        approvalPending.value = Number(data.data.count) || 0;
+                        approvalTabCount.value = data.data.detail || {};
+                    } else {
+                        approvalPending.value = 0;
+                        approvalTabCount.value = {};
+                    }
+                } catch (e) {
+                    approvalPending.value = 0;
+                    approvalTabCount.value = {};
+                }
+            };
 
             const rawPageSrc = computed(() => {
                 const byPath = pageMap[activeMenu.value] || guessPage(activeMenu.value);
@@ -399,6 +447,7 @@
             const handleMenuSelect = (index) => {
                 activeMenu.value = index;
                 currentMenu.value = findMenuName(menuTree.value, index) || '';
+                if (index === '/emp/approval' || index === '/approval/my') loadPendingCount();
             };
 
             const goHome = () => {
@@ -496,6 +545,7 @@
                 roleKey.value = currentRole;
                 avatar.value = AuthStore.getItem('avatar') || '';
                 loadMenuTree();
+                loadPendingCount();
             });
 
             // 注意：登录态由 AuthStore 管理（主存放在 sessionStorage），
@@ -503,8 +553,8 @@
 
             return {
                 username, roleKey, avatar, avatarUrl, fileInput, menuTree, collapsed,
-                activeMenu, currentMenu, currentPageSrc, tokenReady,
-                handleMenuSelect, goHome, onAvatarChange, logout, hasVisibleChildren
+                activeMenu, currentMenu, currentPageSrc, tokenReady, approvalPending,
+                handleMenuSelect, goHome, onAvatarChange, logout, hasVisibleChildren, hasApprovalChild, isApprovalMenu, loadPendingCount, pendingOf, approvalTabCount
             };
         }
     }).use(ElementPlus).use(ElementPlusIconsVue).mount('#app');

@@ -95,6 +95,8 @@
                 aiFabDrag: false,
                 aiTipOn: false,
                 aiTipFlip: false,
+                /* 右下角 HR 助手是否显示：默认关掉，界面上不放入口；要用时把 false 改成 true 即恢复 */
+                aiVisible: true,
                 me: {},
 
                 depts: [], posts: [], deptStat: {},
@@ -1918,7 +1920,7 @@ if (!ghost || !cv) { done(); return; }
                 } else if (lower.indexOf('日历') >= 0 || lower.indexOf('假日') >= 0 || lower.indexOf('放假') >= 0 || lower.indexOf('排班') >= 0 || lower.indexOf('休息') >= 0) {
                     go = 'attendance'; answer = '已打开考勤日历';
                 } else {
-                    this.toast('没太听懂，试试：打卡、加班、请假、出差、补卡…', 'err');
+                    this.toast('没找到这个功能，点下方卡片直接办理', 'err');
                     return;
                 }
                 this.askText = '';
@@ -4314,7 +4316,11 @@ if (!ghost || !cv) { done(); return; }
                 self.aiFabPos = { x: Math.max(x, 6), y: Math.max(y, 6) };
             });
             /* 新手引导：进页面稍等一下弹气泡，几秒后自动收 */
-            setTimeout(function () { self.aiTipCheck(); self.aiTipOn = true; }, 900);
+            setTimeout(function () {
+                if (!self.aiVisible) return;
+                self.aiTipCheck();
+                self.aiTipOn = true;
+            }, 900);
             setTimeout(function () { self.aiTipOn = false; }, 9300);
             /* Esc 关掉对话框：鼠标拖远了也有一键关 */
             document.addEventListener('keydown', function (e) {
