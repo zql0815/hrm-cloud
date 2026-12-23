@@ -109,7 +109,7 @@
                 aiFabDrag: false,
                 aiTipOn: false,
                 aiTipFlip: false,
-                /* 右下角 HR 助手是否显示：默认关掉，界面上不放入口；要用时把 false 改成 true 即恢复 */
+                /* 右下角 和序小助手是否显示：默认关掉，界面上不放入口；要用时把 false 改成 true 即恢复 */
                 aiVisible: true,
                 me: {},
 
@@ -1965,13 +1965,19 @@ if (!ghost || !cv) { done(); return; }
                     slotTxt = '今天没有排班记录';
                 }
                 L.push('【今日班次】' + (offWhy ? offWhy : slotTxt));
+                L.push('【打卡规则】一天四次打卡：上班卡、午休下班卡、午休上班卡、下班卡，不能理解成只打上下班两次；四段窗口：' +
+                    CLOCK_WINDOWS.map(function (w) { return w.label + ' ' + w.start + '–' + w.end; }).join('、'));
 
-                var t = '未签到';
-                if (this.hasClockedIn) {
-                    t = '签到' + this.todayLogs[0].time;
-                    if (this.todayLogs.length > 1) t += '／签退' + this.todayLogs[this.todayLogs.length - 1].time;
-                } else if (offWhy) {
+                var doneN = this.clockDoneCount;
+                var missed = this.missedLabels;
+                var t = '未打卡';
+                if (offWhy) {
                     t = '未打卡(' + offWhy + '，正常)';
+                } else if (this.todayLogs.length) {
+                    t = '已打 ' + doneN + '/4 次';
+                    if (missed) t += '，还缺' + missed;
+                    var nx = this.nextOpenSlot;
+                    if (nx) t += '，下一张是' + nx.label + '(' + nx.startText + '–' + nx.endText + ')';
                 }
                 L.push('【今日打卡】' + t);
 
@@ -2498,7 +2504,10 @@ if (!ghost || !cv) { done(); return; }
             _localAnswer: function (lower) {
                 if (lower.indexOf('加班') >= 0) return '本月加班 ' + (this.overtimeHoursText || '0') + ' 小时。';
                 if (lower.indexOf('打卡') >= 0 || lower.indexOf('签到') >= 0) {
-                    return this.hasClockedIn ? ('今天 ' + this.todayLogs[0].time + ' 已签到。') : '今天还没签到，去考勤页打一下。';
+                    var dn = this.clockDoneCount;
+                    if (!dn) return '今天还没打卡，去考勤页按四个时段打一下。';
+                    var miss = this.missedLabels;
+                    return '今天已打 ' + dn + '/4 次' + (miss ? '，还缺' + miss : '，四次卡都打齐了') + '。';
                 }
                 if (lower.indexOf('补卡') >= 0 || lower.indexOf('漏打卡') >= 0) return '补卡去「申请中心 → 补卡」，选日期和时段。';
                 if (lower.indexOf('请假') >= 0) return '请假去「申请中心 → 请假」，填假别和时间，提交后走审批。';

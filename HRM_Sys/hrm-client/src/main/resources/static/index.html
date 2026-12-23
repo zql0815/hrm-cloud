@@ -7,7 +7,7 @@
     <link rel="stylesheet" href="/css/portal.css?v=20261216a">
     <script src="/vendor/vue.global.prod.js"></script>
     <script src="/vendor/axios.min.js"></script>
-    <script src="/js/api.js?v=20261216f"></script>
+    <script src="/js/api.js?v=20261216h"></script>
 </head>
 <body>
 <div id="app" v-cloak class="introing">
@@ -1130,7 +1130,7 @@
 <!-- 右下角悬浮按钮：点开就是对话框；在首页搜索框里提问也会自动开这个框 -->
 <button class="ai-fab" v-if="!aiOpen && aiVisible" :style="aiFabStyle" :class="{ 'is-drag': aiFabDrag }"
         @pointerdown="aiFabDown($event)" @click="aiFabClick"
-        title="HR 助手：考勤、请假、报销都能问我">
+        title="和序小助手：考勤、请假、报销都能问我">
   <svg class="ai-pet" viewBox="0 0 100 100" aria-hidden="true">
     <defs>
       <linearGradient id="aiPetBody" x1="28%" y1="2%" x2="72%" y2="100%">
@@ -1162,7 +1162,7 @@
     </g>
   </svg>
   <span class="ai-tip" :class="{ flip: aiTipFlip }" v-if="aiTipOn" @click.stop>
-    <b>我是你的 HR 助手</b>
+    <b>我是你的和序小助手</b>
     <em>考勤、请假、报销，点我问</em>
     <i class="ai-tip-x" @click.stop="aiTipClose">×</i>
   </span>
@@ -1170,7 +1170,7 @@
 
 <div class="ai-panel" v-if="aiOpen" :style="aiPanelStyle">
   <div class="ai-head" @mousedown="aiDragStart($event)" title="按住这里可以拖动，双击回到右下角" @dblclick="aiPos = null">
-    <div class="ai-title"><i class="ai-spark"></i>HR 助手</div>
+    <div class="ai-title"><i class="ai-spark"></i>和序小助手</div>
     <div class="ai-head-btns" @mousedown.stop>
       <button @click="toggleAiHistory()" :class="{ on: aiSessOpen }" title="历史对话">历史</button>
       <button @click="clearAi()" title="新对话">新对话</button>
@@ -1259,6 +1259,6 @@
     </div>
 </div>
 
-<script src="/js/app.js?v=20261216f"></script>
+<script src="/js/app.js?v=20261216h"></script>
 </body>
 </html>

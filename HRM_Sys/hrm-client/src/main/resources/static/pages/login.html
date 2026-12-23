@@ -71,31 +71,32 @@
         </div>
 
         <div class="auth-tip">
-            {{ apiHint }}<br>
-            根据 roleKey 自动分端：admin/hr/leader → 管理后台 · emp → 员工门户
+            账号如有问题，请联系管理员<br>
+            密码忘记不用慌，邮箱验证码就能找回
         </div>
+
     </div>
 
     <div class="auth-aside">
         <div class="aside-inner">
             <div class="aside-eyebrow"><i></i> HEXU PORTAL</div>
-            <h2>登录后即可进入<br><span>你的工作台</span>。</h2>
+            <h2>登录后即可进入<br><span>你的工作台</span></h2>
             <p class="aside-desc">
-                系统根据账号角色自动分端：管理员、HR、部门负责人进入管理后台，员工进入员工门户，可查看考勤并提交各类申请。
+                管理员、HR、部门负责人自动进入管理后台，员工进入员工门户，可查看考勤并提交各类申请。
             </p>
 
             <div class="aside-list">
                 <div class="aside-item">
                     <span class="ico"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 9h16"/></svg></span>
-                    统一登录入口，角色自动分流
+                    一个账号，自动进入工作台
                 </div>
                 <div class="aside-item">
                     <span class="ico"><svg viewBox="0 0 24 24"><path d="M12 3l8 4v5c0 4.4-3.2 8.4-8 9-4.8-.6-8-4.6-8-9V7l8-4z"/></svg></span>
-                    JWT 令牌鉴权，登录状态自动维护
+                    登录一次，刷新页面不用重新登录
                 </div>
                 <div class="aside-item">
                     <span class="ico"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg></span>
-                    记住我可保存账号密码，下次自动填充
+                    勾选记住我，下次不用重复输入
                 </div>
             </div>
 
@@ -177,8 +178,6 @@
             const loading = ref(false);
             const msg = ref({ type: '', text: '' });
             const autoLogging = ref(false);
-            const apiHint = ref('登录接口：管理端 POST ' + (window.HRM ? HRM.adminBase : '') +
-                '/system/user/login · 员工端 POST /auth/login');
 
             const fail = (text) => { msg.value = { type: 'error', text }; };
 
@@ -285,7 +284,7 @@
                 }
             });
 
-            return { form, loading, msg, autoLogging, apiHint, doLogin, switchAccount };
+            return { form, loading, msg, autoLogging, doLogin, switchAccount };
         }
     }).mount('#app');
 </script>
