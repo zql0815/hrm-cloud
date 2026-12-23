@@ -286,6 +286,10 @@ public class BusinessTripApplyServiceImpl implements BusinessTripApplyService {
         if (apply.getEndTime().isBefore(apply.getStartTime())) {
             throw new RuntimeException("结束时间不能早于开始时间");
         }
+        // 出差已经结束就补不了（进行中的出差仍可补批，所以按结束日期判断）
+        if (apply.getEndTime().toLocalDate().isBefore(LocalDate.now())) {
+            throw new RuntimeException("这次出差已经结束，不能提交或重新提交");
+        }
         // 防止把结束时间选到很远的年份，算出来的天数超出数据库 total_day(decimal(3,1)) 的范围
         if (apply.getStartTime().toLocalDate().plusDays(MAX_TRIP_DAYS).isBefore(apply.getEndTime().toLocalDate())) {
             throw new RuntimeException("单次出差最多 " + MAX_TRIP_DAYS + " 天，请拆分成多条申请");

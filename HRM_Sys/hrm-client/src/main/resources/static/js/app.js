@@ -798,7 +798,13 @@
                         if (!tct) return true;
                         return tct.getTime() >= dayStart() - 2 * 86400000;
                     }
-                    if (a.type === 'trip' || a.type === 'leave' || a.type === 'overtime') {
+                    if (a.type === 'leave') {
+                        /* 假一旦开始就没法再批了，与后端「开始时间不能早于今天」对齐 */
+                        var ls = toDate(a.raw && a.raw.startTime);
+                        if (!ls) return true;
+                        return ls.getTime() >= dayStart();
+                    }
+                    if (a.type === 'trip' || a.type === 'overtime') {
                         var end = toDate(a.raw && a.raw.endTime);
                         if (!end) return true;   /* 取不到时间不误伤 */
                         return end.getTime() >= dayStart();
@@ -3409,6 +3415,10 @@ if (!ghost || !cv) { done(); return; }
                     if (this.applyTab === 'repair') {
                         var tctD = toDate(raw.targetClockTime);
                         rejectExpired = !!tctD && tctD.getTime() < d0.getTime() - 2 * 86400000;
+                    } else if (this.applyTab === 'leave') {
+                        /* 与后端一致：请假按开始日期算，假开始了就不能再批 */
+                        var lsD = toDate(raw.startTime);
+                        rejectExpired = !!lsD && lsD.getTime() < d0.getTime();
                     } else {
                         var endD = toDate(raw.endTime);
                         rejectExpired = !!endD && endD.getTime() < d0.getTime();
