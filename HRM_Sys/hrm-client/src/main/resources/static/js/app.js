@@ -786,7 +786,19 @@
                             : (this.missedLabels + '都没打上，已过点，可提交补卡申请')
                     });
                 }
-                var rejects = this.allApplies().filter(function (a) { return a.st.code === 'reject'; });
+                var self = this;
+                /* 驳回的补卡：目标日期一旦超出可补区间（今天往前 2 天）就再也补不上了，
+                   不该继续挂在待办里说"可以修改后重新提交"，否则等于留了个无限期后门 */
+                var stillRepairable = function (a) {
+                    if (a.type !== 'repair') return true;
+                    var t = toDate(a.raw && a.raw.targetClockTime);
+                    if (!t) return true;
+                    var d0 = new Date(); d0.setHours(0, 0, 0, 0);
+                    return t.getTime() >= d0.getTime() - 2 * 86400000;
+                };
+                var rejects = this.allApplies().filter(function (a) {
+                    return a.st.code === 'reject' && stillRepairable(a);
+                });
                 rejects.forEach(function (a) {
                     list.push({
                         kind: 'reject',
@@ -3374,6 +3386,16 @@ if (!ghost || !cv) { done(); return; }
 
                 var st = statusOf(raw.auditStatus);
                 var self = this;
+                /* 驳回的补卡如果目标日期已经超出可补区间，就说明这条再也补不上了，
+                   详情里要讲清楚，不能还写"可重新提交" */
+                var repairExpired = false;
+                if (this.applyTab === 'repair' && st.code === 'reject') {
+                    var tctD = toDate(raw.targetClockTime);
+                    if (tctD) {
+                        var d0 = new Date(); d0.setHours(0, 0, 0, 0);
+                        repairExpired = tctD.getTime() < d0.getTime() - 2 * 86400000;
+                    }
+                }
                 var head = {
                     name: '提交申请',
                     who: '本人',
@@ -3391,7 +3413,9 @@ if (!ghost || !cv) { done(); return; }
                     fields: fields,
                     statusText: '当前状态：' + st.text,
                     statusSub: st.code === 'pending' ? '审批人处理后会同步到这里'
-                        : (st.code === 'pass' ? '已通过，考勤统计会自动折算' : '如仍需处理，可重新提交一条'),
+                        : (st.code === 'pass' ? '已通过，考勤统计会自动折算'
+                            : (repairExpired ? '已超出补卡时限（只能补最近 2 天），无法重新提交'
+                                : '如仍需处理，可重新提交一条')),
                     timeline: [head],
                     tlLoading: false,
                     certUploadable: canUploadCert,

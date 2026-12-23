@@ -16,10 +16,14 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 
 @Service
 public class ClockRepairApplyServiceImpl implements ClockRepairApplyService {
+
+    /** 补卡最多能往前补几天，前端 repairDateRange 用的是同一个口径 */
+    private static final int REPAIR_DAYS_BACK = 2;
 
     private final ClockRepairApplyMapper applyMapper;
     private final AttendanceService attendanceService;
@@ -45,12 +49,35 @@ public class ClockRepairApplyServiceImpl implements ClockRepairApplyService {
     @Override
     @Transactional
     public void add(ClockRepairApply apply) {
+        checkRepairWindow(apply);
         apply.setAuditLevel(1);
         apply.setAuditStatus("pending");
         apply.setTemplateId(null);
         apply.setCurrentNodeId(null);
         apply.setCurrentAuditorId(findFirstAuditor(apply.getUserId()));
         applyMapper.insert(apply);
+    }
+
+    /**
+     * 补卡只能补最近 REPAIR_DAYS_BACK 天内、且不晚于当前时刻。
+     * 前端会把超期的驳回项从待办里摘掉，这里再兜一道，防止直接调接口绕过。
+     */
+    private void checkRepairWindow(ClockRepairApply apply) {
+        LocalDateTime target = apply.getTargetClockTime();
+        if (target == null) {
+            throw new RuntimeException("请选择补卡时间");
+        }
+        LocalDate day = target.toLocalDate();
+        LocalDate today = LocalDate.now();
+        if (day.isAfter(today)) {
+            throw new RuntimeException("不能补未来日期的卡");
+        }
+        if (day.isBefore(today.minusDays(REPAIR_DAYS_BACK))) {
+            throw new RuntimeException("只能补最近 " + REPAIR_DAYS_BACK + " 天内的打卡记录，该日期已超出补卡时限");
+        }
+        if (target.isAfter(LocalDateTime.now())) {
+            throw new RuntimeException("补卡时间不能晚于当前时间");
+        }
     }
 
     private Long findFirstAuditor(Long applicantUserId) {
