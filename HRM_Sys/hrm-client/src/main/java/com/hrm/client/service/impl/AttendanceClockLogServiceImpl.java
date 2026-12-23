@@ -2,6 +2,7 @@ package com.hrm.client.service.impl;
 
 import com.hrm.client.service.AttendanceClockLogService;
 import com.hrm.client.service.AttendanceService;
+import com.hrm.client.service.ScheduleSlots;
 import com.hrm.client.service.SysScheduleService;
 import com.hrm.client.service.SysUserScheduleService;
 import com.hrm.common.entity.*;
@@ -24,18 +25,8 @@ import java.util.List;
 @Service
 public class AttendanceClockLogServiceImpl implements AttendanceClockLogService {
 
-    /* 打卡时间窗（固定配置）——与前端 js/app.js 的 CLOCK_WINDOWS 保持一致，要改时间两边一起改 */
-    private static final LocalTime IN1_START = LocalTime.of(8, 50);   // 上午上班卡开始
-    private static final LocalTime IN1_END = LocalTime.of(9, 30);     // 上午上班卡截止
-    private static final LocalTime OUT1_START = LocalTime.of(12, 0);  // 午休下班卡开始
-    private static final LocalTime OUT1_END = LocalTime.of(12, 30);   // 午休下班卡截止
-    private static final LocalTime IN2_START = LocalTime.of(13, 50);  // 午休返岗卡开始
-    private static final LocalTime IN2_END = LocalTime.of(14, 30);    // 午休返岗卡截止
-    private static final LocalTime OUT2_START = LocalTime.of(18, 0);  // 下午下班卡开始
-    private static final LocalTime OUT2_END = LocalTime.of(18, 30);   // 下午下班卡截止
-    private static final String WINDOW_TIP =
-            "上午 " + IN1_START + "-" + IN1_END + " / 午休 " + OUT1_START + "-" + OUT1_END
-                    + " / 返岗 " + IN2_START + "-" + IN2_END + " / 下班 " + OUT2_START + "-" + OUT2_END;
+    /* 打卡时间窗不再写死：由 ScheduleSlots 按当前排班的上下班时间动态生成，
+       与前端 js/app.js 下发的 slots 保持一致。 */
 
     @Autowired
     private AttendanceClockLogMapper attendanceClockLogMapper;
@@ -153,39 +144,44 @@ public class AttendanceClockLogServiceImpl implements AttendanceClockLogService 
 
         LocalTime now = clockTime.toLocalTime();
 
-        // 四段固定时间窗，落在哪一段就打哪一张卡；都不在就拒绝（凌晨、深夜自然也在外面）
+        // 按当前排班动态生成四段打卡窗，落在哪一段就打哪一张卡；都不在就拒绝
+        List<ScheduleSlots.Slot> slots = ScheduleSlots.resolve(schedule);
+        ScheduleSlots.Slot matched = null;
+        for (ScheduleSlots.Slot sl : slots) {
+            if (inWindow(now, sl.start, sl.end)) { matched = sl; break; }
+        }
+
         String windowType;
         int targetInIdx = -1;
         int targetOutIdx = -1;
-        LocalTime slotStart = null;
-        LocalTime slotEnd = null;
-        if (inWindow(now, IN1_START, IN1_END)) {
-            windowType = "IN";
-            targetInIdx = 0;
-            slotStart = IN1_START;
-            slotEnd = IN1_END;
-        } else if (inWindow(now, OUT1_START, OUT1_END)) {
-            windowType = "OUT";
-            targetOutIdx = 0;
-            slotStart = OUT1_START;
-            slotEnd = OUT1_END;
-        } else if (inWindow(now, IN2_START, IN2_END)) {
-            windowType = "IN";
-            targetInIdx = 1;
-            slotStart = IN2_START;
-            slotEnd = IN2_END;
-        } else if (inWindow(now, OUT2_START, OUT2_END)) {
-            windowType = "OUT";
-            targetOutIdx = 1;
-            slotStart = OUT2_START;
-            slotEnd = OUT2_END;
-        } else if (now.isAfter(IN1_END) && now.isBefore(OUT1_START)) {
-            throw new RuntimeException("已过上午上班打卡时间（" + IN1_START + "-" + IN1_END + "），不能再打卡，请提交补卡申请");
-        } else if (now.isAfter(IN2_END) && now.isBefore(OUT2_START)) {
-            throw new RuntimeException("已过午休返岗打卡时间（" + IN2_START + "-" + IN2_END + "），不能再打卡，请提交补卡申请");
-        } else {
-            throw new RuntimeException("当前不在可打卡时段（" + WINDOW_TIP + "），暂不可打卡");
+        LocalTime slotStart;
+        LocalTime slotEnd;
+        if (matched == null) {
+            ScheduleSlots.Slot in1 = slots.get(0);
+            ScheduleSlots.Slot out1 = slots.get(1);
+            ScheduleSlots.Slot in2 = slots.get(2);
+            ScheduleSlots.Slot out2 = slots.get(3);
+            if (now.isAfter(in1.end) && now.isBefore(out1.start)) {
+                throw new RuntimeException("已过上班打卡时间（" + in1.start + "-" + in1.end + "），不能再打卡，请提交补卡申请");
+            }
+            if (now.isAfter(in2.end) && now.isBefore(out2.start)) {
+                throw new RuntimeException("已过午休返岗打卡时间（" + in2.start + "-" + in2.end + "），不能再打卡，请提交补卡申请");
+            }
+            StringBuilder tip = new StringBuilder();
+            for (ScheduleSlots.Slot sl : slots) {
+                if (tip.length() > 0) tip.append(" / ");
+                tip.append(sl.label).append(" ").append(sl.start).append("-").append(sl.end);
+            }
+            throw new RuntimeException("当前不在可打卡时段（" + tip + "），暂不可打卡");
         }
+        windowType = matched.key.startsWith("IN") ? "IN" : "OUT";
+        if ("IN".equals(windowType)) {
+            targetInIdx = matched.key.equals("IN1") ? 0 : 1;
+        } else {
+            targetOutIdx = matched.key.equals("OUT1") ? 0 : 1;
+        }
+        slotStart = matched.start;
+        slotEnd = matched.end;
 
         // 槽位顺序校验：后一个槽位以前一个槽位已打卡为前提，避免下午/傍晚重复补打
         if ("IN".equals(windowType)) {

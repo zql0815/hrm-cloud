@@ -254,15 +254,15 @@
                 return hm(d) + ':' + pad(d.getSeconds());
             },
 
-            // 当前时间落在哪个打卡槽位：IN1=上午上班 / OUT1=午休下班 / IN2=午休返岗 / OUT2=下午下班 / closed=非打卡时段
-            // 四段时间窗固定写死，规则与后端 deduceClockType 的 CLOCK_WINDOWS 完全一致
+            // 当前时间落在哪个打卡槽位：IN1=上班 / OUT1=午休下班 / IN2=午休返岗 / OUT2=下班 / closed=非打卡时段
             currentSlot: function () {
                 if (!this.schedule) return 'closed';
                 var now = new Date(this.nowTick);
                 var nowMin = now.getHours() * 60 + now.getMinutes();
                 var i, w, s, e;
-                for (i = 0; i < CLOCK_WINDOWS.length; i++) {
-                    w = CLOCK_WINDOWS[i];
+                var windows = this.slotWindows();
+                for (i = 0; i < windows.length; i++) {
+                    w = windows[i];
                     s = hmToMin(w.start);
                     e = hmToMin(w.end);
                     if (nowMin >= s && nowMin <= e) return w.key;
@@ -707,7 +707,7 @@
                此时只该提示"缺卡、去补卡"，不能再说"现在还没记录"催人去点按钮 */
             clockInMissed: function () {
                 var now = new Date(this.nowTick);
-                return (now.getHours() * 60 + now.getMinutes()) > hmToMin(CLOCK_WINDOWS[0].end);
+                return (now.getHours() * 60 + now.getMinutes()) > hmToMin(this.slotWindows()[0].end);
             },
             /* 文案里用的上班时间，取不到排班就退回默认值 */
             clockStartText: function () {
@@ -722,7 +722,7 @@
             /* 下班卡的可打时间是否已经过去（过了下午窗就补不了，只能走补卡） */
             clockOutMissed: function () {
                 var now = new Date(this.nowTick);
-                return (now.getHours() * 60 + now.getMinutes()) > hmToMin(CLOCK_WINDOWS[3].end);
+                return (now.getHours() * 60 + now.getMinutes()) > hmToMin(this.slotWindows()[3].end);
             },
             /* 今天的四段卡：每段是否已打、是否已过点。一天是四次卡，不是“有 IN 有 OUT”就算齐 */
             clockSlots: function () {
@@ -734,7 +734,7 @@
                 }
                 var d = new Date(this.nowTick);
                 var nowMin = d.getHours() * 60 + d.getMinutes();
-                return CLOCK_WINDOWS.map(function (w) {
+                return this.slotWindows().map(function (w) {
                     var hit = got[w.key] || null;
                     var endMin = hmToMin(w.end);
                     return {
@@ -1039,15 +1039,16 @@
                 if (!this.schedule) return false;
                 var now = new Date(this.nowTick);
                 var nowMin = now.getHours() * 60 + now.getMinutes();
-                // 上午卡过了 09:30 还没到 12:00，或者返岗卡过了 14:30 还没到 18:00
-                if (nowMin > hmToMin(CLOCK_WINDOWS[0].end) && nowMin < hmToMin(CLOCK_WINDOWS[1].start)) return true;
-                if (nowMin > hmToMin(CLOCK_WINDOWS[2].end) && nowMin < hmToMin(CLOCK_WINDOWS[3].start)) return true;
+                var w = this.slotWindows();
+                // 过了上班窗还没到午休下班窗，或过了返岗窗还没到下班窗
+                if (nowMin > hmToMin(w[0].end) && nowMin < hmToMin(w[1].start)) return true;
+                if (nowMin > hmToMin(w[2].end) && nowMin < hmToMin(w[3].start)) return true;
                 return false;
             },
             // 打卡卡片副标题：四次卡的时间段都要写清楚，不能只写上班和下班的
             clockHintText: function () {
                 if (!this.schedule) return '今日无排班';
-                return '四次卡 ' + CLOCK_WINDOWS.map(function (w) { return w.start + '–' + w.end; }).join(' · ');
+                return '四次卡 ' + this.slotWindows().map(function (w) { return w.start + '–' + w.end; }).join(' · ');
             },
             /* 打卡卡片正下方那行：按四段说清打了多少、还缺什么 */
             clockStatusLine: function () {
@@ -1253,6 +1254,17 @@
         methods: {
             fmtDT: fmtDT,
             fmtDay: fmtDay,
+
+            // 可打卡槽位：优先用后端按排班时间下发的 slots，缺省回退默认窗口
+            slotWindows: function () {
+                var s = this.schedule;
+                if (s && Array.isArray(s.slots) && s.slots.length) {
+                    return s.slots.map(function (w) {
+                        return { key: w.key, label: w.label, start: w.startText, end: w.endText };
+                    });
+                }
+                return CLOCK_WINDOWS;
+            },
 
             /* 打卡记录小标签上的段名：让 12:00 和 18:00 能一眼分清是午休下班还是下班 */
             logSlotLabel: function (l) {
