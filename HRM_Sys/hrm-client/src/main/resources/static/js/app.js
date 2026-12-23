@@ -787,17 +787,26 @@
                     });
                 }
                 var self = this;
-                /* 驳回的补卡：目标日期一旦超出可补区间（今天往前 2 天）就再也补不上了，
-                   不该继续挂在待办里说"可以修改后重新提交"，否则等于留了个无限期后门 */
-                var stillRepairable = function (a) {
-                    if (a.type !== 'repair') return true;
-                    var t = toDate(a.raw && a.raw.targetClockTime);
-                    if (!t) return true;
-                    var d0 = new Date(); d0.setHours(0, 0, 0, 0);
-                    return t.getTime() >= d0.getTime() - 2 * 86400000;
+                /* 驳回的申请还能不能重新提交：对应的业务时间已经过去就办不了了，
+                   留在待办里只会让人反复点。补卡按可补区间算，出差/请假/加班按结束时间算 */
+                var rejectStillOpen = function (a) {
+                    var dayStart = function () {
+                        var d = new Date(); d.setHours(0, 0, 0, 0); return d.getTime();
+                    };
+                    if (a.type === 'repair') {
+                        var tct = toDate(a.raw && a.raw.targetClockTime);
+                        if (!tct) return true;
+                        return tct.getTime() >= dayStart() - 2 * 86400000;
+                    }
+                    if (a.type === 'trip' || a.type === 'leave' || a.type === 'overtime') {
+                        var end = toDate(a.raw && a.raw.endTime);
+                        if (!end) return true;   /* 取不到时间不误伤 */
+                        return end.getTime() >= dayStart();
+                    }
+                    return true;
                 };
                 var rejects = this.allApplies().filter(function (a) {
-                    return a.st.code === 'reject' && stillRepairable(a);
+                    return a.st.code === 'reject' && rejectStillOpen(a);
                 });
                 rejects.forEach(function (a) {
                     list.push({
@@ -3386,14 +3395,23 @@ if (!ghost || !cv) { done(); return; }
 
                 var st = statusOf(raw.auditStatus);
                 var self = this;
-                /* 驳回的补卡如果目标日期已经超出可补区间，就说明这条再也补不上了，
+                /* 驳回的申请如果对应的业务时间已经过去，就再也办不了了，
                    详情里要讲清楚，不能还写"可重新提交" */
-                var repairExpired = false;
-                if (this.applyTab === 'repair' && st.code === 'reject') {
-                    var tctD = toDate(raw.targetClockTime);
-                    if (tctD) {
-                        var d0 = new Date(); d0.setHours(0, 0, 0, 0);
-                        repairExpired = tctD.getTime() < d0.getTime() - 2 * 86400000;
+                var rejectsExpiredHint = {
+                    repair: '已超出补卡时限（只能补最近 2 天），无法重新提交',
+                    trip: '这次出差已经结束，无法重新提交',
+                    leave: '这段假期已经过去，无法重新提交',
+                    overtime: '这次加班已经过去，无法重新提交'
+                };
+                var rejectExpired = false;
+                if (st.code === 'reject' && rejectsExpiredHint[this.applyTab]) {
+                    var d0 = new Date(); d0.setHours(0, 0, 0, 0);
+                    if (this.applyTab === 'repair') {
+                        var tctD = toDate(raw.targetClockTime);
+                        rejectExpired = !!tctD && tctD.getTime() < d0.getTime() - 2 * 86400000;
+                    } else {
+                        var endD = toDate(raw.endTime);
+                        rejectExpired = !!endD && endD.getTime() < d0.getTime();
                     }
                 }
                 var head = {
@@ -3414,7 +3432,7 @@ if (!ghost || !cv) { done(); return; }
                     statusText: '当前状态：' + st.text,
                     statusSub: st.code === 'pending' ? '审批人处理后会同步到这里'
                         : (st.code === 'pass' ? '已通过，考勤统计会自动折算'
-                            : (repairExpired ? '已超出补卡时限（只能补最近 2 天），无法重新提交'
+                            : (rejectExpired ? rejectsExpiredHint[this.applyTab]
                                 : '如仍需处理，可重新提交一条')),
                     timeline: [head],
                     tlLoading: false,
