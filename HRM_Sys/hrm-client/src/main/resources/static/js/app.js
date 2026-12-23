@@ -1894,14 +1894,15 @@ if (!ghost || !cv) { done(); return; }
                 this.go(q.go);
                 var answer = '';
                 if (q.go === 'attendance') {
-                    answer = this.hasClockedIn ? ('今天 ' + this.todayLogs[0].time + ' 已签到') : '今天还没签到，现在就可以打';
+                    var dn = this.clockDoneCount || 0;
+                    answer = dn > 0 ? ('今天已打 ' + dn + '/4 次卡') : '今天还没打卡，现在就可以打';
                 } else if (q.q.indexOf('加班') >= 0) {
                     answer = '本月加班 ' + this.overtimeHoursText + ' 小时';
                 } else if (q.q.indexOf('审批') >= 0) {
                     var n = this.allApplies().filter(function (a) { return a.st.code === 'pending'; }).length;
                     answer = n ? (n + ' 条申请正在审批中') : '目前没有待审批的申请';
-                } else if (q.q.indexOf('部门') >= 0 || q.q.indexOf('岗位') >= 0) {
-                    answer = (this.me.deptName || '未分配部门') + ' · ' + (this.me.postName || '未分配岗位');
+                } else if (q.q.indexOf('部门') >= 0 || q.q.indexOf('岗位') >= 0 || q.q.indexOf('公司') >= 0) {
+                    answer = '和序公司 · ' + (this.me.deptName || '未分配部门') + ' · ' + (this.me.postName || '未分配岗位');
                 } else if (q.q.indexOf('出差') >= 0) {
                     answer = '已打开出差申请';
                 } else if (q.q.indexOf('补卡') >= 0) {
@@ -1986,8 +1987,33 @@ if (!ghost || !cv) { done(); return; }
                 else if (onLeave.length) offWhy = '请假中(' + onLeave.join('；') + ')，免打卡';
 
                 L.push('【现在】' + todayStr + ' ' + pad2(now.getHours()) + ':' + pad2(now.getMinutes()) + ' 周' + wd);
+                var statusTxt = (m.status === 1 || m.status === '1') ? '在职' : (m.status != null ? String(m.status) : '-');
                 L.push('【用户】' + (m.realName || m.username || '匿名') + '｜工号' + (m.empNo || '-') + '｜' +
-                    (m.deptName || '-') + '·' + (m.postName || '-') + '｜入职' + (m.formalDate || '-'));
+                    (m.deptName || '-') + '·' + (m.postName || '-') + '｜入职' + (m.hireDate || '-') +
+                    '｜转正' + (m.formalDate || '-') + '｜' + statusTxt +
+                    '｜手机' + (m.phone || '-') + '｜邮箱' + (m.email || '-'));
+                L.push('【公司】和序（本系统是和序公司内部 HR 员工门户；被问公司/单位叫什么，直接答和序，不要说成系统名）');
+                /* 本人部门：路径、上级、负责人、人数；负责人/电话后端只给本人部门，别部门为 null */
+                var myDept = this.deptById(m.deptId);
+                var deptPath = [], parentDept = null, guard = 0, curDept = myDept;
+                while (curDept && guard < 20) {
+                    deptPath.unshift(curDept.deptName);
+                    parentDept = curDept.parentId ? this.deptById(curDept.parentId) : null;
+                    curDept = parentDept; guard++;
+                }
+                var myStat = this.deptStat[String(m.deptId)] || {};
+                var deptBits = [];
+                if (deptPath.length) deptBits.push('路径' + deptPath.join('/'));
+                if (parentDept) deptBits.push('上级' + parentDept.deptName);
+                if (myStat.leaderName) deptBits.push('负责人' + myStat.leaderName);
+                if (myStat.leaderPhone) deptBits.push('负责人电话' + myStat.leaderPhone);
+                if (myStat.headcount !== null && myStat.headcount !== undefined) deptBits.push('在职' + myStat.headcount + '人');
+                L.push('【本部门】' + (deptBits.length ? deptBits.join('｜') : (m.deptName || '-')));
+                var otherDepts = (this.depts || []).filter(function (d) { return String(d.id) !== String(m.deptId); }).map(function (d) {
+                    var s = this.deptStat[String(d.id)] || {};
+                    return d.deptName + '(在职' + (s.headcount !== null && s.headcount !== undefined ? s.headcount : 0) + '人)';
+                }, this);
+                L.push('【其他部门】' + (otherDepts.length ? otherDepts.join('、') : '无'));
                 if (this.aiMem && this.aiMem.length) {
                     L.push('【关于我】' + this.aiMem.map(function (x) { return x.content; }).join('；'));
                 }
@@ -2123,9 +2149,10 @@ if (!ghost || !cv) { done(); return; }
                     go = 'home'; answer = '已回到首页';
                 } else if (lower.indexOf('组织') >= 0 || lower.indexOf('架构') >= 0 || lower.indexOf('团队') >= 0) {
                     go = 'org'; answer = '已打开组织架构';
-                } else if (lower.indexOf('打卡') >= 0 || lower.indexOf('考勤') >= 0 || lower.indexOf('签到') >= 0 || lower.indexOf('上班') >= 0) {
+                } else if (lower.indexOf('打卡') >= 0 || lower.indexOf('考勤') >= 0 || lower.indexOf('签到') >= 0) {
                     go = 'attendance';
-                    answer = this.hasClockedIn ? ('今天 ' + this.todayLogs[0].time + ' 已签到') : '今天还没签到，现在就可以打';
+                    var fdn = this.clockDoneCount || 0;
+                    answer = fdn > 0 ? ('今天已打 ' + fdn + '/4 次卡') : '今天还没打卡，现在就可以打';
                 } else if (lower.indexOf('补卡') >= 0 || lower.indexOf('漏打卡') >= 0) {
                     this.applyTab = 'repair'; go = 'apply'; answer = '已打开补卡申请';
                 } else if (lower.indexOf('加班') >= 0) {
@@ -2143,9 +2170,9 @@ if (!ghost || !cv) { done(); return; }
                     this.applyTab = 'overtime'; go = 'apply';
                     var n = this.allApplies().filter(function (a) { return a.st.code === 'pending'; }).length;
                     answer = n ? (n + ' 条申请正在审批中') : '目前没有待审批的申请';
-                } else if (lower.indexOf('个人') >= 0 || lower.indexOf('部门') >= 0 || lower.indexOf('岗位') >= 0 || lower.indexOf('资料') >= 0 || lower.indexOf('我是谁') >= 0) {
+                } else if (lower.indexOf('个人') >= 0 || lower.indexOf('部门') >= 0 || lower.indexOf('岗位') >= 0 || lower.indexOf('公司') >= 0 || lower.indexOf('资料') >= 0 || lower.indexOf('我是谁') >= 0) {
                     go = 'profile';
-                    answer = (this.me.deptName || '未分配部门') + ' · ' + (this.me.postName || '未分配岗位');
+                    answer = '和序公司 · ' + (this.me.deptName || '未分配部门') + ' · ' + (this.me.postName || '未分配岗位');
                 } else if (lower.indexOf('日历') >= 0 || lower.indexOf('假日') >= 0 || lower.indexOf('放假') >= 0 || lower.indexOf('排班') >= 0 || lower.indexOf('休息') >= 0) {
                     go = 'attendance'; answer = '已打开考勤日历';
                 } else {
