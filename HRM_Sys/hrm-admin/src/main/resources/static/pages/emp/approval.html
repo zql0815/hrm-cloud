@@ -773,17 +773,12 @@
         </div>
 
         <div class="ad-field">
-            <div class="ad-field-label">流转规则 <span class="ad-field-opt">（系统按单据内容自动判断，无需选择）</span></div>
-            <div class="muted" style="font-size:12px;line-height:1.7">{{ forwardHint }}</div>
-        </div>
-
-        <div class="ad-field">
-            <div class="ad-field-label">审批意见 <span class="ad-field-opt">{{ detailType === 'resign' ? '（可选）' : (auditActionLabel + '必填' + '）') }}</span></div>
+            <div class="ad-field-label">审批意见 <span class="ad-field-opt">{{ detailType === 'resign' ? '（可选）' : '（驳回必填，通过选填）' }}</span></div>
             <el-input
                 v-model="auditRemark"
                 type="textarea"
                 :rows="3"
-                :placeholder="detailType === 'resign' ? '可填写交接要求或注意事项（选填）' : (auditActionLabel + '时必须填写理由...')"
+                :placeholder="detailType === 'resign' ? '可填写交接要求或注意事项（选填）' : '驳回时必须填写理由；审批通过可不填...'"
                 maxlength="200"
                 show-word-limit
                 resize="none" />
@@ -1290,7 +1285,7 @@
                 activeTab, statusFilter, keyword, loading, data,
                 detailVisible, detailTitle, detailRow, detailType, detailRecords,
                 detailIsPending, isCurrentUserAuditor,
-                auditVisible, auditRemark, auditLoading, auditActionLabel, forwardHint,
+                auditVisible, auditRemark, auditLoading, auditActionLabel,
                 isAdminHighest, hasLeaderRole, hasHrRole, currentUserRoleLabel, currentUserRoles,
                 leaveTypeLabel, resignTypeLabel, auditTypeLabel, auditTypeBadgeClass,
                 statusOf, tripStatusOf, dt, nameOf, rowsOf, counts, actionLabelOf, timelineTypeOf,
