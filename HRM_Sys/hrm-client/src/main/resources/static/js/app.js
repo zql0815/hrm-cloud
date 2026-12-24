@@ -104,24 +104,27 @@
                 userId: null,
 
                 /* 关于我们 */
-                aboutPhoto: '',
                 aboutCaps: [
-                    { t: '组织档案', d: '部门架构、岗位与员工档案统一维护' },
-                    { t: '人事审批', d: '请假、加班、出差、补卡全流程流转' },
-                    { t: '考勤排班', d: '一天四次打卡、排班日历与出勤统计' },
-                    { t: '消息通知', d: '待办提醒与审批结果实时推送' }
+                    { t: '组织档案', d: '部门架构、岗位与员工档案统一维护', icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="5" r="2"/><circle cx="5" cy="19" r="2"/><circle cx="19" cy="19" r="2"/><path d="M12 7v4M12 11H7v6M12 11h5v6"/></svg>' },
+                    { t: '人事申请', d: '加班、出差、请假、补卡、转正、离职、报销七类申请', icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h4"/></svg>' },
+                    { t: '审批流转', d: '多级审批模板与节点，待办跟进、结果留痕', icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="12" r="2.5"/><path d="M8.5 12h7"/></svg>' },
+                    { t: '考勤排班', d: '一天四次打卡、排班日历与出勤统计', icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>' },
+                    { t: '消息通知', d: '待办提醒与审批结果实时推送，不遗漏', icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 8-3 8h18s-3-1-3-8"/><path d="M10 21a2 2 0 0 0 4 0"/></svg>' },
+                    { t: '操作日志', d: '关键操作切面留痕，全程可追溯', icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6h13M8 12h13M8 18h13"/><path d="M3 6h.01M3 12h.01M3 18h.01"/></svg>' }
                 ],
                 aboutMembers: [
-                    { name: '薛康', role: '架构设计与全局统筹', avatar: '/img/member-01.jpg' },
-                    { name: '陈百年', role: '消息通知与实时推送', avatar: '/img/member-02.jpg?v=2' },
-                    { name: '吴君豪', role: '组织档案与后台管理', avatar: '/img/member-03.jpg' },
-                    { name: '曾庆林', role: '人事申请与审批流转', avatar: '/img/member-04.jpg' },
-                    { name: '李浩贤', role: '考勤打卡与排班日历', avatar: '/img/member-05.jpg' }
+                    { name: '薛康', role: '架构设计与全局统筹', tag: 'Java 全栈', desc: '搭整体框架，定模块划分和分工安排，把控整体进度与方向。', avatar: '/img/member-01.jpg' },
+                    { name: '陈百年', role: '消息通知与实时推送', tag: 'Java 全栈', desc: '负责待办提醒和审批结果的实时推送，重要消息不遗漏。', avatar: '/img/member-02.jpg?v=2' },
+                    { name: '吴君豪', role: '组织档案与后台管理', tag: 'Java 全栈', desc: '维护部门、岗位和员工档案，支撑后台管理各项功能。', avatar: '/img/member-03.jpg' },
+                    { name: '曾庆林', role: '人事申请与审批流转', tag: 'Java 全栈', desc: '实现各类申请表单和多级审批流程，跟进待办与结果留痕。', avatar: '/img/member-04.jpg' },
+                    { name: '李浩贤', role: '考勤打卡与排班日历', tag: 'Java 全栈', desc: '负责打卡、排班日历和出勤统计相关功能的实现与配合。', avatar: '/img/member-05.jpg' }
                 ],
-                aboutStack: ['Spring Boot 3', 'MyBatis', 'MySQL 8', 'Vue 3', 'Element Plus', 'JWT'],
+                aboutStack: ['Spring Boot 3', 'MyBatis', 'MySQL 8', 'Vue 3', 'Element Plus', 'JWT', 'SSE 推送', 'AOP 日志', 'Knife4j', 'Maven 多模块'],
                 aboutEnv: [
                     { k: '运行环境', v: 'JDK 17 / Maven 3.9' },
-                    { k: '模块划分', v: 'common / client / admin' }
+                    { k: '模块划分', v: 'common / client / admin' },
+                    { k: '数据存储', v: 'MySQL 8' },
+                    { k: '登录鉴权', v: 'JWT 令牌' }
                 ],
 
                 /* 右下角桌宠：拖过的位置、眼睛跟随、气泡 */

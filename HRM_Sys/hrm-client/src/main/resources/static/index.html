@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>和序 · 员工门户</title>
-    <link rel="stylesheet" href="/css/portal.css?v=20261216a">
+    <link rel="stylesheet" href="/css/portal.css?v=20261216f">
     <script src="/vendor/vue.global.prod.js"></script>
     <script src="/vendor/axios.min.js"></script>
     <script src="/js/api.js?v=20261216h"></script>
@@ -713,31 +713,22 @@
 
             <!-- ==================== 关于我们 ==================== -->
             <section v-else-if="page === 'about'" class="about-page">
-                <p class="ab-lead">一套人力资源管理实训系统：从组织档案到考勤审批，把日常人事流程收进一个工作台。</p>
-
-                <!-- 名片 -->
-                <div class="ab-card">
-                    <div class="ab-brand">
-                        <div>
-                            <div class="ab-mark">和 序</div>
-                            <div class="ab-name">Hrmony</div>
-                            <div class="ab-slogan">让人事有序</div>
-                        </div>
-                        <div class="ab-facts">
-                            <div class="ab-fact"><b>版本</b><span>v1.0</span></div>
-                            <div class="ab-fact"><b>定位</b><span>员工自助端</span></div>
-                            <div class="ab-fact"><b>团队</b><span>5 人</span></div>
-                        </div>
-                    </div>
+                <!-- 品牌简介 -->
+                <div class="ab-hero">
+                        <h1 class="ab-hero-title">和序</h1>
+                        <p class="ab-lead">和序是一套面向企业日常的人力资源管理实训系统，把组织档案、人事申请、考勤打卡、审批流转和消息通知收进同一个工作台，让人事流程不再散落在表格和聊天记录里。</p>
+                        <p class="ab-lead">员工在电脑上自助办理各类申请，管理人员在管理端集中审批、跟进进度；从入职建档、日常排班到转正、离职，每一步都留痕可追溯。系统按前后端分离方式搭建，分成员工自助端和管理端两个入口，兼顾日常使用和教学演示。</p>
                 </div>
 
                 <!-- 系统做了什么 -->
                 <div class="ab-card">
                     <h2 class="ab-card-h">系统做了什么</h2>
-                    <p class="ab-card-sub">四块能力，覆盖员工从入职档案到每一天的打卡</p>
-                    <div class="ab-grid4">
+                    <p class="ab-card-sub">六块能力，覆盖员工从入职档案到每一天的打卡</p>
+                    <div class="ab-grid6">
                         <div class="ab-item" v-for="c in aboutCaps" :key="c.t">
-                            <b>{{ c.t }}</b><small>{{ c.d }}</small>
+                            <span class="ab-ico" v-html="c.icon"></span>
+                            <b>{{ c.t }}</b>
+                            <small>{{ c.d }}</small>
                         </div>
                     </div>
                 </div>
@@ -747,31 +738,18 @@
                     <div class="ab-card">
                         <h2 class="ab-card-h">团队成员</h2>
                         <p class="ab-card-sub">五个人，一人一块</p>
-                        <div class="ab-teamrow">
-                            <div class="ab-photo">
-                                <img v-if="aboutPhoto" :src="aboutPhoto" alt="团队合照">
-                                <div v-else class="ab-photo-empty">
-                                    <svg viewBox="0 0 24 24" width="22" height="22" fill="none"
-                                         stroke="#C6C6C0" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
-                                        <rect x="3" y="6.5" width="18" height="13" rx="2.4"></rect>
-                                        <circle cx="12" cy="13" r="3.6"></circle>
-                                        <path d="M8.4 6.5l1.3-2h4.6l1.3 2"></path>
-                                    </svg>
-                                    <b>团队合照</b>
-                                    <span>之后换上</span>
+                        <div class="ab-members">
+                            <div class="ab-member" v-for="(m, i) in aboutMembers" :key="i">
+                                <span class="ab-ava" :class="{ tbd: !m.name }">
+                                    <img v-if="m.avatar" :src="m.avatar" alt="">
+                                    <template v-else>{{ m.name ? m.name.charAt(0) : '待' }}</template>
+                                </span>
+                                <div class="ab-member-info">
+                                    <div class="ab-member-top"><b>{{ m.name || '待填' }}</b><span class="ab-mtag">{{ m.tag }}</span></div>
+                                    <div class="ab-role">{{ m.role }}</div>
+                                    <p class="ab-desc">{{ m.desc }}</p>
                                 </div>
                             </div>
-                            <ul class="ab-team">
-                                <li v-for="(m, i) in aboutMembers" :key="i">
-                                    <span class="ab-no">{{ ('0' + (i + 1)).slice(-2) }}</span>
-                                    <span class="ab-ava" :class="{ tbd: !m.name }">
-                                        <img v-if="m.avatar" :src="m.avatar" alt="">
-                                        <template v-else>{{ m.name ? m.name.charAt(0) : '待' }}</template>
-                                    </span>
-                                    <div class="ab-who"><b>{{ m.name || '待填' }}</b></div>
-                                    <span class="ab-role">{{ m.role }}</span>
-                                </li>
-                            </ul>
                         </div>
                     </div>
 
@@ -779,7 +757,7 @@
                         <h2 class="ab-card-h">技术栈</h2>
                         <p class="ab-card-sub">前后端分离，一套 Maven 多模块</p>
                         <div class="ab-stack">
-                            <span v-for="s in aboutStack" :key="s">{{ s }}</span>
+                            <span v-for="sk in aboutStack" :key="sk">{{ sk }}</span>
                         </div>
                         <div class="ab-env">
                             <div v-for="e in aboutEnv" :key="e.k"><span>{{ e.k }}</span><b>{{ e.v }}</b></div>
@@ -1351,6 +1329,6 @@
     </div>
 </div>
 
-<script src="/js/app.js?v=20261216j"></script>
+<script src="/js/app.js?v=20261216m"></script>
 </body>
 </html>
