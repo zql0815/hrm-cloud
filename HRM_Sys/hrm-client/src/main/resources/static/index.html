@@ -1260,7 +1260,7 @@
   </span>
 </button>
 
-<div class="ai-panel" v-if="aiOpen" :style="aiPanelStyle">
+<div class="ai-panel" v-if="aiOpen && aiVisible" :style="aiPanelStyle">
   <div class="ai-head" @mousedown="aiDragStart($event)" title="按住这里可以拖动，双击回到右下角" @dblclick="aiPos = null">
     <div class="ai-title"><i class="ai-spark"></i>和序小助手</div>
     <div class="ai-head-btns" @mousedown.stop>
@@ -1351,6 +1351,6 @@
     </div>
 </div>
 
-<script src="/js/app.js?v=20261216i"></script>
+<script src="/js/app.js?v=20261216j"></script>
 </body>
 </html>

@@ -131,7 +131,7 @@
                 aiTipOn: false,
                 aiTipFlip: false,
                 /* 右下角 和序小助手是否显示：默认关掉，界面上不放入口；要用时把 false 改成 true 即恢复 */
-                aiVisible: true,
+                aiVisible: false,
                 me: {},
 
                 depts: [], posts: [], deptStat: {},
@@ -2207,6 +2207,7 @@ if (!ghost || !cv) { done(); return; }
 
             /* ---------- AI 对话框 ---------- */
             openAiPanel: function () {
+                if (!this.aiVisible) return;
                 this.aiOpen = true;
                 this.aiCur = API.aiSessionId(false);
                 this.loadAiMemory();
@@ -2396,6 +2397,7 @@ if (!ghost || !cv) { done(); return; }
             },
 
             openAi: function (q) {
+                if (!this.aiVisible) return;
                 var reopening = !this.aiOpen;
                 this.aiOpen = true;
                 this.loadAiMemory();
