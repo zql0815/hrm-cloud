@@ -103,6 +103,28 @@
                 page: 'home',
                 userId: null,
 
+                /* 关于我们 */
+                aboutPhoto: '',
+                aboutCaps: [
+                    { t: '组织档案', d: '部门架构、岗位与员工档案统一维护' },
+                    { t: '人事审批', d: '请假、加班、出差、补卡全流程流转' },
+                    { t: '考勤排班', d: '一天四次打卡、排班日历与出勤统计' },
+                    { t: '消息通知', d: '待办提醒与审批结果实时推送' }
+                ],
+                aboutMembers: [
+                    { name: '', role: '项目概述与技术架构' },
+                    { name: '', role: '消息通知与实时推送' },
+                    { name: '吴君豪', role: '组织档案与后台管理' },
+                    { name: '', role: '人事申请与审批流转' },
+                    { name: '', role: '考勤打卡与排班日历' }
+                ],
+                aboutStack: ['Spring Boot 3', 'MyBatis', 'MySQL 8', 'Vue 3', 'Element Plus', 'JWT'],
+                aboutEnv: [
+                    { k: '运行环境', v: 'JDK 17 / Maven 3.9' },
+                    { k: '模块划分', v: 'common / client / admin' },
+                    { k: '服务端口', v: '员工端 8080 · 管理端 8081' }
+                ],
+
                 /* 右下角桌宠：拖过的位置、眼睛跟随、气泡 */
                 aiFabPos: null,
                 aiGhost: null,
@@ -2617,7 +2639,7 @@ if (!ghost || !cv) { done(); return; }
                 }
 
                 var hash = (location.hash || '').replace('#/', '').replace('#', '');
-                if (['home', 'apply', 'attendance', 'calendar', 'org', 'profile'].indexOf(hash) >= 0) this.page = hash;
+                if (['home', 'apply', 'attendance', 'calendar', 'org', 'profile', 'about'].indexOf(hash) >= 0) this.page = hash;
 
                 this.me = {
                     id: this.userId,
