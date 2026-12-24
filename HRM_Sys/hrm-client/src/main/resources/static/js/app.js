@@ -121,8 +121,7 @@
                 aboutStack: ['Spring Boot 3', 'MyBatis', 'MySQL 8', 'Vue 3', 'Element Plus', 'JWT'],
                 aboutEnv: [
                     { k: '运行环境', v: 'JDK 17 / Maven 3.9' },
-                    { k: '模块划分', v: 'common / client / admin' },
-                    { k: '服务端口', v: '员工端 8080 · 管理端 8081' }
+                    { k: '模块划分', v: 'common / client / admin' }
                 ],
 
                 /* 右下角桌宠：拖过的位置、眼睛跟随、气泡 */
