@@ -15,6 +15,7 @@ import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.HashMap;
@@ -26,6 +27,13 @@ import java.util.Map;
 public class AdminApprovalController {
 
     private static final String CLIENT_BASE = "http://localhost:8080";
+
+    // ===== 自动流转阈值：由系统按单据内容判断是否流转，审批人不再手动选择 =====
+    private static final BigDecimal LEAVE_FORWARD_DAYS = new BigDecimal("3");        // 请假 ≥3 天流转 HR
+    private static final BigDecimal TRIP_FORWARD_DAYS = new BigDecimal("3");         // 出差 ≥3 天流转 HR
+    private static final BigDecimal TRIP_FORWARD_FEE = new BigDecimal("2000");       // 或预估费用 ≥2000 元
+    private static final BigDecimal REIMBURSE_FORWARD_FEE = new BigDecimal("2000");  // 报销 ≥2000 元或超预算，HR 审后流转 Admin
+    private static final BigDecimal OVERTIME_FORWARD_HOURS = new BigDecimal("8");    // 加班 ≥8 小时流转 HR
 
     private final OvertimeApplyMapper overtimeMapper;
     private final BusinessTripApplyMapper tripMapper;
@@ -153,10 +161,8 @@ public class AdminApprovalController {
         Long applyId = Long.valueOf(params.get("applyId").toString());
         Long auditorId = Long.valueOf(params.get("auditorId").toString());
         String remark = (String) params.getOrDefault("remark", "");
-        boolean forward = Boolean.TRUE.equals(params.get("forward"))
-                || "true".equalsIgnoreCase(String.valueOf(params.get("forward")));
         try {
-            doApprove(applyType, applyId, auditorId, remark, forward);
+            doApprove(applyType, applyId, auditorId, remark);
             String finalStatus = resolveStatus(applyType, applyId);
             if ("approved".equals(finalStatus)) {
                 Long receiverId = resolveApplicant(applyType, applyId);
@@ -249,7 +255,47 @@ public class AdminApprovalController {
         return u != null && u.getRealName() != null ? u.getRealName() : "管理员";
     }
 
-    private void doApprove(String applyType, Long applyId, Long auditorId, String remark, boolean forward) {
+    /**
+     * 自动流转规则（系统按单据内容判断，审批人只点同意/驳回）：
+     *  - 请假：≥3 天 → 主管通过后流转 HR；<3 天主管终审
+     *  - 出差：≥3 天 或 预估费用 ≥2000 → 流转 HR；否则主管终审
+     *  - 报销：主管→HR 固定流转；HR 审后若超预算 或 实际 ≥2000 → 流转 Admin，否则 HR 终审
+     *  - 加班：≥8 小时 → 流转 HR；否则主管终审
+     *  - 补卡：不流转，主管单层终审（已有 2 天补卡窗口校验，风险低）
+     *  - 转正/离职：固定两级 主管→HR，HR 终审
+     *  - Admin 审批在 doApprove 里恒为终审，不走本方法
+     */
+    private boolean needForward(ApplyHolder h, int currentLevel) {
+        if (currentLevel >= 3) return false;
+        switch (h.type) {
+            case "REGULAR":
+            case "RESIGNATION":
+                return currentLevel == 1;
+            case "CLOCK_REPAIR":
+                return false;
+            case "LEAVE":
+                return currentLevel == 1 && h.totalDay != null
+                        && h.totalDay.compareTo(LEAVE_FORWARD_DAYS) >= 0;
+            case "TRIP":
+                return currentLevel == 1
+                        && ((h.totalDay != null && h.totalDay.compareTo(TRIP_FORWARD_DAYS) >= 0)
+                        || (h.totalFee != null && h.totalFee.compareTo(TRIP_FORWARD_FEE) >= 0));
+            case "OVERTIME":
+                return currentLevel == 1 && h.overtimeHours != null
+                        && h.overtimeHours.compareTo(OVERTIME_FORWARD_HOURS) >= 0;
+            case "TRIP_REIMBURSE":
+                if (currentLevel == 1) return true;
+                boolean overBudget = h.actualTotalFee != null && h.tripTotalFee != null
+                        && h.actualTotalFee.compareTo(h.tripTotalFee) > 0;
+                boolean bigAmount = h.actualTotalFee != null
+                        && h.actualTotalFee.compareTo(REIMBURSE_FORWARD_FEE) >= 0;
+                return overBudget || bigAmount;
+            default:
+                return false;
+        }
+    }
+
+    private void doApprove(String applyType, Long applyId, Long auditorId, String remark) {
         ApplyHolder h = load(applyType, applyId);
         if (h == null) throw new RuntimeException("申请单不存在");
 
@@ -258,21 +304,23 @@ public class AdminApprovalController {
         String oldStatus = h.auditStatus;
 
         boolean isAdmin = hasRole(auditorId, GlobalConstant.ROLE_KEY_ADMIN);
+        int currentLevel = h.auditLevel != null ? h.auditLevel : 1;
 
         String afterStatus;
         Long nextAuditorId;
         Integer nextLevel;
 
         if (isAdmin) {
+            // 管理员审批永远是终审
             afterStatus = "approved";
             nextAuditorId = null;
             nextLevel = null;
-        } else if (!forward) {
+        } else if (!needForward(h, currentLevel)) {
+            // 系统按规则判定：未达流转门槛，本级即终审
             afterStatus = "approved";
             nextAuditorId = null;
             nextLevel = null;
         } else {
-            Integer currentLevel = h.auditLevel != null ? h.auditLevel : 1;
             String nextRoleKey;
             if (currentLevel == 1) {
                 nextRoleKey = GlobalConstant.ROLE_KEY_HR;
@@ -630,6 +678,7 @@ public class AdminApprovalController {
                 h.auditLevel = o.getAuditLevel();
                 h.startTime = o.getStartTime();
                 h.endTime = o.getEndTime();
+                h.overtimeHours = o.getOvertimeHours();
                 return h;
             }
             case "TRIP": {
@@ -644,6 +693,8 @@ public class AdminApprovalController {
                 h.auditLevel = t.getAuditLevel();
                 h.startTime = t.getStartTime();
                 h.endTime = t.getEndTime();
+                h.totalDay = t.getTotalDay();
+                h.totalFee = t.getTotalFee();
                 return h;
             }
             case "CLOCK_REPAIR": {
@@ -671,6 +722,7 @@ public class AdminApprovalController {
                 h.auditLevel = l.getAuditLevel();
                 h.startTime = l.getStartTime();
                 h.endTime = l.getEndTime();
+                h.totalDay = l.getTotalDay();
                 return h;
             }
             case "RESIGNATION": {
@@ -711,6 +763,11 @@ public class AdminApprovalController {
                 h.currentAuditorId = r.getCurrentAuditorId();
                 h.auditLevel = r.getAuditLevel();
                 h.tripApplyId = r.getTripApplyId();
+                h.actualTotalFee = r.getActualTotalFee();
+                if (r.getTripApplyId() != null) {
+                    BusinessTripApply trip = tripMapper.selectById(r.getTripApplyId());
+                    if (trip != null) h.tripTotalFee = trip.getTotalFee();
+                }
                 return h;
             }
             default: return null;
@@ -731,5 +788,11 @@ public class AdminApprovalController {
         LocalDate expectLeaveDate;
         LocalDate expectDate;
         Long handoverPersonId;
+        // 自动流转规则用到的业务量：天数 / 费用 / 加班时长
+        BigDecimal totalDay;
+        BigDecimal totalFee;
+        BigDecimal actualTotalFee;
+        BigDecimal tripTotalFee;
+        BigDecimal overtimeHours;
     }
 }

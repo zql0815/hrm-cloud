@@ -772,18 +772,9 @@
             </div>
         </div>
 
-        <div class="ad-field" v-if="!isAdminHighest">
-            <div class="ad-field-label">审批通过后继续流转 <span class="ad-field-opt">（仅"审批通过"时生效，驳回不涉及流转）</span></div>
-            <el-switch
-                v-model="auditForward"
-                active-text="是，流转到下一级"
-                inactive-text="否，审批完成"
-                :active-value="true"
-                :inactive-value="false" />
-            <div class="muted" style="font-size:12px;margin-top:6px">
-                <span v-if="hasLeaderRole">当前为部门主管，不勾选则本层审批完成；勾选则流转到 HR</span>
-                <span v-else-if="hasHrRole">当前为 HR，不勾选则直接审批通过；勾选则流转到 Admin</span>
-            </div>
+        <div class="ad-field">
+            <div class="ad-field-label">流转规则 <span class="ad-field-opt">（系统按单据内容自动判断，无需选择）</span></div>
+            <div class="muted" style="font-size:12px;line-height:1.7">{{ forwardHint }}</div>
         </div>
 
         <div class="ad-field">
@@ -876,7 +867,6 @@
 
             const auditVisible = ref(false);
             const auditRemark = ref('');
-            const auditForward = ref(false);
             const auditLoading = ref(false);
             const auditActionLabel = computed(() => '审批');
 
@@ -1040,6 +1030,62 @@
                 return '部门主管';
             });
 
+            // 与后端 needForward 规则保持一致的只读提示：告诉审批人通过后单据会怎么走
+            const forwardHint = computed(() => {
+                const row = detailRow.value;
+                if (!row) return '';
+                if (isAdminHighest.value) return '您是管理员，审批通过即为终审。';
+                const level = Number(row.auditLevel || 1);
+                const t = detailType.value;
+                const num = (v) => { const n = Number(v); return isNaN(n) ? null : n; };
+                const days = num(row.totalDay);
+                const dayText = days == null ? '—' : days;
+                if (t === 'regular' || t === 'resign') {
+                    return level <= 1
+                        ? '固定流程：主管通过后自动流转 HR 复核，HR 通过为终审。'
+                        : '固定流程：本级（HR）通过即为终审。';
+                }
+                if (t === 'clock') return '补卡由部门主管单层终审，不流转。';
+                if (t === 'leave') {
+                    if (level >= 2) return '本级（HR）通过即为终审。';
+                    return days != null && days >= 3
+                        ? '本单请假 ' + dayText + ' 天（≥3 天），通过后将自动流转 HR 复审。'
+                        : '本单请假 ' + dayText + ' 天（<3 天），本级通过即为终审。';
+                }
+                if (t === 'trip') {
+                    if (level >= 2) return '本级（HR）通过即为终审。';
+                    const fee = num(row.totalFee);
+                    const big = (days != null && days >= 3) || (fee != null && fee >= 2000);
+                    const base = '本单出差 ' + dayText + ' 天、预估 ' + fmtFee(row.totalFee);
+                    return big
+                        ? base + '（≥3 天或预估 ≥¥2000），通过后将自动流转 HR 复审。'
+                        : base + '，未达流转门槛，本级通过即为终审。';
+                }
+                if (t === 'overtime') {
+                    if (level >= 2) return '本级（HR）通过即为终审。';
+                    const h = num(row.overtimeHours);
+                    return h != null && h >= 8
+                        ? '本单加班 ' + h + ' 小时（≥8 小时），通过后将自动流转 HR 复审。'
+                        : '本单加班 ' + (h == null ? '—' : h) + ' 小时（<8 小时），本级通过即为终审。';
+                }
+                if (t === 'tripReimburse') {
+                    const actual = num(row.actualTotalFee);
+                    const trip = data.trip.find(x => String(x.id) === String(row.tripApplyId));
+                    const budget = trip ? num(trip.totalFee) : null;
+                    const over = actual != null && budget != null && actual > budget;
+                    const big = actual != null && actual >= 2000;
+                    const why = (over ? '超预算' : '') + (over && big ? '且' : '') + (big ? '金额 ≥¥2000' : '');
+                    if (level <= 1) {
+                        return '报销固定流程：主管通过后自动流转 HR 审核票据'
+                            + ((over || big) ? '；本单' + why + '，HR 通过后还将自动流转 Admin 终审。' : '，HR 通过即为终审。');
+                    }
+                    return (over || big)
+                        ? '本单' + why + '，通过后将自动流转 Admin 终审。'
+                        : '本单未超预算且 <¥2000，本级（HR）通过即为终审。';
+                }
+                return '';
+            });
+
             const loadUsers = async () => {
                 try {
                     const { data: res } = await axiosInstance.get('/system/user/list', {
@@ -1168,7 +1214,6 @@
 
             const openAudit = () => {
                 auditRemark.value = '';
-                auditForward.value = false;
                 auditVisible.value = true;
             };
 
@@ -1177,16 +1222,6 @@
                 if (action === 'reject') {
                     if (detailType.value === 'resign') {
                         ElementPlus.ElMessage.warning('离职申请不支持驳回，请直接审批通过并配合工作交接');
-                        return;
-                    }
-                    if (auditForward.value) {
-                        ElementPlus.ElMessageBox.confirm(
-                            '驳回操作不支持流转，已自动关闭流转开关，请填写审批意见后再提交。',
-                            '驳回提示',
-                            { confirmButtonText: '我知道了', cancelButtonText: null, type: 'warning', showCancelButton: false }
-                        ).then(() => {
-                            auditForward.value = false;
-                        }).catch(() => {});
                         return;
                     }
                     if (!auditRemark.value.trim()) {
@@ -1212,11 +1247,11 @@
                         auditorId: currentUserId,
                         remark: remark
                     };
-                    if (action === 'approve') body.forward = auditForward.value;
+                    const willForward = action === 'approve' && forwardHint.value.indexOf('自动流转') >= 0;
                     const { data: res } = await axiosInstance.post(api, body);
                     if (res.code === '200') {
                         let msg = action === 'approve' ? '已审批通过' : '已驳回';
-                        if (action === 'approve' && auditForward.value) msg = '已审批通过并流转到下一级审批人';
+                        if (willForward) msg = '已审批通过，系统已按规则自动流转下一级';
                         ElementPlus.ElMessage.success(msg);
                         auditVisible.value = false;
                         detailVisible.value = false;
@@ -1255,7 +1290,7 @@
                 activeTab, statusFilter, keyword, loading, data,
                 detailVisible, detailTitle, detailRow, detailType, detailRecords,
                 detailIsPending, isCurrentUserAuditor,
-                auditVisible, auditRemark, auditForward, auditLoading, auditActionLabel,
+                auditVisible, auditRemark, auditLoading, auditActionLabel, forwardHint,
                 isAdminHighest, hasLeaderRole, hasHrRole, currentUserRoleLabel, currentUserRoles,
                 leaveTypeLabel, resignTypeLabel, auditTypeLabel, auditTypeBadgeClass,
                 statusOf, tripStatusOf, dt, nameOf, rowsOf, counts, actionLabelOf, timelineTypeOf,
