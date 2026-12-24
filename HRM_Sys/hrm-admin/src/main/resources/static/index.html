@@ -223,6 +223,8 @@
                 '/attendance/schedule': '/pages/sys/schedule.html?tab=template',
                 '/attendance/calendar': '/pages/emp/workCalendar.html',
                 '/approval/my': '/pages/emp/approval.html',
+                '/approval/resign': '/pages/emp/approval.html?tab=resign',
+                '/approval/regular': '/pages/emp/approval.html?tab=regular',
                 '/notice': '/pages/sys/notice.html',
                 '/emp/workCalendar': '/pages/emp/workCalendar.html',
                 '/system/file': '/pages/sys/file.html',
@@ -237,6 +239,8 @@
                 '/approval/leave': 'leave',
                 '/approval/clockRepair': 'clock',
                 '/approval/resignation': 'resign',
+                '/approval/resign': 'resign',
+                '/approval/regular': 'regular',
                 '/admin/overtime': 'overtime',
                 '/admin/trip': 'trip',
                 '/admin/tripReimburse': 'tripReimburse',
@@ -254,6 +258,7 @@
                 if (lower.includes('overtime')) return '/pages/emp/approval.html?tab=overtime';
                 if (lower.includes('trip')) return '/pages/emp/approval.html?tab=trip';
                 if (lower.includes('leave')) return '/pages/emp/approval.html?tab=leave';
+                if (lower.includes('regular')) return '/pages/emp/approval.html?tab=regular';
                 if (lower.includes('resign') || lower.includes('sign') || lower.includes('quit')) return '/pages/emp/approval.html?tab=resign';
                 return '';
             };
@@ -332,7 +337,7 @@
             });
 
             // 改子页面后浏览器老拿缓存，给 iframe 地址统一加个版本号
-            const APP_VER = 'v=20261214';
+            const APP_VER = 'v=20261214c';
             const currentPageSrc = computed(() => {
                 const u = rawPageSrc.value;
                 if (!u) return '';

@@ -845,7 +845,7 @@
             const _defaultTab = (() => {
                 const params = new URLSearchParams(window.location.search);
                 const t = params.get('tab');
-                return ['overtime', 'trip', 'tripReimburse', 'clock', 'leave', 'resign'].includes(t) ? t : 'overtime';
+                return ['overtime', 'trip', 'tripReimburse', 'clock', 'leave', 'regular', 'resign'].includes(t) ? t : 'overtime';
             })();
             const activeTab = ref(_defaultTab);
             const statusFilter = ref('');
@@ -910,10 +910,19 @@
                 FUNERAL: '丧假', COMPENSATORY: '调休', OTHER: '其他'
             }[t] || t || '—');
 
-            const resignTypeLabel = (t) => ({
-                INITIATIVE: '主动离职', PASSIVE: '被动离职',
-                CONTRACT_EXPIRE: '合同到期', OTHER: '其他'
-            }[t] || t || '—');
+            const resignTypeLabel = (t) => {
+                if (!t) return '—';
+                const map = {
+                    INITIATIVE: '主动离职', PASSIVE: '被动离职',
+                    CONTRACT_EXPIRE: '合同到期', OTHER: '其他'
+                };
+                if (map[t]) return map[t];
+                const s = String(t);
+                if (s.includes('主动')) return '主动离职';
+                if (s.includes('被动') || s.includes('辞退')) return '被动离职';
+                if (s.includes('合同')) return '合同到期';
+                return s;
+            };
 
             const fmtFee = (v) => {
                 if (v == null) return '¥0.00';
@@ -958,8 +967,8 @@
             const nameOf = (userId) => {
                 if (userId == null) return '—';
                 const u = userMap.value[String(userId)];
-                if (u) return u.realName || u.username || ('#' + userId);
-                return '#' + userId;
+                if (u) return u.realName || u.username || '已离职员工';
+                return '已离职员工';
             };
 
             const _scopeListForNormalUser = (list) => {
