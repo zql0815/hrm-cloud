@@ -70,12 +70,12 @@ knife4j:
 # ===== 豆包（火山方舟 Ark）=====
 # api-key 和 model 两个都要有，缺一个就返回 fallback（前端自动退回本地关键词兜底）
 #   api-key：控制台「API Key 管理」创建，形如 一串 uuid
-#   model  ：直接填模型名，如 doubao-seed-2-2-turbo-261215（新版方舟不需要创建接入点）
+#   model  ：直接填模型名，如 deepseek-v4-1-flash-economy-261214
 # 推荐用环境变量注入，别把密钥提交到 git：
 #   $env:DOUBAO_API_KEY="你的key"
 #   $env:DOUBAO_MODEL="ep-xxxxxxxx"
 doubao:
   api-key: ${DOUBAO_API_KEY:ark-0cf9bd81-caef-4a6b-b2a4-5de231bdb35a-19bdf}
-  model: ${DOUBAO_MODEL:doubao-seed-2-2-turbo-261215}
+  model: ${DOUBAO_MODEL:deepseek-v4-1-flash-economy-261214}
   endpoint: ${DOUBAO_ENDPOINT:https://ark.cn-beijing.volces.com/api/v3/chat/completions}
   timeout-seconds: 20
