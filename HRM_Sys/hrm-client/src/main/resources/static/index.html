@@ -764,7 +764,10 @@
                             <ul class="ab-team">
                                 <li v-for="(m, i) in aboutMembers" :key="i">
                                     <span class="ab-no">{{ ('0' + (i + 1)).slice(-2) }}</span>
-                                    <span class="ab-ava" :class="{ tbd: !m.name }">{{ m.name ? m.name.charAt(0) : '待' }}</span>
+                                    <span class="ab-ava" :class="{ tbd: !m.name }">
+                                        <img v-if="m.avatar" :src="m.avatar" alt="">
+                                        <template v-else>{{ m.name ? m.name.charAt(0) : '待' }}</template>
+                                    </span>
                                     <div class="ab-who"><b>{{ m.name || '待填' }}</b></div>
                                     <span class="ab-role">{{ m.role }}</span>
                                 </li>

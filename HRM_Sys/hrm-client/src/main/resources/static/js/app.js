@@ -112,11 +112,11 @@
                     { t: '消息通知', d: '待办提醒与审批结果实时推送' }
                 ],
                 aboutMembers: [
-                    { name: '薛康', role: '项目概述与技术架构' },
-                    { name: '陈百年', role: '消息通知与实时推送' },
-                    { name: '吴君豪', role: '组织档案与后台管理' },
-                    { name: '曾庆林', role: '人事申请与审批流转' },
-                    { name: '李浩贤', role: '考勤打卡与排班日历' }
+                    { name: '薛康', role: '项目概述与技术架构', avatar: '/img/member-01.jpg' },
+                    { name: '陈百年', role: '消息通知与实时推送', avatar: '/img/member-02.jpg' },
+                    { name: '吴君豪', role: '组织档案与后台管理', avatar: '' },
+                    { name: '曾庆林', role: '人事申请与审批流转', avatar: '/img/member-04.jpg' },
+                    { name: '李浩贤', role: '考勤打卡与排班日历', avatar: '/img/member-05.jpg' }
                 ],
                 aboutStack: ['Spring Boot 3', 'MyBatis', 'MySQL 8', 'Vue 3', 'Element Plus', 'JWT'],
                 aboutEnv: [
