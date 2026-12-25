@@ -4,6 +4,11 @@
 # 由 Codespaces 用户级 secrets 注入，不进仓库
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 mkdir -p "$ROOT/run/client/public/js" "$ROOT/run/admin/public/js" "$ROOT/run/bin"
+# codespace secrets 值为 base64，解码后导出（非交互 shell 不会自动注入）
+for k in DB_URL DB_USERNAME DB_PASSWORD REDIS_HOST REDIS_PORT REDIS_PASSWORD REDIS_SSL MAIL_PASSWORD DOUBAO_API_KEY JWT_SECRET; do
+  v=$(grep "^$k=" /workspaces/.codespaces/shared/.env-secrets 2>/dev/null | head -1 | cut -d= -f2-)
+  [ -n "$v" ] && export "$k=$(printf %s "$v" | base64 -d)"
+done
 # 1) 起双端
 cd "$ROOT/run/client" && PORT=28080 setsid nohup java -Xms128m -Xmx512m -jar "$ROOT/HRM_Sys/hrm-client/target/hrm-client-1.0-SNAPSHOT.jar" > "$ROOT/run/client.log" 2>&1 < /dev/null &
 cd "$ROOT/run/admin" && PORT=28081 setsid nohup java -Xms128m -Xmx512m -jar "$ROOT/HRM_Sys/hrm-admin/target/hrm-admin-1.0-SNAPSHOT.jar" > "$ROOT/run/admin.log" 2>&1 < /dev/null &
