@@ -233,6 +233,15 @@
           AND r.role_key IN ('ADMIN', 'HR', 'LEADER')
     </select>
 
+    <select id="selectBrief" resultType="com.hrm.common.entity.SysUser">
+        SELECT id AS id,
+               username AS username,
+               real_name AS realName
+        FROM sys_user
+        WHERE is_deleted = 0
+        ORDER BY id ASC
+    </select>
+
     <select id="selectAllIds" resultType="java.lang.Long">
         SELECT id FROM sys_user WHERE is_deleted = 0
     </select>

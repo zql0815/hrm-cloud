@@ -68,8 +68,12 @@ public class SysUserServiceImpl implements SysUserService {
     }
 
     @Override
-    public SysUser getById(Integer id) {
-        SysUser u = sysUserMapper.selectById(id);
+    public List<SysUser> listBrief() {
+        return sysUserMapper.selectBrief();
+    }
+
+    @Override
+    public SysUser getById(Integer id) {        SysUser u = sysUserMapper.selectById(id);
         resolveAvatar(u);
         return u;
     }

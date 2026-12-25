@@ -22,6 +22,9 @@ public interface SysUserMapper {
                              @Param("excludeUserId") Integer excludeUserId,
                              @Param("hideRoleKeys") List<String> hideRoleKeys);
 
+    /** 全量 id + 姓名，供审批等页面显示人名，不受登录人可见范围限制 */
+    List<SysUser> selectBrief();
+
     SysUser selectById(@Param("id") Integer id);
 
     SysUser selectByUsername(@Param("username") String username);

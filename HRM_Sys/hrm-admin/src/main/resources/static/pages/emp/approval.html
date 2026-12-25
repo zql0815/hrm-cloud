@@ -206,7 +206,7 @@
                     </template>
                 </el-table-column>
                 <el-table-column label="当前审批人" width="120">
-                    <template #default="{ row }">{{ row.currentAuditorId ? nameOf(row.currentAuditorId) : '—' }}</template>
+                    <template #default="{ row }">{{ auditorNameOf(row) }}</template>
                 </el-table-column>
                 <el-table-column label="操作" width="90" align="center" fixed="right">
                     <template #default="{ row }">
@@ -397,7 +397,7 @@
                     </template>
                 </el-table-column>
                 <el-table-column label="当前审批人" width="120">
-                    <template #default="{ row }">{{ row.currentAuditorId ? nameOf(row.currentAuditorId) : '—' }}</template>
+                    <template #default="{ row }">{{ auditorNameOf(row) }}</template>
                 </el-table-column>
                 <el-table-column label="操作" width="90" align="center" fixed="right">
                     <template #default="{ row }">
@@ -439,7 +439,7 @@
                     </template>
                 </el-table-column>
                 <el-table-column label="当前审批人" width="120">
-                    <template #default="{ row }">{{ row.currentAuditorId ? nameOf(row.currentAuditorId) : '—' }}</template>
+                    <template #default="{ row }">{{ auditorNameOf(row) }}</template>
                 </el-table-column>
                 <el-table-column label="操作" width="90" align="center" fixed="right">
                     <template #default="{ row }">
@@ -486,7 +486,7 @@
                     </template>
                 </el-table-column>
                 <el-table-column label="当前审批人" width="120">
-                    <template #default="{ row }">{{ row.currentAuditorId ? nameOf(row.currentAuditorId) : '—' }}</template>
+                    <template #default="{ row }">{{ auditorNameOf(row) }}</template>
                 </el-table-column>
                 <el-table-column label="操作" width="90" align="center" fixed="right">
                     <template #default="{ row }">
@@ -569,7 +569,7 @@
 
             <el-descriptions-item label="提交时间">{{ dt(detailRow.createTime) }}</el-descriptions-item>
             <el-descriptions-item label="当前审批人">
-                {{ detailRow.currentAuditorId ? nameOf(detailRow.currentAuditorId) : '—' }}
+                {{ auditorNameOf(detailRow) }}
             </el-descriptions-item>
             <el-descriptions-item label="事由" :span="2">{{ detailRow.reason || '—' }}</el-descriptions-item>
             <el-descriptions-item v-if="detailType === 'leave' && detailRow && detailRow.medicalCertUrl" label="医院诊断证明" :span="2">
@@ -967,8 +967,16 @@
             const nameOf = (userId) => {
                 if (userId == null) return '—';
                 const u = userMap.value[String(userId)];
-                if (u) return u.realName || u.username || '已离职员工';
-                return '已离职员工';
+                if (u) return u.realName || u.username || '—';
+                return '—';
+            };
+
+            // 当前审批人只在「审批中」有意义；已办结的一律显示 —，也不再用「已离职员工」兜底
+            const auditorNameOf = (row) => {
+                if (!row || row.currentAuditorId == null) return '—';
+                if (statusOf(row.auditStatus).key !== 'pending') return '—';
+                if (Number(row.currentAuditorId) === currentUserId) return '我';
+                return nameOf(row.currentAuditorId);
             };
 
             const _scopeListForNormalUser = (list) => {
@@ -1092,12 +1100,10 @@
 
             const loadUsers = async () => {
                 try {
-                    const { data: res } = await axiosInstance.get('/system/user/list', {
-                        params: { pageNum: 1, pageSize: 500 }
-                    });
-                    if (res.code === '200') {
+                    const { data: res } = await axiosInstance.get('/system/user/brief');
+                    if (res.code === '200' && Array.isArray(res.data)) {
                         const map = {};
-                        (res.data.list || []).forEach(u => { map[String(u.id)] = u; });
+                        res.data.forEach(u => { map[String(u.id)] = u; });
                         userMap.value = map;
                     }
                 } catch (e) { }
@@ -1297,7 +1303,7 @@
                 auditVisible, auditRemark, auditLoading, auditActionLabel,
                 isAdminHighest, hasLeaderRole, hasHrRole, currentUserRoleLabel, currentUserRoles,
                 leaveTypeLabel, resignTypeLabel, auditTypeLabel, auditTypeBadgeClass,
-                statusOf, tripStatusOf, dt, nameOf, rowsOf, counts, actionLabelOf, timelineTypeOf,
+                statusOf, tripStatusOf, dt, nameOf, auditorNameOf, rowsOf, counts, actionLabelOf, timelineTypeOf,
                 fmtFee, countInvoice, parseInvoiceUrls, tripTitleOf, previewCert,
                 loadOvertime, loadTrips, loadTripReimburse, loadClockRepair, loadLeave, loadRegular, loadResignation, onTabChange,
                 showDetail, openAudit, submitAudit

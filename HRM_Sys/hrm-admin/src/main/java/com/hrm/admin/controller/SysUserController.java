@@ -68,6 +68,12 @@ public class SysUserController {
         return ResponseResult.success(sysUserService.page(query));
     }
 
+    /** 只返回 id + 姓名，供审批等页面把 id 显示成人名；不做角色收窄，避免审批人被误显示 */
+    @GetMapping("/brief")
+    public ResponseResult<List<SysUser>> brief() {
+        return ResponseResult.success(sysUserService.listBrief());
+    }
+
     /** 按当前登录账号的角色收窄可见范围：看不到自己，也看不到等级不低于自己的账号 */
     private void applyViewerScope(SysUserQueryDTO query, String token) {
         query.setExcludeUserId(null);
