@@ -1,12 +1,10 @@
 {
   "name": "hrm-demo",
   "image": "mcr.microsoft.com/devcontainers/java:17",
-  "hostRequirements": { "cpus": 2 },
-  "forwardPorts": [28080, 28081],
-  "portsAttributes": {
-    "28080": { "label": "hrm-client", "visibility": "public", "onAutoForward": "silent" },
-    "28081": { "label": "hrm-admin", "visibility": "public", "onAutoForward": "silent" }
+  "features": {
+    "ghcr.io/devcontainers/features/sshd:1": { "version": "latest" }
   },
+  "hostRequirements": { "cpus": 2 },
   "postCreateCommand": "bash scripts/cloud-demo-setup.sh > /tmp/hrm-setup.log 2>&1",
   "postStartCommand": "bash scripts/cloud-demo-start.sh > /tmp/hrm-start.log 2>&1",
   "remoteUser": "vscode"
