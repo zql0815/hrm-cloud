@@ -1,0 +1,61 @@
+# Render 蓝图：两个免费 Docker 服务（员工端 + 管理端）
+# 数据库用 TiDB Cloud Serverless（MySQL 兼容），Redis 用 Upstash（TLS）
+# sync: false 的值在 Render 控制台填写，不进仓库
+services:
+  - type: web
+    name: hrm-client
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile.client
+    dockerContext: .
+    healthCheckPath: /pages/login.html
+    envVars:
+      - key: PORT
+        value: 10000
+      - key: JAVA_OPTS
+        value: -Xms128m -Xmx300m -XX:MaxMetaspaceSize=128m -XX:+UseSerialGC
+      - key: DB_URL
+        sync: false
+      - key: DB_USERNAME
+        sync: false
+      - key: DB_PASSWORD
+        sync: false
+      - key: REDIS_HOST
+        sync: false
+      - key: REDIS_PORT
+        sync: false
+      - key: REDIS_PASSWORD
+        sync: false
+      - key: REDIS_SSL
+        value: "true"
+      - key: MAIL_PASSWORD
+        sync: false
+      - key: DOUBAO_API_KEY
+        sync: false
+      - key: HRM_ADMIN_BASE
+        sync: false
+      - key: HRM_CLIENT_BASE
+        sync: false
+
+  - type: web
+    name: hrm-admin
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile.admin
+    dockerContext: .
+    healthCheckPath: /pages/login.html
+    envVars:
+      - key: PORT
+        value: 10000
+      - key: JAVA_OPTS
+        value: -Xms128m -Xmx300m -XX:MaxMetaspaceSize=128m -XX:+UseSerialGC
+      - key: DB_URL
+        sync: false
+      - key: DB_USERNAME
+        sync: false
+      - key: DB_PASSWORD
+        sync: false
+      - key: HRM_CLIENT_BASE
+        sync: false
+      - key: HRM_ADMIN_BASE
+        sync: false

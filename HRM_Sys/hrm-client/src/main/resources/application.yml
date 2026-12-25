@@ -1,5 +1,5 @@
 server:
-  port: 8080
+  port: ${PORT:8080}
 
 spring:
   # 引入本地私有配置（不存在也不报错）：密钥/密码放 application-local.yml，不进 git
@@ -13,9 +13,9 @@ spring:
       max-request-size: 50MB
   datasource:
     driver-class-name: com.mysql.cj.jdbc.Driver
-    url: jdbc:mysql://192.168.203.91/hr_manage?useUnicode=true&characterEncoding=utf-8&useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true
-    username: root
-    password: 123456
+    url: ${DB_URL:jdbc:mysql://192.168.203.91/hr_manage?useUnicode=true&characterEncoding=utf-8&useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true}
+    username: ${DB_USERNAME:root}
+    password: ${DB_PASSWORD:123456}
     # 共用同一台 MySQL，连接数别占太多，否则多开几个实例就 "Too many connections"
     hikari:
       maximum-pool-size: 4
@@ -29,6 +29,8 @@ spring:
   # 开发阶段关掉静态资源强缓存，避免改了页面浏览器还拿旧文件
   web:
     resources:
+      # 外部 public 目录优先：上云时容器启动脚本往里写覆盖版 sitecfg.js（注入两端公网地址）
+      static-locations: file:./public/,classpath:/static/
       cache:
         period: 0
         cachecontrol:
@@ -55,6 +57,8 @@ spring:
       password: ${REDIS_PASSWORD:}
       timeout: 2000ms
       connect-timeout: 2000ms
+      ssl:
+        enabled: ${REDIS_SSL:false}   # Upstash 等云 Redis 走 TLS 时设 true
 
 mybatis:
   mapper-locations: classpath:mappers/*.xml

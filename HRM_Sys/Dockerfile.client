@@ -1,0 +1,14 @@
+# 员工端（hrm-client）镜像：Maven 构建 + JRE17 运行，适配 Render 免费档 512MB
+FROM maven:3.9-eclipse-temurin-17 AS build
+WORKDIR /build
+COPY . .
+RUN mvn -q -pl hrm-client -am package -DskipTests
+
+FROM eclipse-temurin:17-jre
+WORKDIR /app
+COPY --from=build /build/hrm-client/target/hrm-client-*.jar app.jar
+COPY docker-entrypoint.sh /app/docker-entrypoint.sh
+RUN chmod +x /app/docker-entrypoint.sh
+ENV JAVA_OPTS="-Xms128m -Xmx300m -XX:MaxMetaspaceSize=128m -XX:+UseSerialGC"
+EXPOSE 10000
+ENTRYPOINT ["/app/docker-entrypoint.sh"]

@@ -26,7 +26,9 @@ import java.util.Map;
 @RequestMapping("/approval")
 public class AdminApprovalController {
 
-    private static final String CLIENT_BASE = "http://localhost:8080";
+    // 员工端地址：本地默认 8080，上云用 HRM_clientBase 环境变量指向员工端公网地址
+    @org.springframework.beans.factory.annotation.Value("${hrm.client.base-url:http://localhost:8080}")
+    private String clientBase;
 
     // ===== 自动流转阈值：由系统按单据内容判断是否流转，审批人不再手动选择 =====
     private static final BigDecimal LEAVE_FORWARD_DAYS = new BigDecimal("3");        // 请假 ≥3 天流转 HR
@@ -225,7 +227,7 @@ public class AdminApprovalController {
 
             HttpHeaders headers = new HttpHeaders();
             headers.setContentType(MediaType.APPLICATION_JSON);
-            String url = CLIENT_BASE + "/message/internal/notify";
+            String url = clientBase + "/message/internal/notify";
             System.out.println("[NOTIFY] 发送通知 -> userId=" + receiverId + " url=" + url + " body=" + body);
             restTemplate.postForEntity(url, new HttpEntity<>(body, headers), String.class);
             System.out.println("[NOTIFY] 通知发送成功 userId=" + receiverId);
@@ -365,7 +367,7 @@ public class AdminApprovalController {
             try {
                 HttpHeaders headers = new HttpHeaders();
                 headers.setContentType(MediaType.APPLICATION_JSON);
-                restTemplate.postForEntity(CLIENT_BASE + "/message/internal/notify",
+                restTemplate.postForEntity(clientBase + "/message/internal/notify",
                         new HttpEntity<>(body, headers), String.class);
             } catch (Exception ignored) {}
         }
@@ -440,7 +442,7 @@ public class AdminApprovalController {
             body.put("bizId", h.id);
             HttpHeaders headers = new HttpHeaders();
             headers.setContentType(MediaType.APPLICATION_JSON);
-            restTemplate.postForEntity(CLIENT_BASE + "/message/internal/notify",
+            restTemplate.postForEntity(clientBase + "/message/internal/notify",
                     new HttpEntity<>(body, headers), String.class);
         } catch (Exception e) {
             System.err.println("[NOTIFY] 交接人通知失败 userId=" + h.handoverPersonId + " error=" + e.getMessage());
@@ -509,7 +511,7 @@ public class AdminApprovalController {
                 if (h.targetClockTime == null) return;
                 try {
                     LocalDate date = h.targetClockTime.toLocalDate();
-                    String url = CLIENT_BASE + "/attendance/recalc?userId=" + h.userId + "&date=" + date;
+                    String url = clientBase + "/attendance/recalc?userId=" + h.userId + "&date=" + date;
                     restTemplate.postForEntity(url, null, String.class);
                 } catch (Exception ignored) {}
                 break;
@@ -522,7 +524,7 @@ public class AdminApprovalController {
                     LocalDate start = h.startTime.toLocalDate();
                     LocalDate end = h.endTime.toLocalDate();
                     for (LocalDate d = start; !d.isAfter(end); d = d.plusDays(1)) {
-                        String url = CLIENT_BASE + "/attendance/recalc?userId=" + h.userId + "&date=" + d;
+                        String url = clientBase + "/attendance/recalc?userId=" + h.userId + "&date=" + d;
                         restTemplate.postForEntity(url, null, String.class);
                     }
                 } catch (Exception ignored) {}
