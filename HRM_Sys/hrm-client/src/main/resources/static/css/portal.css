@@ -1797,9 +1797,10 @@ img { max-width: 100%; }
 .cal-foot {
     margin-top: auto;
     display: flex;
+    flex-wrap: wrap;
     align-items: baseline;
     justify-content: space-between;
-    gap: 6px;
+    gap: 4px 6px;
     min-width: 0;
 }
 .cal-name {
@@ -1814,6 +1815,32 @@ img { max-width: 100%; }
 .cal-cell.cal-leave-day { background: #F6F2FF; }
 .cal-cell.cal-leave-day .cal-num { color: #7A4FD0; font-weight: 600; }
 .cal-name.cal-leave { color: #7A4FD0; font-weight: 600; }
+.cal-cell.is-late,
+.cal-cell.is-early { background: var(--amber-bg); box-shadow: inset 0 0 0 1px #F0DDBE; }
+.cal-cell.is-late .cal-num,
+.cal-cell.is-early .cal-num { color: var(--amber); font-weight: 600; }
+.cal-abn-tag {
+    margin-left: auto;
+    flex: none;
+    font-size: 9.5px;
+    font-weight: 600;
+    color: var(--amber);
+    background: #fff;
+    border-radius: 20px;
+    padding: 1px 7px;
+    white-space: nowrap;
+}
+.cal-ok-tag {
+    margin-left: auto;
+    flex: none;
+    font-size: 9.5px;
+    font-weight: 600;
+    color: #1B8A46;
+    background: var(--green-bg);
+    border-radius: 20px;
+    padding: 1px 7px;
+    white-space: nowrap;
+}
 .cal-time {
     font-size: 9.5px;
     line-height: 1.25;
@@ -1832,16 +1859,6 @@ img { max-width: 100%; }
     text-overflow: ellipsis;
     color: #A8ADB4;
 }
-.cal-bar {
-    position: absolute;
-    right: 10px;
-    bottom: 10px;
-    width: 4px;
-    border-radius: 2px;
-    background: var(--green);
-    opacity: .7;
-}
-
 .cal-cell.cal-work { background: #fff; }
 .cal-cell.cal-work .cal-num { color: #191B1F; }
 .cal-cell.cal-rest { background: #F7F7F3; box-shadow: inset 0 0 0 1px #EFEFEA; }
@@ -1855,6 +1872,13 @@ img { max-width: 100%; }
 .cal-cell.cal-adjust .cal-num { color: #2C64C8; font-weight: 600; }
 .cal-cell.cal-adjust .cal-name,
 .cal-cell.cal-adjust .cal-tag { color: #2C64C8; font-weight: 600; }
+/* 异常/请假卡片背景需压过上面的 .cal-work 白底，提高特异性并后置 */
+.cal-cell.cal-work.cal-leave-day { background: #F6F2FF; }
+.cal-cell.cal-work.cal-leave-day .cal-num { color: #7A4FD0; }
+.cal-cell.cal-work.is-late,
+.cal-cell.cal-work.is-early { background: var(--amber-bg); box-shadow: inset 0 0 0 1px #F0DDBE; }
+.cal-cell.cal-work.is-late .cal-num,
+.cal-cell.cal-work.is-early .cal-num { color: var(--amber); }
 .cal-cell.cal-empty {
     background: transparent;
     cursor: default;

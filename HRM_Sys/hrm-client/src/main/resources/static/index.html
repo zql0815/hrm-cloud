@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>和序 · 员工门户</title>
-    <link rel="stylesheet" href="/css/portal.css?v=20261225d">
+    <link rel="stylesheet" href="/css/portal.css?v=20261225i">
     <script src="/vendor/vue.global.prod.js"></script>
     <script src="/vendor/axios.min.js"></script>
     <script src="/js/api.js?v=20261216h"></script>
@@ -526,7 +526,7 @@
 
                             <div class="cal-grid">
                                 <div class="cal-cell" v-for="(c, i) in calCells" :key="'cc' + i"
-                                     :class="[c.cls, { 'is-today': c.today, 'is-out': c.out }]"
+                                     :class="[c.cls, { 'is-today': c.today, 'is-out': c.out, 'is-late': c.abn === 'late', 'is-early': c.abn === 'early' }]"
                                      :title="c.tip"
                                      @click="pickDay(c)">
                                     <template v-if="c.out">
@@ -538,15 +538,16 @@
                                             <span class="cal-today" v-if="c.today">今天</span>
                                         </div>
                                         <span class="cal-num">{{ c.day }}</span>
-                                        <div class="cal-foot" v-if="c.leaveTag || c.shiftName || c.shift || c.label">
+                                        <div class="cal-foot" v-if="c.leaveTag || c.shiftName || c.shift || c.label || c.abnText || c.okText">
                                             <span class="cal-name cal-leave" v-if="c.leaveTag">{{ c.leaveTag }}</span>
                                             <template v-else>
                                                 <span class="cal-name" v-if="c.shiftName">{{ c.shiftName }}</span>
                                                 <span class="cal-name" v-else-if="c.label">{{ c.label }}</span>
                                                 <span class="cal-time" v-if="c.shift">{{ c.shift }}</span>
                                             </template>
+                                            <span class="cal-abn-tag" v-if="c.abnText">{{ c.abnText }}</span>
+                                            <span class="cal-ok-tag" v-if="c.okText">{{ c.okText }}</span>
                                         </div>
-                                        <span class="cal-bar" v-if="c.bar" :style="{ height: c.bar + 'px' }"></span>
                                     </template>
                                 </div>
                             </div>
@@ -1336,6 +1337,6 @@
     </div>
 </div>
 
-<script src="/js/app.js?v=20261216m"></script>
+<script src="/js/app.js?v=20261225h"></script>
 </body>
 </html>
