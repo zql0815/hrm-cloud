@@ -37,7 +37,8 @@ spring:
     host: smtp.qq.com
     port: 465
     username: 2493471782@qq.com
-    password: bfsvoaruanxpdija
+    # SMTP 授权码在 application-local.yml 或环境变量 MAIL_PASSWORD 里，不进 git
+    password: ${MAIL_PASSWORD:}
     properties:
       mail:
         smtp:
@@ -46,6 +47,14 @@ spring:
             enable: true
             trust: smtp.qq.com
           timeout: 5000
+  # Redis：验证码等短生命周期数据。本机 Redis 设了密码，密码放 application-local.yml
+  data:
+    redis:
+      host: ${REDIS_HOST:127.0.0.1}
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD:}
+      timeout: 2000ms
+      connect-timeout: 2000ms
 
 mybatis:
   mapper-locations: classpath:mappers/*.xml
@@ -59,6 +68,7 @@ pagehelper:
   reasonable: true
 
 jwt:
+  # 开发默认密钥仅供本地联调；部署环境务必用 JWT_SECRET 环境变量覆盖
   secret: ${JWT_SECRET:hrm-2026-d7ad3bc9161d4e40}
   expiration: 24
 
@@ -75,7 +85,8 @@ knife4j:
 #   $env:DOUBAO_API_KEY="你的key"
 #   $env:DOUBAO_MODEL="ep-xxxxxxxx"
 doubao:
-  api-key: ${DOUBAO_API_KEY:ark-0cf9bd81-caef-4a6b-b2a4-5de231bdb35a-19bdf}
+  # api-key 在 application-local.yml 或环境变量 DOUBAO_API_KEY 里，不进 git；缺省则 AI 助手走本地兜底
+  api-key: ${DOUBAO_API_KEY:}
   model: ${DOUBAO_MODEL:deepseek-v4-pro-ga-260813}
   endpoint: ${DOUBAO_ENDPOINT:https://ark.cn-beijing.volces.com/api/v3/chat/completions}
   timeout-seconds: 20

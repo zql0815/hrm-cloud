@@ -8,7 +8,6 @@
     <artifactId>hrm-sys</artifactId>
     <version>1.0-SNAPSHOT</version>
     <packaging>pom</packaging>
-
     <name>和序 Hrmony</name>
     <description>和序（Hrmony）人力资源管理系统：通用模块 + 员工端 + 管理端</description>
 
@@ -91,6 +90,11 @@
             <dependency>
                 <groupId>cn.hutool</groupId>
                 <artifactId>hutool-json</artifactId>
+                <version>${hutool.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>cn.hutool</groupId>
+                <artifactId>hutool-crypto</artifactId>
                 <version>${hutool.version}</version>
             </dependency>
         </dependencies>

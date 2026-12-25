@@ -18,6 +18,7 @@ import com.hrm.common.mapper.SysUserScheduleMapper;
 import com.hrm.common.service.SysUserService;
 import com.hrm.common.utils.AssertUtil;
 import com.hrm.common.utils.JwtTemplate;
+import com.hrm.common.utils.PasswordUtil;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -52,7 +53,7 @@ public class SysUserServiceImpl implements SysUserService {
 
         SysUser update = new SysUser();
         update.setId(sysUser.getId());
-        update.setPassword(newPassword);
+        update.setPassword(PasswordUtil.encode(newPassword));
         sysUserMapper.updateById(update);
     }
 
@@ -142,7 +143,7 @@ public class SysUserServiceImpl implements SysUserService {
         SysUser update = new SysUser();
         update.setId(pending.getId());
         update.setUsername(sysUser.getUsername());
-        update.setPassword(sysUser.getPassword());
+        update.setPassword(PasswordUtil.encode(sysUser.getPassword()));
         update.setPhone(sysUser.getPhone());
         update.setEmail(sysUser.getEmail());
         update.setStatus(1);
@@ -174,6 +175,11 @@ public class SysUserServiceImpl implements SysUserService {
             SysUser sameName = sysUserMapper.selectByUsername(sysUser.getUsername());
             AssertUtil.throwTf(sameName != null, ErrorCodeEnum.USERNAME_ALREADY_EXISTS);
         }
+        // 防御：如果更新请求里带了密码，一律哈希后再落库，杜绝明文写入
+        if (sysUser.getPassword() != null && !sysUser.getPassword().isBlank()
+                && !PasswordUtil.isHashed(sysUser.getPassword())) {
+            sysUser.setPassword(PasswordUtil.encode(sysUser.getPassword()));
+        }
         sysUserMapper.updateById(sysUser);
     }
 
@@ -197,8 +203,15 @@ public class SysUserServiceImpl implements SysUserService {
         String password = loginDTO.getPassword();
 
         SysUser sysUser = sysUserMapper.selectByUsername(username);
-        AssertUtil.throwTf(sysUser == null || !password.equals(sysUser.getPassword()), ErrorCodeEnum.PASSWORD_ERROR);
+        AssertUtil.throwTf(sysUser == null || !PasswordUtil.matches(password, sysUser.getPassword()), ErrorCodeEnum.PASSWORD_ERROR);
         AssertUtil.throwTf(sysUser.getStatus() != null && sysUser.getStatus() == 0, ErrorCodeEnum.USER_DISABLED);
+        // 渐进迁移：遗留明文密码登录成功后，立即升级为 BCrypt 哈希，老账号无感知
+        if (!PasswordUtil.isHashed(sysUser.getPassword())) {
+            SysUser upgrade = new SysUser();
+            upgrade.setId(sysUser.getId());
+            upgrade.setPassword(PasswordUtil.encode(password));
+            sysUserMapper.updateById(upgrade);
+        }
         resolveAvatar(sysUser);
 
         List<Long> roleIds = sysUserRoleMapper.selectRoleIdsByUserId(Long.valueOf(sysUser.getId()));

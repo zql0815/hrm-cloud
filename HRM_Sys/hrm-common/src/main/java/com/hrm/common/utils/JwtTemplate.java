@@ -43,8 +43,12 @@ public class JwtTemplate {
     }
 
     public Boolean verifyToken(String token) {
-        Boolean valid = JWTUtil.verify(token, secret.getBytes());
-        return valid;
+        // 畸形/被篡改的 token 可能触发解析异常，一律按验签失败处理，避免把异常抛给过滤器
+        try {
+            return JWTUtil.verify(token, secret.getBytes());
+        } catch (Exception e) {
+            return false;
+        }
     }
 
     public Map<String, Object> parseToken(String token) {
