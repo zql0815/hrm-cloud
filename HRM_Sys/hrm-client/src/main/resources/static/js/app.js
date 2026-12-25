@@ -622,11 +622,10 @@
             attAlerts: function () {
                 var out = [];
                 this.monthDays.forEach(function (d) {
+                    // 请假、出差是正常出勤，不算异常
+                    if (d.backStatus === '请假' || d.backStatus === '出差') return;
                     if (d.lateMin > 0) out.push({ date: d.date, text: '迟到 ' + d.lateMin + ' 分钟' });
                     if (d.earlyMin > 0) out.push({ date: d.date, text: '早退 ' + d.earlyMin + ' 分钟' });
-                    if (d.workHours > 0 && d.lateMin === 0 && d.earlyMin === 0 && d.remark) {
-                        out.push({ date: d.date, text: d.remark });
-                    }
                 });
                 return out;
             },

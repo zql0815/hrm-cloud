@@ -593,7 +593,6 @@
                                         <th>迟到</th>
                                         <th>早退</th>
                                         <th>状态</th>
-                                        <th>备注</th>
                                     </tr>
                                     </thead>
                                     <tbody>
@@ -603,7 +602,6 @@
                                         <td class="num muted">{{ d.late || '—' }}</td>
                                         <td class="num muted">{{ d.early || '—' }}</td>
                                         <td><span class="pill" :class="d.tone">{{ d.status }}</span></td>
-                                        <td class="muted">{{ d.remark || '—' }}</td>
                                     </tr>
                                     </tbody>
                                 </table>
