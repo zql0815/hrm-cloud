@@ -193,8 +193,8 @@
                             </div>
                         </div>
                         <div class="approve-btns">
-                            <button class="btn btn-dark" @click="handlePendingGo">去处理</button>
-                            <button class="btn btn-soft" @click="handlePendingSee">先看看</button>
+                            <button class="btn btn-dark" @click="handlePendingGo">{{ curPending.goText || '去处理' }}</button>
+                            <button class="btn btn-soft" @click="handlePendingSee">{{ curPending.seeText || '先看看' }}</button>
                         </div>
                     </div>
 
@@ -259,6 +259,7 @@
                         <span class="pill green" v-else-if="clockDoneCount >= 4">
                             <span class="dot-live"></span>今日 4 次卡已完成
                         </span>
+                        <span class="pill blue" v-else-if="openingSlot">{{ openingSlot.label }}可打</span>
                         <span class="pill green" v-else-if="clockDoneCount">
                             <span class="dot-live"></span>已打 {{ clockDoneCount }}/4 次
                         </span>

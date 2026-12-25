@@ -162,6 +162,11 @@
 
                 nowTick: Date.now(),
 
+                /* 某一小段钉的那句提示被"稍后"折叠掉了：记下日期+段位，换段或跨天自动失效 */
+                clockSnooze: (function () {
+                    try { return JSON.parse(localStorage.getItem('hrm_clock_snooze') || 'null'); } catch (e) { return null; }
+                })(),
+
                 askText: '', askOpen: false, askLoading: false,
 
                 /* AI 对话框：aiMsgs = [{role:'user'|'ai', text, streaming}] */
@@ -768,6 +773,8 @@
                         endText: w.end,
                         log: hit,
                         done: !!hit,
+                        /* 本段窗口已经开了：现在就能打，别等它变成缺卡再催 */
+                        started: nowMin >= hmToMin(w.start),
                         /* 本段打卡窗已经过去还没打 → 只能补卡 */
                         missed: !hit && nowMin > endMin,
                         /* 还没到本段结束 → 正常等，不催 */
@@ -777,6 +784,25 @@
             },
             clockDoneCount: function () {
                 return this.clockSlots.filter(function (s) { return s.done; }).length;
+            },
+            /* 窗口开着、还没打、也还没过点的那一段：这是"催你去打"的时机，不是"缺卡去补" */
+            openingSlot: function () {
+                if (this.todayOff || this.todayExcused) return null;
+                var now = new Date(this.nowTick);
+                var nowMin = now.getHours() * 60 + now.getMinutes();
+                var hit = this.clockSlots.filter(function (s) {
+                    return !s.done && s.started && !s.missed;
+                })[0];
+                if (!hit) return null;
+                /* 点了"稍后"的这一段就不再催，等它过点自然变成缺卡 */
+                if (this.isClockSnoozed(hit)) return null;
+                return {
+                    key: hit.key,
+                    label: hit.label,
+                    startText: hit.startText,
+                    endText: hit.endText,
+                    leftMin: Math.max(0, hmToMin(hit.endText) - nowMin)
+                };
             },
             /* 今天已经错过、需要补的卡（休息日 / 请假出差不算） */
             missedSlots: function () {
@@ -799,6 +825,19 @@
 
             pendingList: function () {
                 var list = [];
+                /* 能打的先催：窗口开着就提醒去打，过了点才退化成下面的补卡 */
+                var opening = this.openingSlot;
+                if (opening) {
+                    list.push({
+                        kind: 'clock-in',
+                        mark: '卡', bg: '#E9F0FE', fg: '#2459BF',
+                        title: '该打' + opening.label + '了',
+                        desc: opening.startText + '–' + opening.endText + ' 现在可以打'
+                            + (opening.leftMin > 0 ? ('，还剩 ' + opening.leftMin + ' 分钟') : '，马上截止'),
+                        goText: '去打卡',
+                        seeText: '稍后'
+                    });
+                }
                 var missed = this.missedSlots;
                 if (missed.length) {
                     list.push({
@@ -886,14 +925,15 @@
                这里返回的必须能直接接在“今天”后面，否则会出现“今天有没有待办事项”这种病句 */
             briefHead: function () {
                 var missed = this.missedSlots;
-                /* 唯一的待办就是缺卡时直接点出来，比笼统说“有 1 件事”有用 */
+                /* 唯一的待办就是某一张卡时直接点出来，比笼统说"有 1 件事"有用 */
+                if (this.openingSlot && this.pendingCount === 1) return '可以打' + this.openingSlot.label + '了';
                 if (missed.length && this.pendingCount === 1) return this.missedText;
                 if (this.pendingCount > 0) return '有 ' + this.pendingCount + ' 件事需要你处理';
                 return '没有待办事项';
             },
-            /* 无待办时不上告警色，避免“没有待办事项”也标成橙色 */
+            /* 无待办时不上告警色，避免"没有待办事项"也标成橙色；催打卡是提醒不是警告，同样不用告警色 */
             briefCalm: function () {
-                return this.pendingCount === 0;
+                return this.pendingCount === 0 || !!this.openingSlot;
             },
             briefTail: function () {
                 var parts = [];
@@ -905,6 +945,11 @@
                     parts.push(this.todayExcuseText);
                 } else if (doneN >= 4) {
                     parts.push('今天 4 次卡都打齐了');
+                } else if (this.openingSlot) {
+                    var op = this.openingSlot;
+                    parts.push(op.startText + '–' + op.endText + ' 可以打，'
+                        + (op.leftMin > 0 ? ('还剩 ' + op.leftMin + ' 分钟') : '马上截止')
+                        + '，过了就只能补卡');
                 } else if (missed.length) {
                     parts.push('今天已打 ' + doneN + '/4 次卡，还缺' + this.missedLabels);
                 } else if (doneN) {
@@ -1756,6 +1801,18 @@ if (!ghost || !cv) { done(); return; }
                 window.scrollTo({ top: 0, behavior: 'smooth' });
             },
 
+            /* 「稍后」只压住这一段窗口，不改变任何打卡数据；换段或跨天自动失效 */
+            isClockSnoozed: function (sl) {
+                var s = this.clockSnooze;
+                if (!s || !sl) return false;
+                return s.date === ymd(new Date()) && s.key === sl.key;
+            },
+            snoozeClockSlot: function (sl) {
+                if (!sl) return;
+                this.clockSnooze = { date: ymd(new Date()), key: sl.key };
+                try { localStorage.setItem('hrm_clock_snooze', JSON.stringify(this.clockSnooze)); } catch (e) { }
+            },
+
             /* 待我处理：左右箭头切换当前那一条（循环） */
             switchPending: function (delta) {
                 var n = this.pendingList.length;
@@ -1766,6 +1823,11 @@ if (!ghost || !cv) { done(); return; }
             handlePendingGo: function () {
                 var p = this.curPending;
                 if (!p) return;
+                if (p.kind === 'clock-in') {
+                    /* 只负责把人带到考勤页，打卡这一下必须人自己按，避免误打出一张假卡 */
+                    this.go('attendance');
+                    return;
+                }
                 if (p.kind === 'clock') {
                     /* 有已经过点的缺卡 → 直接开补卡，别把人甩到考勤页看着灰按钮；
                        否则（还有没到点的段）去考勤页正常打 */
@@ -1884,6 +1946,11 @@ if (!ghost || !cv) { done(); return; }
             handlePendingSee: function () {
                 var p = this.curPending;
                 if (!p) { this.go('apply'); return; }
+                if (p.kind === 'clock-in') {
+                    this.snoozeClockSlot(this.openingSlot);
+                    this.pendingIdx = 0;
+                    return;
+                }
                 if (p.kind === 'clock') {
                     this.go('attendance');
                     return;
