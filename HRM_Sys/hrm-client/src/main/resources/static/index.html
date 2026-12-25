@@ -783,7 +783,7 @@
             <div class="drawer-head">
                 <div>
                     <div class="drawer-title">{{ drawer.title }}</div>
-                    <div class="drawer-sub">{{ drawer.sub }}</div>
+                    <div class="drawer-sub">{{ drawerSubLine }}</div>
                 </div>
                 <button class="drawer-close" @click="drawer = null">×</button>
             </div>
@@ -1060,6 +1060,9 @@
                                         <span class="slot-label">{{ slot.label }}</span>
                                         <span class="slot-time">{{ slot.timeText }}</span>
                                     </button>
+                                </div>
+                                <div v-if="repairOffDay" style="color:var(--ink-3);font-size:12px;margin-top:8px">
+                                    这天你没排班，不用补卡
                                 </div>
                             </div>
                         </template>

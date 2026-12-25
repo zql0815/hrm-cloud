@@ -1,11 +1,16 @@
 package com.hrm.client.controller;
 
 import com.hrm.client.service.ClockRepairApplyService;
+import com.hrm.client.service.ScheduleSlots;
+import com.hrm.client.service.SysScheduleService;
+import com.hrm.client.service.SysUserScheduleService;
 import com.hrm.common.dto.ResponseResult;
 import com.hrm.common.entity.AttendanceClockLog;
 import com.hrm.common.entity.BusinessTripApply;
 import com.hrm.common.entity.ClockRepairApply;
 import com.hrm.common.entity.LeaveApply;
+import com.hrm.common.entity.SysSchedule;
+import com.hrm.common.entity.SysUserSchedule;
 import com.hrm.common.mapper.AttendanceClockLogMapper;
 import com.hrm.common.mapper.BusinessTripApplyMapper;
 import com.hrm.common.mapper.ClockRepairApplyMapper;
@@ -31,17 +36,23 @@ public class ClockRepairApplyController {
     private final AttendanceClockLogMapper attendanceClockLogMapper;
     private final LeaveApplyMapper leaveApplyMapper;
     private final BusinessTripApplyMapper businessTripApplyMapper;
+    private final SysUserScheduleService sysUserScheduleService;
+    private final SysScheduleService sysScheduleService;
 
     public ClockRepairApplyController(ClockRepairApplyService clockRepairApplyService,
                                       ClockRepairApplyMapper clockRepairApplyMapper,
                                       AttendanceClockLogMapper attendanceClockLogMapper,
                                       LeaveApplyMapper leaveApplyMapper,
-                                      BusinessTripApplyMapper businessTripApplyMapper) {
+                                      BusinessTripApplyMapper businessTripApplyMapper,
+                                      SysUserScheduleService sysUserScheduleService,
+                                      SysScheduleService sysScheduleService) {
         this.clockRepairApplyService = clockRepairApplyService;
         this.clockRepairApplyMapper = clockRepairApplyMapper;
         this.attendanceClockLogMapper = attendanceClockLogMapper;
         this.leaveApplyMapper = leaveApplyMapper;
         this.businessTripApplyMapper = businessTripApplyMapper;
+        this.sysUserScheduleService = sysUserScheduleService;
+        this.sysScheduleService = sysScheduleService;
     }
 
     private String validate(ClockRepairApply cra) {
@@ -56,20 +67,43 @@ public class ClockRepairApplyController {
         if (targetDate.isBefore(earliestAllowed)) return "补卡申请仅限最近三天（今天、昨天、前天）";
 
         LocalTime targetLocalTime = cra.getTargetClockTime().toLocalTime();
-        String matchedType = null;
-        LocalTime[] allSlots = SLOTS[0];
-        String[] allTypes = {"IN", "OUT", "IN", "OUT"};
-        String[] labels = {"上班打卡 09:00", "午休下班 12:00", "午休上班 13:30", "下班打卡 18:00"};
-        for (int i = 0; i < allSlots.length; i++) {
-            if (allSlots[i].equals(targetLocalTime)) {
-                matchedType = allTypes[i];
-                break;
+        /* 补卡时段按「所补那一天」的排班推导，不再写死 09:00/12:00/13:30/18:00：
+           晚班 14-22 就是 14:00 / 18:00 / 18:30 / 22:00 */
+        List<ScheduleSlots.Slot> slots = null;
+        if (cra.getUserId() != null) {
+            SysUserSchedule us = sysUserScheduleService.selectByUserAndDate(cra.getUserId().intValue(), targetDate);
+            SysSchedule schedule = us == null ? null : sysScheduleService.selectById(us.getScheduleId());
+            if (schedule == null) {
+                return targetDate + " 当天没有排班，无需补卡";
             }
+            slots = ScheduleSlots.resolve(schedule);
         }
-        if (matchedType == null) {
-            StringBuilder sb = new StringBuilder("补卡时间必须是：");
-            for (String l : labels) sb.append(l).append(" / ");
-            return sb.substring(0, sb.length() - 3);
+        String matchedType = null;
+        if (slots != null) {
+            for (ScheduleSlots.Slot sl : slots) {
+                if (sl.at != null && sl.at.equals(targetLocalTime)) {
+                    matchedType = sl.key.startsWith("IN") ? "IN" : "OUT";
+                    break;
+                }
+            }
+            if (matchedType == null) {
+                StringBuilder sb = new StringBuilder("补卡时间必须是当天排班的时间：");
+                for (ScheduleSlots.Slot sl : slots) {
+                    sb.append(sl.label).append(" ").append(sl.at).append(" / ");
+                }
+                return sb.substring(0, sb.length() - 3);
+            }
+        } else {
+            /* 拿不到申请人时退回默认四段，只做时间合法性兜底 */
+            LocalTime[] allSlots = SLOTS[0];
+            String[] allTypes = {"IN", "OUT", "IN", "OUT"};
+            for (int i = 0; i < allSlots.length; i++) {
+                if (allSlots[i].equals(targetLocalTime)) {
+                    matchedType = allTypes[i];
+                    break;
+                }
+            }
+            if (matchedType == null) return "请选择有效的补卡时段";
         }
         cra.setClockType(matchedType);
 

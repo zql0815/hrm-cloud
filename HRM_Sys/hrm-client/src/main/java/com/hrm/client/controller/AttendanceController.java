@@ -33,8 +33,11 @@ public class AttendanceController {
     }
 
     @GetMapping("/schedule")
-    public ResponseResult<Map<String, Object>> getTodaySchedule(@RequestParam("userId") Long userId) {
-        SysUserSchedule userSchedule = sysUserScheduleService.selectByUserAndDate(userId.intValue(), LocalDate.now());
+    public ResponseResult<Map<String, Object>> getTodaySchedule(@RequestParam("userId") Long userId,
+                                                               @RequestParam(value = "date", required = false)
+                                                               @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {
+        LocalDate target = date != null ? date : LocalDate.now();
+        SysUserSchedule userSchedule = sysUserScheduleService.selectByUserAndDate(userId.intValue(), target);
         if (userSchedule == null) {
             return ResponseResult.success(null);
         }

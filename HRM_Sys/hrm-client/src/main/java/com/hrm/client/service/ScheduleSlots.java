@@ -33,12 +33,15 @@ public final class ScheduleSlots {
     public static final class Slot {
         public String key;
         public String label;
+        /** 该段的标准打卡时间（上班=排班开始 / 午休下班=午休开始 / 返岗=午休结束 / 下班=排班结束），补卡时间取它 */
+        public LocalTime at;
         public LocalTime start;
         public LocalTime end;
 
-        public Slot(String key, String label, LocalTime start, LocalTime end) {
+        public Slot(String key, String label, LocalTime at, LocalTime start, LocalTime end) {
             this.key = key;
             this.label = label;
+            this.at = at;
             this.start = start;
             this.end = end;
         }
@@ -61,10 +64,10 @@ public final class ScheduleSlots {
                 ? s.getClockOutDeadline() : end.plusMinutes(GRACE_MIN);
 
         List<Slot> slots = new ArrayList<>();
-        slots.add(new Slot("IN1", "上班卡", start.minusMinutes(PRE_MIN), in1End));
-        slots.add(new Slot("OUT1", "午休下班卡", lunchStart, lunchStart.plusMinutes(GRACE_MIN)));
-        slots.add(new Slot("IN2", "午休返岗卡", lunchEnd.minusMinutes(PRE_MIN), lunchEnd.plusMinutes(GRACE_MIN)));
-        slots.add(new Slot("OUT2", "下班卡", end, out2End));
+        slots.add(new Slot("IN1", "上班卡", start, start.minusMinutes(PRE_MIN), in1End));
+        slots.add(new Slot("OUT1", "午休下班卡", lunchStart, lunchStart, lunchStart.plusMinutes(GRACE_MIN)));
+        slots.add(new Slot("IN2", "午休返岗卡", lunchEnd, lunchEnd.minusMinutes(PRE_MIN), lunchEnd.plusMinutes(GRACE_MIN)));
+        slots.add(new Slot("OUT2", "下班卡", end, end, out2End));
         return slots;
     }
 
@@ -77,6 +80,7 @@ public final class ScheduleSlots {
             Map<String, Object> m = new LinkedHashMap<>();
             m.put("key", slot.key);
             m.put("label", slot.label);
+            m.put("atText", slot.at.format(HHMM));
             m.put("startText", slot.start.format(HHMM));
             m.put("endText", slot.end.format(HHMM));
             view.add(m);

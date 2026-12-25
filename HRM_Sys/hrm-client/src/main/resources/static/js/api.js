@@ -210,8 +210,8 @@
     function attendanceToday(userId) {
         return http.get('/attendance/today', { params: { userId: userId } });
     }
-    function attendanceSchedule(userId) {
-        return http.get('/attendance/schedule', { params: { userId: userId } });
+    function attendanceSchedule(userId, date) {
+        return http.get('/attendance/schedule', { params: { userId: userId, date: date } });
     }
     function attendanceRange(userId, start, end) {
         return http.get('/attendance/range', { params: { userId: userId, start: start, end: end } });

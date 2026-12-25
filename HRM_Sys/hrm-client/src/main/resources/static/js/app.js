@@ -37,15 +37,24 @@
     var SLOT_SHORT = { IN1: '上班卡', OUT1: '午休下班卡', IN2: '午休上班卡', OUT2: '下班卡' };
     var SLOT_ORDER = ['IN1', 'OUT1', 'IN2', 'OUT2'];
 
-    /* 把一条打卡记录归到四段中的哪一段：上午/下午用 12:30 和 16:00 切分。
-       这样补卡的 09:00 / 12:00 / 13:30 / 18:00 都能落到正确的一段，
-       不会因为“上午补了上班卡”被当成“下午也上过班”。 */
-    function slotKeyOf(clockType, minutes) {
+    /* 把一条打卡记录归到四段中的哪一段。
+       切分点跟着排班走：IN 以排班午休开始为界（上午/返岗），OUT 以「午休结束~下班」的中点为界。
+       标准朝九晚六是 12:00 / 15:45，晚班 14-22 是 18:00 / 20:15，不再写死 12:30 / 16:00 */
+    function slotKeyOf(clockType, minutes, schedule) {
         if (minutes === null || minutes === undefined || isNaN(minutes)) return '';
+        var s = schedule || {};
+        var lunchStartMin = hmToMin(s.lunchStart);
+        var lunchEndMin = hmToMin(s.lunchEnd);
+        var endMin = hmToMin(s.endTime);
+        if (lunchStartMin === null) lunchStartMin = 12 * 60;
+        if (lunchEndMin === null) lunchEndMin = 13 * 60 + 30;
+        if (endMin === null) endMin = 18 * 60;
+        if (endMin < lunchEndMin) endMin = lunchEndMin;
         if (String(clockType).toUpperCase() === 'IN') {
-            return minutes < 12 * 60 + 30 ? 'IN1' : 'IN2';
+            return minutes < lunchStartMin ? 'IN1' : 'IN2';
         }
-        return minutes < 16 * 60 ? 'OUT1' : 'OUT2';
+        var outSplit = Math.round((lunchEndMin + endMin) / 2);
+        return minutes < outSplit ? 'OUT1' : 'OUT2';
     }
 
     /* 单次请假天数上限，与后端 MAX_LEAVE_DAYS 保持一致 */
@@ -142,6 +151,8 @@
 
                 todayAtt: null,
                 schedule: null,
+                /* 补卡选中的那一天自己的排班，四段补卡时间按它来，不用今天的班次套历史日期 */
+                repairSchedule: null,
                 todayLogs: [],
                 clockBusy: false,
                 monthDays: [],
@@ -758,7 +769,7 @@
                 var logs = this.todayLogs || [];
                 var got = {};
                 for (var i = 0; i < logs.length; i++) {
-                    var k = slotKeyOf(logs[i].clockType, hmToMin(logs[i].time));
+                    var k = slotKeyOf(logs[i].clockType, hmToMin(logs[i].time), this.schedule);
                     if (k && !got[k]) got[k] = logs[i];
                 }
                 var d = new Date(this.nowTick);
@@ -1272,19 +1283,24 @@
             repairSlots: function () {
                 var self = this;
                 var pad = function (x) { return x < 10 ? '0' + x : '' + x; };
-                var fmtDT = function (dateStr, h, m) {
-                    return dateStr + 'T' + pad(h) + ':' + pad(m);
+                /* 四段补卡时间一律按「所补那一天」的排班来：
+                   上班=排班开始、午休下班=午休开始、返岗=午休结束、下班=排班结束。
+                   晚班 14-22 就是 14:00 / 18:00 / 18:30 / 22:00，不再写死朝九晚六 */
+                var sch = self.repairSchedule;
+                var hmOf = function (v) {
+                    var m = hmToMin(v);
+                    return m === null ? '' : pad(Math.floor(m / 60)) + ':' + pad(m % 60);
                 };
-                var slots = [
-                    { key: 'morning_in',   label: '上班打卡',   hour: 9,  min: 0,  type: 'IN'  },
-                    { key: 'noon_out',     label: '午休下班',   hour: 12, min: 0,  type: 'OUT' },
-                    { key: 'noon_in',      label: '午休上班',   hour: 13, min: 30, type: 'IN'  },
-                    { key: 'evening_out',  label: '下班打卡',   hour: 18, min: 0,  type: 'OUT' }
+                var defs = [
+                    { key: 'IN1',  label: '上班打卡', type: 'IN',  at: hmOf(sch && sch.startTime) },
+                    { key: 'OUT1', label: '午休下班', type: 'OUT', at: hmOf(sch && sch.lunchStart) },
+                    { key: 'IN2',  label: '午休上班', type: 'IN',  at: hmOf(sch && sch.lunchEnd) },
+                    { key: 'OUT2', label: '下班打卡', type: 'OUT', at: hmOf(sch && sch.endTime) }
                 ];
                 var dateStr = self.form.repairDate;
-                if (!dateStr) {
-                    return slots.map(function (s) {
-                        return { label: s.label, timeText: pad(s.hour) + ':' + pad(s.min), value: '', disabled: true };
+                if (!dateStr || !sch) {
+                    return defs.map(function (d) {
+                        return { label: d.label, timeText: d.at || '—', value: '', disabled: true, clockType: d.type };
                     });
                 }
                 var todayStr = (function () {
@@ -1294,23 +1310,42 @@
                 var now = new Date();
                 var isToday = dateStr === todayStr;
 
-                return slots.map(function (s) {
-                    var value = fmtDT(dateStr, s.hour, s.min);
-                    var disabled = false;
-                    if (isToday) {
-                        var slotTime = new Date();
-                        slotTime.setFullYear(now.getFullYear(), now.getMonth(), now.getDate());
-                        slotTime.setHours(s.hour, s.min, 0, 0);
+                return defs.map(function (d) {
+                    var value = d.at ? (dateStr + 'T' + d.at) : '';
+                    var disabled = !d.at;
+                    if (!disabled && isToday) {
+                        var slotTime = new Date(dateStr + 'T' + d.at + ':00');
                         if (slotTime.getTime() > now.getTime()) disabled = true;
                     }
                     return {
-                        label: s.label,
-                        timeText: pad(s.hour) + ':' + pad(s.min),
+                        label: d.label,
+                        timeText: d.at || '—',
                         value: value,
                         disabled: disabled,
-                        clockType: s.type
+                        clockType: d.type
                     };
                 });
+            },
+            /* 选中那天没排班（休息日）：补卡时段全灰，抽屉里给一句话说明 */
+            repairOffDay: function () {
+                return !!this.form.repairDate && !this.repairSchedule;
+            },
+            /* 抽屉副标题：补卡时按当天排班实时生成，其余申请沿用固定文案 */
+            drawerSubLine: function () {
+                var d = this.drawer;
+                if (!d) return '';
+                if (d.sub) return d.sub;
+                if (d.type === 'repair' || d.type === 'reedit_repair') {
+                    if (this.repairOffDay) return '这天你没排班，不用补卡';
+                    var times = [];
+                    var slots = this.repairSlots || [];
+                    for (var i = 0; i < slots.length; i++) {
+                        var t = slots[i].timeText;
+                        if (t && t !== '—' && times.indexOf(t) < 0) times.push(t);
+                    }
+                    return times.length ? '四个时段按当天排班：' + times.join(' / ') : '按当天排班取可补时段';
+                }
+                return '';
             }
         },
 
@@ -1342,8 +1377,9 @@
                 this._recalcOvertimeHours();
             },
             'form.endTime': function () { this._recalcOvertimeHours(); },
-            'form.repairDate': function () {
+            'form.repairDate': function (val) {
                 this.form.targetClockTime = '';
+                this.loadRepairSchedule(val);
             }
         },
 
@@ -1364,7 +1400,7 @@
 
             /* 打卡记录小标签上的段名：让 12:00 和 18:00 能一眼分清是午休下班还是下班 */
             logSlotLabel: function (l) {
-                var k = slotKeyOf(l && l.clockType, hmToMin(l && l.time));
+                var k = slotKeyOf(l && l.clockType, hmToMin(l && l.time), this.schedule);
                 if (k && SLOT_SHORT[k]) return SLOT_SHORT[k];
                 return (l && l.clockType === 'OUT') ? '下班' : '上班';
             },
@@ -1396,8 +1432,20 @@
             },
             _syncRepairClockTime: function () {
             },
-            selectRepairSlot: function (slot) {
-                if (slot.disabled) return;
+            /* 补卡日期一变，就按那一天重新取排班，四段补卡时间跟着变 */
+            loadRepairSchedule: function (dateStr, done) {
+                var self = this;
+                if (!dateStr) {
+                    this.repairSchedule = null;
+                    if (done) done();
+                    return;
+                }
+                API.attendanceSchedule(this.userId, dateStr)
+                    .then(function (s) { self.repairSchedule = s || null; })
+                    .catch(function () { self.repairSchedule = null; })
+                    .then(function () { if (done) done(); });
+            },
+            selectRepairSlot: function (slot) {                if (slot.disabled) return;
                 this.form.targetClockTime = slot.value;
                 this.form.clockType = slot.clockType;
             },
@@ -2918,11 +2966,11 @@ if (!ghost || !cv) { done(); return; }
                             if (!d || ymd(d) !== ymd(now)) return;
                             var tp = String(r.clockType || 'IN').toUpperCase();
                             var tpTime = hm(d);
-                            var tpKey = slotKeyOf(tp, hmToMin(tpTime));
+                            var tpKey = slotKeyOf(tp, hmToMin(tpTime), self.schedule);
                             /* 按“四段里的哪一段”去重，而不是按 IN/OUT：
                                上午有真卡时，下午的补卡仍然要能叠进来 */
                             var has = logs.some(function (l) {
-                                return slotKeyOf(l.clockType, hmToMin(l.time)) === tpKey;
+                                return slotKeyOf(l.clockType, hmToMin(l.time), self.schedule) === tpKey;
                             });
                             if (has) return;
                             logs.push({ clockType: tp, time: tpTime, raw: d, location: '补卡', repair: true });
@@ -3347,7 +3395,7 @@ if (!ghost || !cv) { done(); return; }
                     overtime: { title: '新建加班申请', sub: '' },
                     trip: { title: '新建出差申请', sub: '支持跨天出差，系统自动计算天数' },
                     leave: { title: '新建请假申请', sub: '固定时段 09:00 - 18:00' },
-                    repair: { title: '新建补卡申请', sub: '四个时段可选：09:00 / 12:00 / 13:30 / 18:00' },
+                    repair: { title: '新建补卡申请', sub: '' },
                     regular: { title: '新建转正申请', sub: '填写拟转正日期与试用期述职' },
                     resignation: { title: '新建离职申请', sub: '填写离职类型与最后工作日' },
                     reimburse: { title: '出差报销', sub: '填写实际费用并上传发票' }
@@ -3412,20 +3460,23 @@ if (!ghost || !cv) { done(); return; }
                    必须放到 nextTick —— form.repairDate 的 watch 会在本轮结束后清空 targetClockTime */
                 if (type === 'repair') {
                     var vm = this;
-                    this.$nextTick(function () {
-                        var all = vm.repairSlots; /* Vue3 computed 直接是值，不能加括号调用 */
-                        /* 优先已过点的缺卡，其次还没打的段；都已打完就交给用户自己选 */
-                        var cand = vm.missedSlots.slice();
-                        vm.clockSlots.forEach(function (s) { if (!s.done) cand.push(s); });
-                        for (var i = 0; i < cand.length; i++) {
-                            var idx = SLOT_ORDER.indexOf(cand[i].key);
-                            var slot = all[idx];
-                            if (slot && !slot.disabled) {
-                                vm.selectRepairSlot(slot);
-                                vm.drawer.sub = '已为你选中' + slot.label + ' ' + slot.timeText + '，填个原因就能提交';
-                                break;
+                    /* 先按补卡那天取排班，拿到四段真实时间（可能是晚班 14-22）再自动选段 */
+                    vm.loadRepairSchedule(vm.form.repairDate, function () {
+                        vm.$nextTick(function () {
+                            var all = vm.repairSlots; /* Vue3 computed 直接是值，不能加括号调用 */
+                            /* 优先已过点的缺卡，其次还没打的段；都已打完就交给用户自己选 */
+                            var cand = vm.missedSlots.slice();
+                            vm.clockSlots.forEach(function (s) { if (!s.done) cand.push(s); });
+                            for (var i = 0; i < cand.length; i++) {
+                                var idx = SLOT_ORDER.indexOf(cand[i].key);
+                                var slot = all[idx];
+                                if (slot && !slot.disabled) {
+                                    vm.selectRepairSlot(slot);
+                                    vm.drawer.sub = '已为你选中' + slot.label + ' ' + slot.timeText + '，填个原因就能提交';
+                                    break;
+                                }
                             }
-                        }
+                        });
                     });
                 }
                 var self = this;
