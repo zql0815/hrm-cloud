@@ -143,7 +143,7 @@
                 aiTipOn: false,
                 aiTipFlip: false,
                 /* 右下角 和序小助手是否显示：默认关掉，界面上不放入口；要用时把 false 改成 true 即恢复 */
-                aiVisible: false,
+                aiVisible: true,
                 me: {},
 
                 depts: [], posts: [], deptStat: {},
@@ -530,8 +530,6 @@
                 if (this.calMonth === todayStr.slice(0, 7)) {
                     this.monthDays.forEach(function (d) { if (d.day) att[d.day] = d; });
                 }
-                var maxH = 0;
-                this.monthDays.forEach(function (d) { if (d.workHours > maxH) maxH = d.workHours; });
                 var cells = [];
                 var i, day;
                 /* 首行前面补上个月的日期，末尾补下个月的，保证每一行都是满的 */
@@ -540,7 +538,7 @@
                     cells.push({
                         day: prevTotal - lead + 1 + i, cls: '', out: true,
                         label: '', tip: '', shift: '', shiftName: '', weekLabel: '',
-                        bar: 0, today: false
+                        abn: '', abnText: '', okText: '', today: false
                     });
                 }
                 for (day = 1; day <= total; day++) {
@@ -563,18 +561,30 @@
                         cls = 'cal-work'; label = '';
                         tip = '工作日' + (remark ? ' · ' + remark : '');
                     }
-                    var bar = 0, a = att[day];
-                    if (a && a.workHours > 0) {
-                        bar = maxH ? Math.max(4, Math.round(a.workHours / maxH * 22)) : 8;
-                        tip += ' · ' + a.workHours.toFixed(1) + 'h';
-                        if (a.lateMin > 0) tip += ' · 迟到' + a.lateMin + '分';
-                        if (a.earlyMin > 0) tip += ' · 早退' + a.earlyMin + '分';
+                    var a = att[day];
+                    var abn = '', abnText = '';
+                    if (a) {
+                        if (a.workHours > 0) tip += ' · ' + a.workHours.toFixed(1) + 'h';
+                        if (a.lateMin > 0) {
+                            abn = 'late';
+                            abnText = '迟到 ' + a.lateMin + ' 分';
+                            tip += ' · 迟到' + a.lateMin + '分';
+                        } else if (a.earlyMin > 0) {
+                            abn = 'early';
+                            abnText = '早退 ' + a.earlyMin + ' 分';
+                            tip += ' · 早退' + a.earlyMin + '分';
+                        }
                     }
                     /* 请假、出差的日子：在卡片上标出来 */
                     var leaveTag = '';
                     if (a && (a.backStatus === '请假' || a.backStatus === '出差')) {
                         leaveTag = a.backStatus;
                         tip += ' · ' + leaveTag + (a.remark ? '（' + a.remark + '）' : '');
+                    }
+                    /* 正常出勤：有工时、无迟到早退、非请假出差 */
+                    var okText = '';
+                    if (a && a.workHours > 0 && !a.lateMin && !a.earlyMin && !leaveTag) {
+                        okText = '正常';
                     }
                     /* 班次：直接用后端算好的排班（已结合工作日历判断休息） */
                     var sr = shifts[key];
@@ -592,7 +602,7 @@
                         day: day, cls: cls + (leaveTag ? ' cal-leave-day' : ''), label: label, tip: tip,
                         shift: shift, shiftName: shiftName, leaveTag: leaveTag,
                         weekLabel: ['周日', '周一', '周二', '周三', '周四', '周五', '周六'][w],
-                        bar: bar, today: key === todayStr
+                        abn: abn, abnText: abnText, okText: okText, today: key === todayStr
                     });
                 }
                 var trail = (7 - (cells.length % 7)) % 7;
@@ -600,7 +610,7 @@
                     cells.push({
                         day: i, cls: '', out: true,
                         label: '', tip: '', shift: '', shiftName: '', weekLabel: '',
-                        bar: 0, today: false
+                        abn: '', abnText: '', okText: '', today: false
                     });
                 }
                 return cells;
