@@ -9,11 +9,6 @@ for k in DB_URL DB_USERNAME DB_PASSWORD REDIS_HOST REDIS_PORT REDIS_PASSWORD RED
   v=$(grep "^$k=" /workspaces/.codespaces/shared/.env-secrets 2>/dev/null | head -1 | cut -d= -f2-)
   [ -n "$v" ] && export "$k=$(printf %s "$v" | base64 -d)"
 done
-# TiDB 免费档会断空闲连接：连接池保活与短寿命
-export SPRING_DATASOURCE_HIKARI_MAX_LIFETIME=240000
-export SPRING_DATASOURCE_HIKARI_KEEPALIVE_TIME=120000
-export SPRING_DATASOURCE_HIKARI_VALIDATION_TIMEOUT=5000
-export SPRING_DATASOURCE_HIKARI_CONNECTION_TIMEOUT=30000
 # 1) 起双端
 cd "$ROOT/run/client" && PORT=28080 setsid nohup java -Xms128m -Xmx512m -jar "$ROOT/HRM_Sys/hrm-client/target/hrm-client-1.0-SNAPSHOT.jar" > "$ROOT/run/client.log" 2>&1 < /dev/null &
 cd "$ROOT/run/admin" && PORT=28081 setsid nohup java -Xms128m -Xmx512m -jar "$ROOT/HRM_Sys/hrm-admin/target/hrm-admin-1.0-SNAPSHOT.jar" > "$ROOT/run/admin.log" 2>&1 < /dev/null &
