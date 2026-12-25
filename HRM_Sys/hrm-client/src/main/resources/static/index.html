@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>和序 · 员工门户</title>
-    <link rel="stylesheet" href="/css/portal.css?v=20261216f">
+    <link rel="stylesheet" href="/css/portal.css?v=20261225d">
     <script src="/vendor/vue.global.prod.js"></script>
     <script src="/vendor/axios.min.js"></script>
     <script src="/js/api.js?v=20261216h"></script>
@@ -715,10 +715,15 @@
             <!-- ==================== 关于我们 ==================== -->
             <section v-else-if="page === 'about'" class="about-page">
                 <!-- 品牌简介 -->
-                <div class="ab-hero">
+                <div class="ab-hero ab-hero-split">
+                    <div class="ab-hero-text">
                         <h1 class="ab-hero-title">和序</h1>
                         <p class="ab-lead">和序是一套面向企业日常的人力资源管理实训系统，把组织档案、人事申请、考勤打卡、审批流转和消息通知收进同一个工作台，让人事流程不再散落在表格和聊天记录里。</p>
                         <p class="ab-lead">员工在电脑上自助办理各类申请，管理人员在管理端集中审批、跟进进度；从入职建档、日常排班到转正、离职，每一步都留痕可追溯。系统按前后端分离方式搭建，分成员工自助端和管理端两个入口，兼顾日常使用和教学演示。</p>
+                    </div>
+                    <div class="ab-hero-photo">
+                        <img src="/img/team.jpg" alt="团队合影">
+                    </div>
                 </div>
 
                 <!-- 系统做了什么 -->

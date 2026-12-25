@@ -2373,6 +2373,12 @@ body.ai-dragging, body.ai-dragging * { cursor: grabbing !important; user-select:
 .ab-env div b { font-weight: 500; color: #4A4A44; text-align: right; }
 .ab-foot { margin-top: 14px; font-size: 10px; color: #B4B4AE; text-align: center; letter-spacing: .3px; }
 
+/* 简介区：左文右图（方案二） */
+.ab-hero-split { display: flex; gap: 24px; align-items: center; flex-wrap: wrap; }
+.ab-hero-text { flex: 1 1 300px; }
+.ab-hero-photo { flex: 0 1 430px; border-radius: 16px; overflow: hidden; height: 250px; background: #f1f1ec; box-shadow: 0 1px 3px rgba(0,0,0,.06); }
+.ab-hero-photo img { width: 100%; height: 100%; object-fit: cover; object-position: center 20%; display: block; }
+
 /* 侧栏底部的关于入口 */
 .rail-btn-about { margin-top: 10px; }
 
@@ -2384,4 +2390,5 @@ body.ai-dragging, body.ai-dragging * { cursor: grabbing !important; user-select:
   .ab-row { grid-template-columns: 1fr; }
   .ab-grid6 { grid-template-columns: 1fr; }
   .ab-members { grid-template-columns: 1fr; }
+  .ab-hero-photo { flex: 1 1 100%; height: 220px; }
 }
