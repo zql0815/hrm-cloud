@@ -158,7 +158,8 @@ public class AttendanceServiceImpl implements AttendanceService {
                     status = "迟到";
                 }
             }
-            if (clockOut != null && clockOut.isBefore(expectedOut)) {
+            boolean eveningNotDue = com.hrm.client.service.ScheduleSlots.beforeEveningDeadline(date, sched);
+            if (clockOut != null && clockOut.isBefore(expectedOut) && !eveningNotDue) {
                 earlyMin = (int) java.time.Duration.between(clockOut, expectedOut).toMinutes();
                 if (sched.getEarlyTolerance() != null && earlyMin <= sched.getEarlyTolerance()) {
                     earlyMin = 0;

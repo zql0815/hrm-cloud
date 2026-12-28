@@ -327,8 +327,10 @@ public class AttendanceClockLogServiceImpl implements AttendanceClockLogService 
 
         boolean hasValidMorningIn = morningIn != null && !morningIn.isAfter(lunchStart);
         boolean hasValidEveningOut = eveningOut != null && !eveningOut.isBefore(lunchEnd);
+        /* 当天下班打卡窗口还没结束时，缺的第二张 OUT 只是“还没到点”，不能提前判成缺下班卡 */
+        boolean eveningNotDue = ScheduleSlots.beforeEveningDeadline(date, schedule);
 
-        if (!hasValidMorningIn && !hasValidEveningOut) {
+        if (!hasValidMorningIn && !hasValidEveningOut && !eveningNotDue) {
             status = "缺卡";
             remark.append("上下班均未打卡");
         } else {
@@ -346,13 +348,7 @@ public class AttendanceClockLogServiceImpl implements AttendanceClockLogService 
                 }
             }
 
-            if (!hasValidEveningOut) {
-                if (!"正常".equals(status)) {
-                    remark.append("，");
-                }
-                status = "缺卡";
-                remark.append("下班未打卡");
-            } else {
+            if (hasValidEveningOut) {
                 if (actualOut.isBefore(endTime)) {
                     int diff = (int) Duration.between(actualOut, endTime).toMinutes();
                     earlyMinutes = Math.max(0, diff - (schedule.getEarlyTolerance() == null ? 0 : schedule.getEarlyTolerance()));
@@ -366,6 +362,13 @@ public class AttendanceClockLogServiceImpl implements AttendanceClockLogService 
                         }
                     }
                 }
+            } else if (!eveningNotDue) {
+                /* 已过下班窗口仍没打下班卡，才算缺下班卡；窗口未结束则保留上午的状态（如迟到） */
+                if (!"正常".equals(status)) {
+                    remark.append("，");
+                }
+                status = "缺卡";
+                remark.append("下班未打卡");
             }
         }
 

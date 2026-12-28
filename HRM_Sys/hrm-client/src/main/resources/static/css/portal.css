@@ -1798,10 +1798,16 @@ img { max-width: 100%; }
 .cal-foot {
     margin-top: auto;
     display: flex;
-    flex-wrap: wrap;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 3px;
+    min-width: 0;
+}
+.cal-shift-row {
+    display: flex;
     align-items: baseline;
     justify-content: space-between;
-    gap: 4px 6px;
+    gap: 6px;
     min-width: 0;
 }
 .cal-name {
@@ -1813,34 +1819,16 @@ img { max-width: 100%; }
     overflow: hidden;
     text-overflow: ellipsis;
 }
-.cal-cell.cal-leave-day { background: #F6F2FF; }
-.cal-cell.cal-leave-day .cal-num { color: #7A4FD0; font-weight: 600; }
-.cal-name.cal-leave { color: #7A4FD0; font-weight: 600; }
-.cal-cell.is-late,
-.cal-cell.is-early { background: var(--amber-bg); box-shadow: inset 0 0 0 1px #F0DDBE; }
-.cal-cell.is-late .cal-num,
-.cal-cell.is-early .cal-num { color: var(--amber); font-weight: 600; }
-.cal-abn-tag {
-    margin-left: auto;
-    flex: none;
-    font-size: 9.5px;
-    font-weight: 600;
-    color: var(--amber);
-    background: #fff;
-    border-radius: 20px;
-    padding: 1px 7px;
+/* 状态文字统一中性灰：颜色只由卡片底色表达（异常粉/出差紫/节假日黄/调休蓝/未排班灰） */
+.cal-state {
+    margin: 0;
+    font-size: 10px;
+    font-weight: 500;
+    line-height: 1.3;
+    color: #80868E;
     white-space: nowrap;
-}
-.cal-ok-tag {
-    margin-left: auto;
-    flex: none;
-    font-size: 9.5px;
-    font-weight: 600;
-    color: #1B8A46;
-    background: var(--green-bg);
-    border-radius: 20px;
-    padding: 1px 7px;
-    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 .cal-time {
     font-size: 9.5px;
@@ -1860,37 +1848,76 @@ img { max-width: 100%; }
     text-overflow: ellipsis;
     color: #A8ADB4;
 }
+/* ===== 方案二：白底卡片 + 左侧状态条 + 圆点彩字（颜色面积小，异常多也不花） ===== */
 .cal-cell.cal-work { background: #fff; }
 .cal-cell.cal-work .cal-num { color: #191B1F; }
+
+/* 普通休息 */
 .cal-cell.cal-rest { background: #F7F7F3; box-shadow: inset 0 0 0 1px #EFEFEA; }
 .cal-cell.cal-rest .cal-num { color: #B9BDC3; }
 .cal-cell.cal-rest .cal-name { color: #B0B5BB; font-weight: 500; }
-.cal-cell.cal-holiday { background: #FFFBEF; box-shadow: inset 0 0 0 1px #EBD08F; }
-.cal-cell.cal-holiday .cal-num { color: #A87C12; font-weight: 600; }
-.cal-cell.cal-holiday .cal-name,
-.cal-cell.cal-holiday .cal-tag { color: #B08420; font-weight: 600; }
-.cal-cell.cal-adjust { background: #F7FAFF; box-shadow: inset 0 0 0 1px #C9DAF3; }
-.cal-cell.cal-adjust .cal-num { color: #2C64C8; font-weight: 600; }
-.cal-cell.cal-adjust .cal-name,
-.cal-cell.cal-adjust .cal-tag { color: #2C64C8; font-weight: 600; }
-/* 异常/请假卡片背景需压过上面的 .cal-work 白底，提高特异性并后置 */
-.cal-cell.cal-work.cal-leave-day { background: #F6F2FF; }
-.cal-cell.cal-work.cal-leave-day .cal-num { color: #7A4FD0; }
-.cal-cell.cal-work.is-late,
-.cal-cell.cal-work.is-early { background: var(--amber-bg); box-shadow: inset 0 0 0 1px #F0DDBE; }
-.cal-cell.cal-work.is-late .cal-num,
-.cal-cell.cal-work.is-early .cal-num { color: var(--amber); }
+.cal-cell.cal-rest .cal-state { color: #B0B5BB; }
+
+/* 法定节假日：暖黄浅底 */
+.cal-cell.cal-holiday { background: #FFFBEF; box-shadow: inset 0 0 0 1px #F0E2B8; }
+.cal-cell.cal-holiday .cal-num { color: #191B1F; font-weight: 600; }
+.cal-cell.cal-holiday .cal-state { color: #B08420; font-weight: 600; }
+
+/* 调休上班：淡蓝浅底 */
+.cal-cell.cal-adjust { background: #F7FAFF; box-shadow: inset 0 0 0 1px #D6E2F5; }
+.cal-cell.cal-adjust .cal-num { color: #191B1F; font-weight: 600; }
+.cal-cell.cal-adjust .cal-state { color: #2C64C8; font-weight: 600; }
+
+/* 工作日未排班：中性浅灰 */
+.cal-cell.cal-work.cal-unscheduled-day { background: #FAFAF7; box-shadow: inset 0 0 0 1px #ECECE4; }
+.cal-cell.cal-work.cal-unscheduled-day .cal-num { color: #3A3D42; }
+.cal-cell.cal-work.cal-unscheduled-day .cal-state { color: #9AA0A6; }
+
+/* 公司活动（冬游/年会/团建）：开心暖橙 */
+.cal-cell.cal-event { background: #FFF6EC; box-shadow: inset 0 0 0 1px #FBE0C2; }
+.cal-cell.cal-event .cal-num { color: #191B1F; font-weight: 600; }
+.cal-cell.cal-event .cal-state { color: #DE7A16; font-weight: 600; }
+
+/* 左侧 3px 状态条：异常粉 / 出差紫 / 活动橙 */
+.cal-grid .cal-cell.is-bad::before,
+.cal-grid .cal-cell.cal-trip-day::before,
+.cal-grid .cal-cell.cal-event::before {
+    content: ""; position: absolute; left: 0; top: 9px; bottom: 9px; width: 3px;
+    border-radius: 0 3px 3px 0; pointer-events: none;
+}
+.cal-grid .cal-cell.is-bad::before { background: #E58095; }
+.cal-grid .cal-cell.cal-trip-day::before { background: #A78BFA; }
+.cal-grid .cal-cell.cal-event::before { background: #F6A623; }
+
+/* 悬停时给一点点对应色调 */
+.cal-grid .cal-cell.cal-work.is-bad:hover { background: #FFF6F8; }
+.cal-grid .cal-cell.cal-work.cal-trip-day:hover { background: #FAF7FF; }
+
+/* 状态文字配色 + 圆点（异常/出差/正常/活动） */
+.cal-cell.is-bad .cal-state { color: #C4455C; font-weight: 600; }
+.cal-cell.cal-trip-day .cal-state { color: #7A4FD0; font-weight: 600; }
+.cal-cell.cal-ok-day .cal-state { color: #2E9E5B; font-weight: 600; }
+.cal-cell.cal-event .cal-state { color: #DE7A16; font-weight: 600; }
+.cal-cell.is-bad .cal-state::before,
+.cal-cell.cal-trip-day .cal-state::before,
+.cal-cell.cal-ok-day .cal-state::before,
+.cal-cell.cal-event .cal-state::before {
+    content: ""; display: inline-block; width: 5px; height: 5px; border-radius: 50%;
+    background: currentColor; margin-right: 6px; vertical-align: middle;
+}
+
 .cal-cell.cal-empty {
     background: transparent;
     cursor: default;
     box-shadow: none;
 }
 .cal-cell.cal-empty:hover { background: transparent; box-shadow: none; transform: none; }
-/* 上/下个月的占位格：只留一个浅浅的数字，不画卡片 */
+/* 上/下个月占位格：只留浅数字，不画卡片 */
 .cal-cell.is-out { background: transparent; box-shadow: none; cursor: default; }
 .cal-cell.is-out:hover { background: transparent; transform: none; }
 .cal-cell.is-out .cal-num { color: #DADCE0; font-weight: 500; font-size: 20px; }
-.cal-cell.is-today { box-shadow: inset 0 0 0 1.5px #1F2328; }
+/* 今天：黑色描边（提权，避免被状态规则盖住） */
+.cal-grid .cal-cell.is-today { box-shadow: inset 0 0 0 1.5px #1F2328 !important; }
 .cal-cell.is-today .cal-num { color: #0E1013; font-weight: 700; }
 
 .cal-legend {
@@ -1914,6 +1941,10 @@ img { max-width: 100%; }
 .cal-dot.cal-rest { background: #F7F6F3; border: 1px solid #E4E3DF; }
 .cal-dot.cal-holiday { background: #FFFBEF; border: 1.5px solid #EBD08F; }
 .cal-dot.cal-adjust { background: #F7FAFF; border: 1.5px solid #C9DAF3; }
+.cal-dot.cal-none { background: #F0F0EB; border: 1.5px dashed #C6C6BD; }
+.cal-dot.cal-lg-bad { background: #E58095; }
+.cal-dot.cal-lg-trip { background: #A78BFA; }
+.cal-dot.cal-lg-event { background: #F6A623; }
 .cal-count {
     margin-left: auto;
     color: var(--ink-2);
