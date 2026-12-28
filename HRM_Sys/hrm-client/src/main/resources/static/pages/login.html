@@ -206,10 +206,12 @@
                 const isAdminSide = (roleKey) => (roleKey || '').split(',').map(r => r.trim().toLowerCase())
                     .some(r => ['admin', 'hr', 'leader'].includes(r));
 
-                // 1) 先尝试管理端登录，成功且为管理角色则凭票据进入管理后台
-                axios.post(HRM.adminBase + '/system/user/login', payload).then(res => {
-                    const data = res.data;
-                    if (String(data.code) === '200' && data.data && isAdminSide(data.data.roleKey)) {
+                // 1) 管理端与员工端登录请求并行发出（省一次跨洋串行等待），回来后再按角色路由
+                const pAdmin = axios.post(HRM.adminBase + '/system/user/login', payload).catch(() => null);
+                const pEmp = axios.post('/auth/login', payload).catch(() => null);
+                Promise.all([pAdmin, pEmp]).then(([ra, re]) => {
+                    const data = ra && ra.data;
+                    if (data && String(data.code) === '200' && data.data && isAdminSide(data.data.roleKey)) {
                         const vo = data.data;
                         if (form.remember) {
                             saveCred(payload.username, payload.password);
@@ -218,44 +220,44 @@
                         }
                         // 地址栏只带一次性票据，不带登录 token
                         msg.value = { type: 'ok', text: '登录成功，即将进入管理后台…' };
+                        loading.value = false;
                         setTimeout(() => {
                             location.href = HRM.adminBase + '/index.html?ticket=' + encodeURIComponent(vo.ticket || '');
                         }, 800);
                         return;
                     }
-                    // 2) 不是管理角色，再走员工端登录
-                    return loginEmployee(payload);
-                }).catch(() => loginEmployee(payload));
+                    // 2) 不是管理角色，采用员工端登录结果
+                    return applyEmployee(re);
+                });
 
-                function loginEmployee(body) {
-                    return axios.post('/auth/login', body).then(res => {
-                        const data = res.data;
-                        if (String(data.code) !== '200') {
-                            autoLogging.value = false;
-                            fail(data.message || '登录失败');
-                            return;
-                        }
-
-                        const vo = data.data;
-                        sessionStorage.setItem(API.TOKEN_KEY, vo.token);
-                        sessionStorage.setItem('username', vo.username || '');
-                        sessionStorage.setItem('roleKey', vo.roleKey || '');
-                        if (vo.userId) sessionStorage.setItem('userId', String(vo.userId));
-
-                        if (form.remember) {
-                            saveCred(body.username, body.password);
-                        } else {
-                            clearCred();
-                        }
-
-                        msg.value = { type: 'ok', text: '登录成功，即将进入员工门户…' };
-                        setTimeout(() => { location.href = '/index.html'; }, 800);
-                    }).catch(() => {
+                function applyEmployee(res) {
+                    if (!res) {
                         autoLogging.value = false;
-                        fail('请求失败，请检查后台服务是否启动');
-                    }).finally(() => {
                         loading.value = false;
-                    });
+                        return fail('请求失败，请检查后台服务是否启动');
+                    }
+                    const data = res.data;
+                    if (String(data.code) !== '200') {
+                        autoLogging.value = false;
+                        loading.value = false;
+                        return fail(data.message || '登录失败');
+                    }
+
+                    const vo = data.data;
+                    sessionStorage.setItem(API.TOKEN_KEY, vo.token);
+                    sessionStorage.setItem('username', vo.username || '');
+                    sessionStorage.setItem('roleKey', vo.roleKey || '');
+                    if (vo.userId) sessionStorage.setItem('userId', String(vo.userId));
+
+                    if (form.remember) {
+                        saveCred(payload.username, payload.password);
+                    } else {
+                        clearCred();
+                    }
+
+                    msg.value = { type: 'ok', text: '登录成功，即将进入员工门户…' };
+                    loading.value = false;
+                    setTimeout(() => { location.href = '/index.html'; }, 800);
                 }
             };
 
