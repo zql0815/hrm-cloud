@@ -3010,11 +3010,10 @@ if (!ghost || !cv) { done(); return; }
                         var late = num(a.lateMinutes);
                         var early = num(a.earlyMinutes);
                         var tone = 'gray', text = '无记录';
-                        if (hours > 0) {
-                            if (late > 0) { tone = 'amber'; text = '迟到'; }
-                            else if (early > 0) { tone = 'amber'; text = '早退'; }
-                            else { tone = 'green'; text = '正常'; }
-                        }
+                        /* 迟到/早退优先看分数字段：当天缺下班卡工时可能是 0，但仍迟到/早退 */
+                        if (late > 0) { tone = 'amber'; text = '迟到'; }
+                        else if (early > 0) { tone = 'amber'; text = '早退'; }
+                        else if (hours > 0) { tone = 'green'; text = '正常'; }
                         return {
                             date: d ? (md(d) + ' 周' + ['日', '一', '二', '三', '四', '五', '六'][d.getDay()]) : '—',
                             day: d ? d.getDate() : null,
