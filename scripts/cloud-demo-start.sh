@@ -45,3 +45,7 @@ curl -s -m 10 -o /dev/null -w 'admin_local=%{http_code}\n' http://127.0.0.1:2808
 curl -s -m 15 -o /dev/null -w 'client_public=%{http_code}\n' "$CB/pages/login.html"
 curl -s -m 15 -o /dev/null -w 'admin_public=%{http_code}\n' "$AB/pages/login.html"
 cat /tmp/hrm-urls.txt
+# 4) 保活心跳（防 TiDB 免费档空闲休眠，登录首请求不再等唤醒）
+if ! pgrep -f "^bash $ROOT/scripts/keepalive.sh" > /dev/null; then
+  setsid nohup bash "$ROOT/scripts/keepalive.sh" > "$ROOT/run/keepalive.log" 2>&1 < /dev/null &
+fi
