@@ -35,6 +35,9 @@ window.HRM.adminPort = 443;
 window.HRM.clientPort = 443;
 EOF
 cp "$ROOT/run/client/public/js/sitecfg.js" "$ROOT/run/admin/public/js/sitecfg.js"
+for d in client admin; do
+  printf '%s' '<!DOCTYPE html><html><head><meta charset="utf-8"><meta http-equiv="refresh" content="0;url=/pages/login.html"><title>HRM</title></head><body><script>location.replace("/pages/login.html")</script></body></html>' > "$ROOT/run/$d/public/index.html"
+done
 printf 'CLIENT_URL=%s\nADMIN_URL=%s\n' "$CB" "$AB" > /tmp/hrm-urls.txt
 sleep 30
 curl -s -m 10 -o /dev/null -w 'client_local=%{http_code}\n' http://127.0.0.1:28080/pages/login.html
