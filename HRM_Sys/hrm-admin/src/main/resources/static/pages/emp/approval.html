@@ -993,6 +993,12 @@
 
             const rowsOf = (type) => {
                 let list = _scopeListForNormalUser(data[type] || []);
+                // 未审批（待审批）的全部置顶；其余保持后端默认倒序（create_time DESC）
+                list = list.slice().sort((a, b) => {
+                    const pa = statusOf(a.auditStatus).key === 'pending' ? 0 : 1;
+                    const pb = statusOf(b.auditStatus).key === 'pending' ? 0 : 1;
+                    return pa - pb;
+                });
                 if (statusFilter.value) {
                     list = list.filter(r => statusOf(r.auditStatus).key === statusFilter.value);
                 }
