@@ -30,7 +30,7 @@ public class AuthenFilter implements jakarta.servlet.Filter {
     private final String[] whiteList = {
             "/system/user/login",
             "/system/user/ticket",
-            ".html", ".js", ".css",
+            "/", ".html", ".js", ".css",
             ".jpg", ".jpeg", ".png", ".gif", ".bmp", ".ico", ".svg"
     };
 
