@@ -1369,7 +1369,7 @@
                     if (picked.getTime() < today.getTime()) {
                         var newVal = now.getFullYear() + '-' + pad(now.getMonth() + 1) + '-' + pad(now.getDate()) + 'T' + pad(now.getHours()) + ':' + pad(now.getMinutes());
                         this.form.startTime = newVal;
-                        this.$notify({ type: 'warning', message: '加班日期不能早于今天，已自动调整' });
+                        this.toast('加班日期不能早于今天，已自动调整', 'warn');
                         return;
                     }
                     var pDow = picked.getDay();
@@ -1379,7 +1379,7 @@
                         else if (pDow === 6) fixDay.setDate(picked.getDate() + 2);
                         var fixVal = fixDay.getFullYear() + '-' + pad(fixDay.getMonth() + 1) + '-' + pad(fixDay.getDate()) + 'T18:00';
                         this.form.startTime = fixVal;
-                        this.$notify({ type: 'warning', message: '仅周二至周五可加班，已自动调整日期' });
+                        this.toast('仅周二至周五可加班，已自动调整日期', 'warn');
                         return;
                     }
                 }
@@ -1851,6 +1851,7 @@ if (!ghost || !cv) { done(); return; }
             /* ---------- 路由 ---------- */
             go: function (page) {
                 this.page = page;
+                this.msgDrawer = false;
                 try { location.hash = '#/' + page; } catch (e) { /* ignore */ }
                 if (page === 'apply') this.refreshActiveTab();
                 if (page === 'calendar') this.loadCalendar();

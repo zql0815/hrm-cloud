@@ -1064,6 +1064,7 @@ img { max-width: 100%; }
 }
 .toast.err { background: #C63C51; }
 .toast.ok { background: #1F9E52; }
+.toast.warn { background: #D9820F; }
 @keyframes toastIn {
     from { opacity: 0; transform: translateY(-8px) scale(.96); }
     to { opacity: 1; transform: none; }
