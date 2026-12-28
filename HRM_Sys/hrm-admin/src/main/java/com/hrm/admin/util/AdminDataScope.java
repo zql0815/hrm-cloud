@@ -49,47 +49,44 @@ public class AdminDataScope {
         return null;
     }
 
-    public boolean isAdminOrHr(Long userId) {
-        if (userId == null) return false;
-        List<Long> roleIds = userRoleMapper.selectRoleIdsByUserId(userId);
-        if (roleIds == null || roleIds.isEmpty()) return false;
-        for (Long roleId : roleIds) {
-            SysRole role = roleMapper.selectById(roleId);
-            if (role != null && role.getRoleKey() != null) {
-                String k = role.getRoleKey().toLowerCase();
-                if (GlobalConstant.ROLE_KEY_ADMIN.equalsIgnoreCase(k)
-                        || GlobalConstant.ROLE_KEY_HR.equalsIgnoreCase(k)) {
-                    return true;
-                }
+    /** 一次联表查询拿到用户的全部 role_key（小写），替代原先 roleIds + 逐条 roleById 的多次查询 */
+    private Set<String> roleKeysOf(Long userId) {
+        Set<String> keys = new HashSet<>();
+        if (userId == null) return keys;
+        List<String> list = userRoleMapper.selectRoleKeysByUserId(userId);
+        if (list != null) {
+            for (String k : list) {
+                if (k != null) keys.add(k.trim().toLowerCase());
             }
         }
-        return false;
+        return keys;
+    }
+
+    private boolean hasAdminOrHr(Set<String> roleKeys) {
+        return roleKeys.contains(GlobalConstant.ROLE_KEY_ADMIN.toLowerCase())
+                || roleKeys.contains(GlobalConstant.ROLE_KEY_HR.toLowerCase());
+    }
+
+    public boolean isAdminOrHr(Long userId) {
+        return hasAdminOrHr(roleKeysOf(userId));
     }
 
     public boolean isLeader(Long userId) {
-        if (userId == null) return false;
-        List<Long> roleIds = userRoleMapper.selectRoleIdsByUserId(userId);
-        if (roleIds == null || roleIds.isEmpty()) return false;
-        for (Long roleId : roleIds) {
-            SysRole role = roleMapper.selectById(roleId);
-            if (role != null && GlobalConstant.ROLE_KEY_LEADER.equalsIgnoreCase(role.getRoleKey())) {
-                return true;
-            }
-        }
-        return false;
+        return roleKeysOf(userId).contains(GlobalConstant.ROLE_KEY_LEADER.toLowerCase());
     }
 
     public <T> List<T> filter(String token, List<T> all, Function<T, Long> extractUserId) {
         Long currentUserId = currentUserId(token);
         if (currentUserId == null) return new ArrayList<>();
 
-        if (isAdminOrHr(currentUserId)) {
+        Set<String> roleKeys = roleKeysOf(currentUserId);
+        if (hasAdminOrHr(roleKeys)) {
             return new ArrayList<>(all);
         }
 
         Set<Long> allowedUserIds;
 
-        if (isLeader(currentUserId)) {
+        if (roleKeys.contains(GlobalConstant.ROLE_KEY_LEADER.toLowerCase())) {
             allowedUserIds = collectDeptUserIds(currentUserId);
         } else {
             allowedUserIds = new HashSet<>();
@@ -112,13 +109,14 @@ public class AdminDataScope {
         Long currentUserId = currentUserId(token);
         if (currentUserId == null) return new ArrayList<>();
 
-        boolean isAdminOrHr = isAdminOrHr(currentUserId);
+        Set<String> roleKeys = roleKeysOf(currentUserId);
+        boolean isAdminOrHr = hasAdminOrHr(roleKeys);
 
         // 非管理员/人事：已办结记录按部门数据范围过滤；待审批记录只要当前审批人是自己就可见，
         // 与 pendingCount（按 current_auditor_id 统计待办角标）保持同一口径，避免「角标有数但列表看不到」。
         Set<Long> allowedUserIds = null;
         if (!isAdminOrHr) {
-            if (isLeader(currentUserId)) {
+            if (roleKeys.contains(GlobalConstant.ROLE_KEY_LEADER.toLowerCase())) {
                 allowedUserIds = collectDeptUserIds(currentUserId);
             } else {
                 allowedUserIds = new HashSet<>();
@@ -168,21 +166,30 @@ public class AdminDataScope {
 
     private Set<Long> collectDeptUserIds(Long leaderUserId) {
         Set<Long> userIds = new HashSet<>();
-        SysUser leader = userMapper.selectById(leaderUserId.intValue());
-        if (leader == null || leader.getDeptId() == null) {
+        // 一次查全部用户的 id+部门（不含头像等大字段），替代 leader selectById + 逐部门 selectList
+        List<SysUser> allUsers = userMapper.selectIdAndDeptId();
+        Long leaderDeptId = null;
+        if (allUsers != null) {
+            for (SysUser u : allUsers) {
+                if (u.getId() != null && u.getId().longValue() == leaderUserId.longValue()) {
+                    leaderDeptId = u.getDeptId();
+                    break;
+                }
+            }
+        }
+        if (leaderDeptId == null) {
             userIds.add(leaderUserId);
             return userIds;
         }
 
         Set<Long> deptIds = new HashSet<>();
-        deptIds.add(leader.getDeptId());
-        collectSubDeptIds(leader.getDeptId(), deptIds);
+        deptIds.add(leaderDeptId);
+        collectSubDeptIds(leaderDeptId, deptIds);
 
-        for (Long deptId : deptIds) {
-            List<SysUser> deptUsers = userMapper.selectList(null, null, null, null, null, deptId, null, null, null, null);
-            if (deptUsers != null) {
-                for (SysUser u : deptUsers) {
-                    if (u.getId() != null) userIds.add(u.getId().longValue());
+        if (allUsers != null) {
+            for (SysUser u : allUsers) {
+                if (u.getId() != null && u.getDeptId() != null && deptIds.contains(u.getDeptId())) {
+                    userIds.add(u.getId().longValue());
                 }
             }
         }
@@ -194,11 +201,18 @@ public class AdminDataScope {
     }
 
     private void collectSubDeptIds(Long parentId, Set<Long> result) {
-        List<SysDept> subs = deptMapper.selectByParentId(parentId);
-        if (subs == null) return;
-        for (SysDept sub : subs) {
-            if (sub.getId() != null && result.add(sub.getId())) {
-                collectSubDeptIds(sub.getId(), result);
+        // 一次查出全部部门（部门数量很少），内存 BFS 收集子孙部门，替代逐层递归查库
+        List<SysDept> allDepts = deptMapper.selectAll();
+        if (allDepts == null || allDepts.isEmpty()) return;
+        java.util.ArrayDeque<Long> queue = new java.util.ArrayDeque<>();
+        queue.add(parentId);
+        while (!queue.isEmpty()) {
+            Long cur = queue.poll();
+            for (SysDept d : allDepts) {
+                if (d.getParentId() != null && d.getParentId().equals(cur)
+                        && d.getId() != null && result.add(d.getId())) {
+                    queue.add(d.getId());
+                }
             }
         }
     }

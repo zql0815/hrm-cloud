@@ -228,38 +228,23 @@
             };
 
             const load = async () => {
-                try {
-                    const { data } = await axiosInstance.get('/system/user/list', { params: { pageNum: 1, pageSize: 500 } });
-                    if (data.code === '200') users.value = data.data.list || [];
-                } catch (e) { users.value = []; }
-
-                try {
-                    const { data } = await axiosInstance.get('/system/dept/list');
-                    if (data.code === '200') depts.value = data.data || [];
-                } catch (e) { depts.value = []; }
-
-                try {
-                    const { data } = await axiosInstance.get('/admin/overtime/list');
-                    if (data.code === '200' && Array.isArray(data.data)) overtime.value = data.data;
-                } catch (e) { overtime.value = []; }
-
-                try {
-                    const { data } = await axiosInstance.get('/admin/trip/list');
-                    if (data.code === '200' && Array.isArray(data.data)) trips.value = data.data;
-                    else trips.value = null;
-                } catch (e) { trips.value = null; }
-
-                try {
-                    const { data } = await axiosInstance.get('/admin/leave/list');
-                    if (data.code === '200' && Array.isArray(data.data)) leave.value = data.data;
-                    else leave.value = null;
-                } catch (e) { leave.value = null; }
-
-                try {
-                    const { data } = await axiosInstance.get('/admin/clock/list');
-                    if (data.code === '200' && Array.isArray(data.data)) clock.value = data.data;
-                    else clock.value = null;
-                } catch (e) { clock.value = null; }
+                // 首页 6 个接口并行请求，避免串行等待（公网单次约 1s，串行要 6~8s）
+                const safeGet = (url, cfg) => axiosInstance.get(url, cfg).then(r => r.data).catch(() => null);
+                const [uRes, dRes, oRes, tRes, lRes, cRes] = await Promise.all([
+                    safeGet('/system/user/list', { params: { pageNum: 1, pageSize: 500 } }),
+                    safeGet('/system/dept/list'),
+                    safeGet('/admin/overtime/list'),
+                    safeGet('/admin/trip/list'),
+                    safeGet('/admin/leave/list'),
+                    safeGet('/admin/clock/list')
+                ]);
+                users.value = (uRes && uRes.code === '200') ? (uRes.data.list || []) : [];
+                depts.value = (dRes && dRes.code === '200') ? (dRes.data || []) : [];
+                if (oRes && oRes.code === '200' && Array.isArray(oRes.data)) overtime.value = oRes.data;
+                else overtime.value = [];
+                trips.value = (tRes && tRes.code === '200' && Array.isArray(tRes.data)) ? tRes.data : null;
+                leave.value = (lRes && lRes.code === '200' && Array.isArray(lRes.data)) ? lRes.data : null;
+                clock.value = (cRes && cRes.code === '200' && Array.isArray(cRes.data)) ? cRes.data : null;
             };
 
             onMounted(load);

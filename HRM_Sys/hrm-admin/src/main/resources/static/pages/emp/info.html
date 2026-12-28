@@ -554,8 +554,7 @@
             };
 
             onMounted(async () => {
-                await loadDeptTree();
-                await loadAllPosts();
+                await Promise.all([loadDeptTree(), loadAllPosts()]);
                 loadList();
             });
 

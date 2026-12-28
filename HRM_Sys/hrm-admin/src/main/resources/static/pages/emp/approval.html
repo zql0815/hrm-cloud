@@ -176,7 +176,7 @@
                 <span class="muted" style="margin-left:auto;font-size:12px">共 {{ rowsOf('leave').length }} 条</span>
             </div>
             <div class="table-wrap">
-            <el-table :data="rowsOf('leave')" v-loading="loading.leave" border stripe>
+            <el-table :data="pagedRowsOf('leave')" v-loading="loading.leave" border stripe>
                 <el-table-column prop="title" label="申请标题" min-width="180">
                     <template #default="{ row }">{{ row.title || '请假申请' }}</template>
                 </el-table-column>
@@ -215,6 +215,15 @@
                 </el-table-column>
             </el-table>
             </div>
+                    <div class="pager-row" style="display:flex;justify-content:flex-end;margin-top:12px">
+                <el-pagination
+                    v-model:current-page="pageNum.leave"
+                    v-model:page-size="pageSize.leave"
+                    :page-sizes="[10, 20, 50]"
+                    :total="rowsOf('leave').length"
+                    layout="total, sizes, prev, pager, next"
+                    background small />
+            </div>
         </el-tab-pane>
 
         <el-tab-pane label="加班申请" name="overtime">
@@ -229,7 +238,7 @@
                 <span class="muted" style="margin-left:auto;font-size:12px">共 {{ rowsOf('overtime').length }} 条</span>
             </div>
             <div class="table-wrap">
-            <el-table :data="rowsOf('overtime')" v-loading="loading.overtime" border stripe>
+            <el-table :data="pagedRowsOf('overtime')" v-loading="loading.overtime" border stripe>
                 <el-table-column prop="title" label="申请标题" min-width="180">
                     <template #default="{ row }">{{ row.title || '加班申请' }}</template>
                 </el-table-column>
@@ -263,6 +272,15 @@
                 </el-table-column>
             </el-table>
             </div>
+                    <div class="pager-row" style="display:flex;justify-content:flex-end;margin-top:12px">
+                <el-pagination
+                    v-model:current-page="pageNum.overtime"
+                    v-model:page-size="pageSize.overtime"
+                    :page-sizes="[10, 20, 50]"
+                    :total="rowsOf('overtime').length"
+                    layout="total, sizes, prev, pager, next"
+                    background small />
+            </div>
         </el-tab-pane>
 
         <el-tab-pane label="出差申请" name="trip">
@@ -277,7 +295,7 @@
                 <span class="muted" style="margin-left:auto;font-size:12px">共 {{ rowsOf('trip').length }} 条</span>
             </div>
             <div class="table-wrap">
-            <el-table :data="rowsOf('trip')" v-loading="loading.trip" border stripe>
+            <el-table :data="pagedRowsOf('trip')" v-loading="loading.trip" border stripe>
                 <el-table-column prop="title" label="申请标题" min-width="180">
                     <template #default="{ row }">{{ row.title || '出差申请' }}</template>
                 </el-table-column>
@@ -305,6 +323,15 @@
                 </el-table-column>
             </el-table>
             </div>
+                    <div class="pager-row" style="display:flex;justify-content:flex-end;margin-top:12px">
+                <el-pagination
+                    v-model:current-page="pageNum.trip"
+                    v-model:page-size="pageSize.trip"
+                    :page-sizes="[10, 20, 50]"
+                    :total="rowsOf('trip').length"
+                    layout="total, sizes, prev, pager, next"
+                    background small />
+            </div>
         </el-tab-pane>
 
         <el-tab-pane label="出差报销" name="tripReimburse">
@@ -319,7 +346,7 @@
                 <span class="muted" style="margin-left:auto;font-size:12px">共 {{ rowsOf('tripReimburse').length }} 条</span>
             </div>
             <div class="table-wrap">
-            <el-table :data="rowsOf('tripReimburse')" v-loading="loading.tripReimburse" border stripe>
+            <el-table :data="pagedRowsOf('tripReimburse')" v-loading="loading.tripReimburse" border stripe>
                 <el-table-column label="申请人" width="110">
                     <template #default="{ row }">{{ nameOf(row.userId) }}</template>
                 </el-table-column>
@@ -359,6 +386,15 @@
                 </el-table-column>
             </el-table>
             </div>
+                    <div class="pager-row" style="display:flex;justify-content:flex-end;margin-top:12px">
+                <el-pagination
+                    v-model:current-page="pageNum.tripReimburse"
+                    v-model:page-size="pageSize.tripReimburse"
+                    :page-sizes="[10, 20, 50]"
+                    :total="rowsOf('tripReimburse').length"
+                    layout="total, sizes, prev, pager, next"
+                    background small />
+            </div>
         </el-tab-pane>
 
         <el-tab-pane label="补卡申请" name="clock">
@@ -373,7 +409,7 @@
                 <span class="muted" style="margin-left:auto;font-size:12px">共 {{ rowsOf('clock').length }} 条</span>
             </div>
             <div class="table-wrap">
-            <el-table :data="rowsOf('clock')" v-loading="loading.clock" border stripe>
+            <el-table :data="pagedRowsOf('clock')" v-loading="loading.clock" border stripe>
                 <el-table-column prop="title" label="申请标题" min-width="180">
                     <template #default="{ row }">{{ row.title || '补卡申请' }}</template>
                 </el-table-column>
@@ -406,6 +442,15 @@
                 </el-table-column>
             </el-table>
             </div>
+                    <div class="pager-row" style="display:flex;justify-content:flex-end;margin-top:12px">
+                <el-pagination
+                    v-model:current-page="pageNum.clock"
+                    v-model:page-size="pageSize.clock"
+                    :page-sizes="[10, 20, 50]"
+                    :total="rowsOf('clock').length"
+                    layout="total, sizes, prev, pager, next"
+                    background small />
+            </div>
         </el-tab-pane>
 
         <el-tab-pane label="转正申请" name="regular">
@@ -420,7 +465,7 @@
                 <span class="muted" style="margin-left:auto;font-size:12px">共 {{ rowsOf('regular').length }} 条</span>
             </div>
             <div class="table-wrap">
-            <el-table :data="rowsOf('regular')" v-loading="loading.regular" border stripe>
+            <el-table :data="pagedRowsOf('regular')" v-loading="loading.regular" border stripe>
                 <el-table-column prop="title" label="申请标题" min-width="180">
                     <template #default="{ row }">{{ row.title || '转正申请' }}</template>
                 </el-table-column>
@@ -448,6 +493,15 @@
                 </el-table-column>
             </el-table>
             </div>
+                    <div class="pager-row" style="display:flex;justify-content:flex-end;margin-top:12px">
+                <el-pagination
+                    v-model:current-page="pageNum.regular"
+                    v-model:page-size="pageSize.regular"
+                    :page-sizes="[10, 20, 50]"
+                    :total="rowsOf('regular').length"
+                    layout="total, sizes, prev, pager, next"
+                    background small />
+            </div>
         </el-tab-pane>
 
         <el-tab-pane label="离职申请" name="resign">
@@ -462,7 +516,7 @@
                 <span class="muted" style="margin-left:auto;font-size:12px">共 {{ rowsOf('resign').length }} 条</span>
             </div>
             <div class="table-wrap">
-            <el-table :data="rowsOf('resign')" v-loading="loading.resign" border stripe>
+            <el-table :data="pagedRowsOf('resign')" v-loading="loading.resign" border stripe>
                 <el-table-column prop="title" label="申请标题" min-width="180">
                     <template #default="{ row }">{{ row.title || '离职申请' }}</template>
                 </el-table-column>
@@ -494,6 +548,15 @@
                     </template>
                 </el-table-column>
             </el-table>
+            </div>
+                    <div class="pager-row" style="display:flex;justify-content:flex-end;margin-top:12px">
+                <el-pagination
+                    v-model:current-page="pageNum.resign"
+                    v-model:page-size="pageSize.resign"
+                    :page-sizes="[10, 20, 50]"
+                    :total="rowsOf('resign').length"
+                    layout="total, sizes, prev, pager, next"
+                    background small />
             </div>
         </el-tab-pane>
 
@@ -805,7 +868,7 @@
 <script src="/vendor/element-plus-zh-cn.js"></script>
 <script src="/vendor/axios.min.js"></script>
 <script>
-    const { createApp, ref, reactive, computed, onMounted } = Vue;
+    const { createApp, ref, reactive, computed, onMounted, watch } = Vue;
 
     function decodeJwtPayload(token) {
         if (!token) return null;
@@ -850,6 +913,8 @@
             const activeTab = ref(_defaultTab);
             const statusFilter = ref('');
             const keyword = ref('');
+            const pageNum = reactive({ overtime: 1, trip: 1, tripReimburse: 1, clock: 1, leave: 1, regular: 1, resign: 1 });
+            const pageSize = reactive({ overtime: 10, trip: 10, tripReimburse: 10, clock: 10, leave: 10, regular: 10, resign: 10 });
             const loading = reactive({ overtime: false, trip: false, tripReimburse: false, clock: false, leave: false, regular: false, resign: false });
             const data = reactive({ overtime: [], trip: [], tripReimburse: [], clock: [], leave: [], regular: [], resign: [] });
             const userMap = ref({});
@@ -1011,6 +1076,19 @@
                 }
                 return list;
             };
+
+            // 前端分页：每个标签页独立页码/每页条数，切换筛选或关键词时回到第 1 页
+            const pagedRowsOf = (type) => {
+                const all = rowsOf(type);
+                const size = pageSize[type] || 10;
+                const maxPage = Math.max(1, Math.ceil(all.length / size));
+                const p = Math.min(Math.max(1, pageNum[type] || 1), maxPage);
+                return all.slice((p - 1) * size, p * size);
+            };
+
+            watch(activeTab, (t) => { if (pageNum[t] != null) pageNum[t] = 1; });
+            watch(statusFilter, () => { const t = activeTab.value; if (pageNum[t] != null) pageNum[t] = 1; });
+            watch(keyword, () => { const t = activeTab.value; if (pageNum[t] != null) pageNum[t] = 1; });
 
             const counts = computed(() => {
                 const all = _scopeListForNormalUser([...data.overtime, ...data.trip, ...data.tripReimburse, ...data.clock, ...data.leave, ...data.regular, ...data.resign]);
@@ -1312,7 +1390,7 @@
             });
 
             return {
-                activeTab, statusFilter, keyword, loading, data,
+                activeTab, statusFilter, keyword, loading, data, pageNum, pageSize, pagedRowsOf,
                 detailVisible, detailTitle, detailRow, detailType, detailRecords,
                 detailIsPending, isCurrentUserAuditor,
                 auditVisible, auditRemark, auditLoading, auditActionLabel,

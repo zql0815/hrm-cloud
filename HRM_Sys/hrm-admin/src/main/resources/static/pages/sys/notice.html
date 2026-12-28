@@ -35,7 +35,7 @@
         </div>
 
         <div class="table-wrap">
-            <el-table :data="tableData" style="width: 100%" v-loading="loading">
+            <el-table :data="pagedData" style="width: 100%" v-loading="loading">
                 <el-table-column prop="title" label="标题" min-width="200">
                     <template #default="{ row }">
                         <span class="notice-title-cell">{{ row.title }}</span>
@@ -87,6 +87,15 @@
                     </template>
                 </el-table-column>
             </el-table>
+            <div style="display:flex;justify-content:flex-end;margin-top:12px">
+                <el-pagination
+                    v-model:current-page="pageNum"
+                    v-model:page-size="pageSize"
+                    :page-sizes="[10, 20, 50]"
+                    :total="tableData.length"
+                    layout="total, sizes, prev, pager, next"
+                    background small />
+            </div>
         </div>
     </div>
 
@@ -127,12 +136,21 @@
 <script src="/vendor/element-plus-zh-cn.js"></script>
 <script src="/vendor/axios.min.js"></script>
 <script>
-    const { createApp, ref, reactive, onMounted } = Vue;
+    const { createApp, ref, reactive, computed, onMounted } = Vue;
 
     createApp({
         setup() {
             const loading = ref(false);
             const tableData = ref([]);
+            const pageNum = ref(1);
+            const pageSize = ref(10);
+            const pagedData = computed(() => {
+                const all = tableData.value || [];
+                const size = pageSize.value || 10;
+                const maxPage = Math.max(1, Math.ceil(all.length / size));
+                const p = Math.min(Math.max(1, pageNum.value || 1), maxPage);
+                return all.slice((p - 1) * size, p * size);
+            });
 
             const dialogVisible = ref(false);
             const submitLoading = ref(false);
@@ -286,7 +304,7 @@
             onMounted(() => { loadList(); });
 
             return {
-                loading, tableData, dialogVisible, dialogTitle, submitLoading,
+                loading, tableData, pageNum, pageSize, pagedData, dialogVisible, dialogTitle, submitLoading,
                 formRef, form, formRules, formatTime,
                 openAdd, openEdit, handleSubmit,
                 handlePublish, handleOffline, handleDelete

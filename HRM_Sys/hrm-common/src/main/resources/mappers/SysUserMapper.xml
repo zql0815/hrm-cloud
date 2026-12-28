@@ -246,4 +246,8 @@
         SELECT id FROM sys_user WHERE is_deleted = 0
     </select>
 
+    <select id="selectIdAndDeptId" resultType="com.hrm.common.entity.SysUser">
+        SELECT id AS id, dept_id AS deptId FROM sys_user WHERE is_deleted = 0
+    </select>
+
 </mapper>

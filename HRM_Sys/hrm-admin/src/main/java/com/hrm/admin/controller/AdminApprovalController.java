@@ -21,6 +21,9 @@ import java.time.LocalDateTime;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 @RestController
 @RequestMapping("/approval")
@@ -36,6 +39,13 @@ public class AdminApprovalController {
     private static final BigDecimal TRIP_FORWARD_FEE = new BigDecimal("2000");       // 或预估费用 ≥2000 元
     private static final BigDecimal REIMBURSE_FORWARD_FEE = new BigDecimal("2000");  // 报销 ≥2000 元或超预算，HR 审后流转 Admin
     private static final BigDecimal OVERTIME_FORWARD_HOURS = new BigDecimal("8");    // 加班 ≥8 小时流转 HR
+
+    // 待办角标 7 类申请并行统计（2 核机器 ForkJoin 公共池并行度只有 1，必须用独立小线程池）
+    private static final ExecutorService PENDING_POOL = Executors.newFixedThreadPool(7, r -> {
+        Thread t = new Thread(r, "approval-pending");
+        t.setDaemon(true);
+        return t;
+    });
 
     private final OvertimeApplyMapper overtimeMapper;
     private final BusinessTripApplyMapper tripMapper;
@@ -98,29 +108,60 @@ public class AdminApprovalController {
 
     @GetMapping("/pendingCount")
     public ResponseResult<Map<String, Object>> pendingCount(@RequestParam Long userId) {
-        boolean all = userId != null && (hasRole(userId, GlobalConstant.ROLE_KEY_ADMIN)
-                || hasRole(userId, GlobalConstant.ROLE_KEY_HR));
-        long overtimeCount = countPending(overtimeMapper.selectAll(), all, userId,
+        // 一次联表查询拿角色，替代 hasRole 两次逐条查 role
+        List<String> roleKeys = userId == null ? java.util.Collections.emptyList()
+                : userRoleMapper.selectRoleKeysByUserId(userId);
+        boolean all = false;
+        if (roleKeys != null) {
+            for (String k : roleKeys) {
+                if (k != null && (GlobalConstant.ROLE_KEY_ADMIN.equalsIgnoreCase(k.trim())
+                        || GlobalConstant.ROLE_KEY_HR.equalsIgnoreCase(k.trim()))) {
+                    all = true;
+                    break;
+                }
+            }
+        }
+        final boolean allFlag = all;
+        final Long uid = userId;
+
+        // 7 类申请并行查询统计，原来串行 7 次 selectAll 约 0.8~1s
+        CompletableFuture<Long> fOvertime = CompletableFuture.supplyAsync(() -> countPending(
+                overtimeMapper.selectAll(), allFlag, uid,
                 o -> ((OvertimeApply) o).getAuditStatus(),
-                o -> ((OvertimeApply) o).getCurrentAuditorId() == null ? null : ((OvertimeApply) o).getCurrentAuditorId().longValue());
-        long tripCount = countPending(tripMapper.selectAll(), all, userId,
+                o -> ((OvertimeApply) o).getCurrentAuditorId() == null ? null : ((OvertimeApply) o).getCurrentAuditorId().longValue()), PENDING_POOL);
+        CompletableFuture<Long> fTrip = CompletableFuture.supplyAsync(() -> countPending(
+                tripMapper.selectAll(), allFlag, uid,
                 o -> ((BusinessTripApply) o).getAuditStatus(),
-                o -> ((BusinessTripApply) o).getCurrentAuditorId());
-        long reimburseCount = countPending(reimburseMapper.selectAll(), all, userId,
+                o -> ((BusinessTripApply) o).getCurrentAuditorId()), PENDING_POOL);
+        CompletableFuture<Long> fReimburse = CompletableFuture.supplyAsync(() -> countPending(
+                reimburseMapper.selectAll(), allFlag, uid,
                 o -> ((BusinessTripReimburse) o).getAuditStatus(),
-                o -> ((BusinessTripReimburse) o).getCurrentAuditorId());
-        long clockCount = countPending(clockMapper.selectAll(), all, userId,
+                o -> ((BusinessTripReimburse) o).getCurrentAuditorId()), PENDING_POOL);
+        CompletableFuture<Long> fClock = CompletableFuture.supplyAsync(() -> countPending(
+                clockMapper.selectAll(), allFlag, uid,
                 o -> ((ClockRepairApply) o).getAuditStatus(),
-                o -> ((ClockRepairApply) o).getCurrentAuditorId());
-        long leaveCount = countPending(leaveMapper.selectAllBrief(), all, userId,
+                o -> ((ClockRepairApply) o).getCurrentAuditorId()), PENDING_POOL);
+        CompletableFuture<Long> fLeave = CompletableFuture.supplyAsync(() -> countPending(
+                leaveMapper.selectAllBrief(), allFlag, uid,
                 o -> ((LeaveApply) o).getAuditStatus(),
-                o -> ((LeaveApply) o).getCurrentAuditorId() == null ? null : ((LeaveApply) o).getCurrentAuditorId().longValue());
-        long resignCount = countPending(resignationMapper.selectAll(), all, userId,
+                o -> ((LeaveApply) o).getCurrentAuditorId() == null ? null : ((LeaveApply) o).getCurrentAuditorId().longValue()), PENDING_POOL);
+        CompletableFuture<Long> fResign = CompletableFuture.supplyAsync(() -> countPending(
+                resignationMapper.selectAll(), allFlag, uid,
                 o -> ((ResignationApply) o).getAuditStatus(),
-                o -> ((ResignationApply) o).getCurrentAuditorId());
-        long regularCount = countPending(regularMapper.selectAll(), all, userId,
+                o -> ((ResignationApply) o).getCurrentAuditorId()), PENDING_POOL);
+        CompletableFuture<Long> fRegular = CompletableFuture.supplyAsync(() -> countPending(
+                regularMapper.selectAll(), allFlag, uid,
                 o -> ((RegularApply) o).getAuditStatus(),
-                o -> ((RegularApply) o).getCurrentAuditorId());
+                o -> ((RegularApply) o).getCurrentAuditorId()), PENDING_POOL);
+
+        CompletableFuture.allOf(fOvertime, fTrip, fReimburse, fClock, fLeave, fResign, fRegular).join();
+        long overtimeCount = fOvertime.join();
+        long tripCount = fTrip.join();
+        long reimburseCount = fReimburse.join();
+        long clockCount = fClock.join();
+        long leaveCount = fLeave.join();
+        long resignCount = fResign.join();
+        long regularCount = fRegular.join();
 
         long count = overtimeCount + tripCount + reimburseCount + clockCount
                 + leaveCount + resignCount + regularCount;

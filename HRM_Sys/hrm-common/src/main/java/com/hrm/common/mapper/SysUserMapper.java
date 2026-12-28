@@ -43,6 +43,9 @@ public interface SysUserMapper {
 
     List<Long> selectAllIds();
 
+    /** 只查 id + 部门 id，供数据范围过滤使用，避免查出头像等大字段 */
+    List<SysUser> selectIdAndDeptId();
+
     int countByPostId(@Param("postId") Long postId);
 
     List<SysUser> selectByPostId(@Param("postId") Long postId);
