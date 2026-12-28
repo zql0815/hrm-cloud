@@ -92,7 +92,7 @@ public class SysUserScheduleServiceImpl implements SysUserScheduleService {
             SysUserSchedule conflict = sysUserScheduleMapper.selectConflictByUserAndRange(
                     userId, effectiveDate, expireDate, null);
             AssertUtil.throwTf(conflict != null, ErrorCodeEnum.USER_SCHEDULE_CONFLICT,
-                    "用户ID:" + userId + " 在该时间段已有排班，冲突记录ID:" + conflict.getId());
+                    "用户ID:" + userId + " 在该时间段已有排班" + (conflict != null ? "，冲突记录ID:" + conflict.getId() : ""));
         }
 
         List<SysUserSchedule> records = new ArrayList<>();
@@ -208,7 +208,7 @@ public class SysUserScheduleServiceImpl implements SysUserScheduleService {
         SysUserSchedule conflict = sysUserScheduleMapper.selectConflictByUserAndRange(
                 exist.getUserId(), checkEffective, safeExpire, sysUserSchedule.getId());
         AssertUtil.throwTf(conflict != null, ErrorCodeEnum.USER_SCHEDULE_CONFLICT,
-                "该时间段与已有排班冲突，冲突记录ID:" + conflict.getId());
+                "该时间段与已有排班冲突" + (conflict != null ? "，冲突记录ID:" + conflict.getId() : ""));
 
         sysUserScheduleMapper.update(sysUserSchedule);
     }
@@ -235,7 +235,7 @@ public class SysUserScheduleServiceImpl implements SysUserScheduleService {
         SysUserSchedule conflict = sysUserScheduleMapper.selectConflictByUserAndRange(
                 sysUserSchedule.getUserId(), sysUserSchedule.getEffectiveDate(), expire, excludeId);
         AssertUtil.throwTf(conflict != null, ErrorCodeEnum.USER_SCHEDULE_CONFLICT,
-                "该时间段与已有排班冲突，冲突记录ID:" + conflict.getId());
+                "该时间段与已有排班冲突" + (conflict != null ? "，冲突记录ID:" + conflict.getId() : ""));
     }
 
     private List<Integer> resolveUserIds(BatchScheduleDTO dto) {

@@ -2,6 +2,7 @@ package com.hrm.client.service;
 
 import com.hrm.common.entity.SysSchedule;
 
+import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
@@ -69,6 +70,25 @@ public final class ScheduleSlots {
         slots.add(new Slot("IN2", "午休返岗卡", lunchEnd, lunchEnd.minusMinutes(PRE_MIN), lunchEnd.plusMinutes(GRACE_MIN)));
         slots.add(new Slot("OUT2", "下班卡", end, end, out2End));
         return slots;
+    }
+
+    /**
+     * 当天的下班打卡窗口是否还没结束（截止取 OUT2：配了下班截止用截止，否则下班时间后留 30 分钟宽限）。
+     * 只对“今天”返回 true；历史日期已到期，按缺卡/早退正常结算。
+     * 窗口未结束时最后一张 OUT 通常是午休下班卡，不能提前当成早退或缺下班。
+     */
+    public static boolean beforeEveningDeadline(LocalDate date, SysSchedule s) {
+        if (date == null || !date.equals(LocalDate.now())) {
+            return false;
+        }
+        LocalTime deadline = DEF_END.plusMinutes(GRACE_MIN);
+        for (Slot slot : resolve(s)) {
+            if ("OUT2".equals(slot.key)) {
+                deadline = slot.end;
+                break;
+            }
+        }
+        return LocalTime.now().isBefore(deadline);
     }
 
     private static final DateTimeFormatter HHMM = DateTimeFormatter.ofPattern("HH:mm");

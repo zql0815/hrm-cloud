@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>和序 · 员工门户</title>
-    <link rel="stylesheet" href="/css/portal.css?v=20261225i">
+    <link rel="stylesheet" href="/css/portal.css?v=20261228j">
     <script src="/vendor/vue.global.prod.js"></script>
     <script src="/vendor/axios.min.js"></script>
     <script src="/js/api.js?v=20261216h"></script>
@@ -526,7 +526,7 @@
 
                             <div class="cal-grid">
                                 <div class="cal-cell" v-for="(c, i) in calCells" :key="'cc' + i"
-                                     :class="[c.cls, { 'is-today': c.today, 'is-out': c.out, 'is-late': c.abn === 'late', 'is-early': c.abn === 'early' }]"
+                                     :class="[c.cls, { 'is-today': c.today, 'is-out': c.out, 'is-bad': c.badText, 'cal-trip-day': c.tripTag, 'cal-unscheduled-day': c.unscheduled, 'cal-ok-day': c.okText }]"
                                      :title="c.tip"
                                      @click="pickDay(c)">
                                     <template v-if="c.out">
@@ -538,15 +538,21 @@
                                             <span class="cal-today" v-if="c.today">今天</span>
                                         </div>
                                         <span class="cal-num">{{ c.day }}</span>
-                                        <div class="cal-foot" v-if="c.leaveTag || c.shiftName || c.shift || c.label || c.abnText || c.okText">
-                                            <span class="cal-name cal-leave" v-if="c.leaveTag">{{ c.leaveTag }}</span>
-                                            <template v-else>
-                                                <span class="cal-name" v-if="c.shiftName">{{ c.shiftName }}</span>
-                                                <span class="cal-name" v-else-if="c.label">{{ c.label }}</span>
-                                                <span class="cal-time" v-if="c.shift">{{ c.shift }}</span>
+                                        <div class="cal-foot" v-if="c.shiftName || c.shift || c.label || c.badText || c.tripTag || c.okText || c.unscheduled">
+                                            <template v-if="c.badText === '请假' || c.tripTag">
+                                                <span class="cal-state" v-if="c.badText">{{ c.badText }}</span>
+                                                <span class="cal-state" v-if="c.tripTag">{{ c.tripTag }}</span>
                                             </template>
-                                            <span class="cal-abn-tag" v-if="c.abnText">{{ c.abnText }}</span>
-                                            <span class="cal-ok-tag" v-if="c.okText">{{ c.okText }}</span>
+                                            <template v-else>
+                                                <div class="cal-shift-row" v-if="c.shiftName || c.shift">
+                                                    <span class="cal-name" v-if="c.shiftName">{{ c.shiftName }}</span>
+                                                    <span class="cal-time" v-if="c.shift">{{ c.shift }}</span>
+                                                </div>
+                                                <span class="cal-state" v-if="c.badText">{{ c.badText }}</span>
+                                                <span class="cal-state" v-else-if="c.okText">{{ c.okText }}</span>
+                                                <span class="cal-state" v-else-if="c.unscheduled">未排班</span>
+                                                <span class="cal-state" v-else-if="c.label">{{ c.label }}</span>
+                                            </template>
                                         </div>
                                     </template>
                                 </div>
@@ -557,6 +563,10 @@
                                 <span><i class="cal-dot cal-rest"></i>休息</span>
                                 <span><i class="cal-dot cal-holiday"></i>法定节假日</span>
                                 <span><i class="cal-dot cal-adjust"></i>调休上班</span>
+                                <span><i class="cal-dot cal-none"></i>未排班</span>
+                                <span><i class="cal-dot cal-lg-bad"></i>异常</span>
+                                <span><i class="cal-dot cal-lg-trip"></i>出差</span>
+                                <span><i class="cal-dot cal-lg-event"></i>公司活动</span>
                                 <span class="cal-count">
                                     {{ calStats.work }} 个工作日 · {{ calStats.rest }} 个休息日<template v-if="calStats.holiday"> · {{ calStats.holiday }} 个节假日</template>
                                 </span>
@@ -1337,6 +1347,6 @@
     </div>
 </div>
 
-<script src="/js/app.js?v=20261228a"></script>
+<script src="/js/app.js?v=20261228k"></script>
 </body>
 </html>

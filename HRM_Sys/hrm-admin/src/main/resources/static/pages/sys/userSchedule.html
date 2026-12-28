@@ -68,7 +68,9 @@
             <div class="table-wrap">
             <el-table :data="list" v-loading="loading" border stripe>
                 <el-table-column prop="id" label="ID" width="70" align="center"></el-table-column>
-                <el-table-column label="员工ID" width="100" align="center">{{ row.userId }}</el-table-column>
+                <el-table-column label="员工ID" width="100" align="center">
+                    <template #default="scope">{{ scope.row.userId }}</template>
+                </el-table-column>
                 <el-table-column label="班次" width="200">
                     <template #default="scope">
                         <el-tag v-if="scope.row.scheduleId" size="small">{{ getScheduleName(scope.row.scheduleId) }}</el-tag>

@@ -42,7 +42,7 @@
         </div>
     </div>
 
-    <el-tabs v-model="activeTab">
+    <el-tabs v-model="activeTab" @tab-change="onTabChange">
         <el-tab-pane label="考勤明细" name="list">
             <div class="toolbar">
                 <el-date-picker v-model="dateRange" type="daterange" value-format="YYYY-MM-DD"
@@ -253,8 +253,8 @@ var ElementPlusLocaleZhCn = {"name":"zh-cn","el":{"datepicker":{"now":"此刻","
             const dateRange = ref([]);
             const statusFilter = ref('');
             const keyword = ref('');
-            const summaryMonth = ref(new Date().toISOString().slice(0, 7));
-            const reportMonth = ref(new Date().toISOString().slice(0, 7));
+            const summaryMonth = ref(dayjs().format('YYYY-MM'));
+            const reportMonth = ref(dayjs().format('YYYY-MM'));
             const keyword2 = ref('');
 
             function statusText(s) {
@@ -284,10 +284,8 @@ var ElementPlusLocaleZhCn = {"name":"zh-cn","el":{"datepicker":{"now":"此刻","
                     params.startDate = dateRange.value[0];
                     params.endDate = dateRange.value[1];
                 } else {
-                    const today = new Date();
-                    const firstDay = new Date(today.getFullYear(), today.getMonth(), 1);
-                    params.startDate = firstDay.toISOString().slice(0, 10);
-                    params.endDate = today.toISOString().slice(0, 10);
+                    params.startDate = dayjs().startOf('month').format('YYYY-MM-DD');
+                    params.endDate = dayjs().format('YYYY-MM-DD');
                 }
                 if (statusFilter.value) params.status = statusFilter.value;
                 if (keyword.value) params.keyword = keyword.value;
@@ -336,6 +334,11 @@ var ElementPlusLocaleZhCn = {"name":"zh-cn","el":{"datepicker":{"now":"此刻","
                 keyword.value = '';
                 pageNum.value = 1;
                 loadList();
+            }
+
+            function onTabChange(name) {
+                if (name === 'summary') loadSummary();
+                else if (name === 'monthly') loadMonthly();
             }
 
             function loadSummary() {
@@ -413,7 +416,7 @@ var ElementPlusLocaleZhCn = {"name":"zh-cn","el":{"datepicker":{"now":"此刻","
                 summaryMonth, reportMonth, keyword2,
                 nameOf: nameOf, deptOf: deptOf,
                 statusText: statusText, statusTag: statusTag,
-                loadList: loadList, resetFilter: resetFilter,
+                loadList: loadList, resetFilter: resetFilter, onTabChange: onTabChange,
                 loadSummary: loadSummary, loadMonthly: loadMonthly,
                 exportReport: exportReport,
                 onPageChange: onPageChange, onSizeChange: onSizeChange

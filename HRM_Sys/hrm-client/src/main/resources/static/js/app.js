@@ -538,7 +538,7 @@
                     cells.push({
                         day: prevTotal - lead + 1 + i, cls: '', out: true,
                         label: '', tip: '', shift: '', shiftName: '', weekLabel: '',
-                        abn: '', abnText: '', okText: '', today: false
+                        badText: '', tripTag: '', okText: '', today: false
                     });
                 }
                 for (day = 1; day <= total; day++) {
@@ -555,36 +555,82 @@
                         cls = 'cal-adjust'; label = '调休上班';
                         tip = '调休上班' + (remark ? ' · ' + remark : '');
                     } else if (type === 0) {
-                        cls = 'cal-rest'; label = remark || '休';
-                        tip = '休息' + (remark ? ' · ' + remark : '');
+                        /* 公司活动（冬游/年会/团建等）单独用开心的活动色，其余按普通休息 */
+                        var actHit = remark && /(冬游|秋游|春游|旅游|出游|团建|年会|晚会|聚餐|拓展|嘉年华|运动会|庆典)/.test(remark);
+                        if (actHit) {
+                            cls = 'cal-event'; label = remark;
+                            tip = '公司活动 · ' + remark;
+                        } else {
+                            cls = 'cal-rest'; label = remark || '休';
+                            tip = '休息' + (remark ? ' · ' + remark : '');
+                        }
                     } else {
                         cls = 'cal-work'; label = '';
                         tip = '工作日' + (remark ? ' · ' + remark : '');
                     }
                     var a = att[day];
-                    var abn = '', abnText = '';
-                    if (a) {
-                        if (a.workHours > 0) tip += ' · ' + a.workHours.toFixed(1) + 'h';
-                        if (a.lateMin > 0) {
-                            abn = 'late';
-                            abnText = '迟到 ' + a.lateMin + ' 分';
+                    if (a && a.workHours > 0) tip += ' · ' + a.workHours.toFixed(1) + 'h';
+                    /* 以后端考勤状态为准：请假/迟到/早退/缺卡 都算异常（淡粉）；出差不算异常 */
+                    var rawStatus = a ? (a.backStatus || '') : '';
+                    var isTrip = rawStatus === '出差';
+                    var badText = '';
+                    var tripTag = '';
+                    if (rawStatus === '请假') {
+                        badText = '请假';
+                        tip += ' · 请假' + (a.remark ? '（' + a.remark + '）' : '');
+                    } else if (isTrip) {
+                        tripTag = '出差';
+                        tip += ' · 出差' + (a.remark ? '（' + a.remark + '）' : '');
+                    } else if (key > todayStr) {
+                        /* 未来日期还没到打卡时间，不展示迟到/早退/缺卡等结果；请假、出差已在上方单独处理 */
+                        badText = '';
+                    } else {
+                        var badParts = [];
+                        if (a && a.lateMin > 0) {
+                            badParts.push('迟到 ' + a.lateMin + ' 分');
                             tip += ' · 迟到' + a.lateMin + '分';
-                        } else if (a.earlyMin > 0) {
-                            abn = 'early';
-                            abnText = '早退 ' + a.earlyMin + ' 分';
+                        }
+                        if (a && a.earlyMin > 0) {
+                            badParts.push('早退 ' + a.earlyMin + ' 分');
                             tip += ' · 早退' + a.earlyMin + '分';
                         }
+                        if (rawStatus === '缺卡') {
+                            badParts.push('缺卡');
+                            tip += ' · 缺卡';
+                        }
+                        if (!badParts.length && rawStatus === '迟到') badParts.push('迟到');
+                        if (!badParts.length && rawStatus === '早退') badParts.push('早退');
+                        /* 兜底：后端只把上下班卡全缺判为缺卡，只缺一张（如缺下班卡）可能仍是
+                           “正常”，仅在备注提示；历史未重算的日子也可能是 0 工时“正常”。
+                           对已经过去的工作日补标缺卡；今天不做零工时推断，避免白天误报。 */
+                        if (!badParts.length && key < todayStr) {
+                            var rmk = a && a.remark ? String(a.remark) : '';
+                            var missText = '';
+                            if (/下班未打卡|缺下班卡|缺.*下班/.test(rmk)) missText = '缺下班卡';
+                            else if (/上班未打卡|缺上班卡|缺.*上班/.test(rmk)) missText = '缺上班卡';
+                            else if (/未打卡|缺卡/.test(rmk)) missText = '缺卡';
+                            var zeroHoursNormal = !!a
+                                && !(a.workHours > 0)
+                                && !(a.lateMin > 0) && !(a.earlyMin > 0)
+                                && (rawStatus === '正常' || rawStatus === '');
+                            if (!missText && zeroHoursNormal) missText = '缺卡';
+                            if (missText) {
+                                badParts.push(missText);
+                                tip += ' · ' + missText;
+                            }
+                        }
+                        if (badParts.length) badText = badParts.join(' ');
                     }
-                    /* 请假、出差的日子：在卡片上标出来 */
-                    var leaveTag = '';
-                    if (a && (a.backStatus === '请假' || a.backStatus === '出差')) {
-                        leaveTag = a.backStatus;
-                        tip += ' · ' + leaveTag + (a.remark ? '（' + a.remark + '）' : '');
-                    }
-                    /* 正常出勤：有工时、无迟到早退、非请假出差 */
+                    /* 正常出勤：有工时、无异常、非出差 */
                     var okText = '';
-                    if (a && a.workHours > 0 && !a.lateMin && !a.earlyMin && !leaveTag) {
+                    if (a && a.workHours > 0 && !badText && !isTrip) {
                         okText = '正常';
+                    }
+                    /* 休息日、法定节假日不按缺卡/迟到标异常（后端可能留有汇总记录） */
+                    if (type === 0 || type === 2) {
+                        badText = '';
+                        tripTag = '';
+                        okText = '';
                     }
                     /* 班次：直接用后端算好的排班（已结合工作日历判断休息） */
                     var sr = shifts[key];
@@ -598,11 +644,19 @@
                             tip += ' · ' + sr.restLabel;
                         }
                     }
+                    /* 未排班：普通工作日却没有班次，且没有请假/出差/缺卡等状态（有考勤异常时优先显示异常） */
+                    var unscheduled = false;
+                    if (type === 1 && !shift && !shiftName && !badText && !tripTag && !okText) {
+                        unscheduled = true;
+                        tip += ' · 未排班';
+                    }
                     cells.push({
-                        day: day, cls: cls + (leaveTag ? ' cal-leave-day' : ''), label: label, tip: tip,
-                        shift: shift, shiftName: shiftName, leaveTag: leaveTag,
+                        day: day,
+                        cls: cls,
+                        label: label, tip: tip,
+                        shift: shift, shiftName: shiftName, tripTag: tripTag,
                         weekLabel: ['周日', '周一', '周二', '周三', '周四', '周五', '周六'][w],
-                        abn: abn, abnText: abnText, okText: okText, today: key === todayStr
+                        badText: badText, okText: okText, unscheduled: unscheduled, today: key === todayStr
                     });
                 }
                 var trail = (7 - (cells.length % 7)) % 7;
@@ -610,7 +664,7 @@
                     cells.push({
                         day: i, cls: '', out: true,
                         label: '', tip: '', shift: '', shiftName: '', weekLabel: '',
-                        abn: '', abnText: '', okText: '', today: false
+                        badText: '', tripTag: '', okText: '', today: false
                     });
                 }
                 return cells;
@@ -1369,7 +1423,7 @@
                     if (picked.getTime() < today.getTime()) {
                         var newVal = now.getFullYear() + '-' + pad(now.getMonth() + 1) + '-' + pad(now.getDate()) + 'T' + pad(now.getHours()) + ':' + pad(now.getMinutes());
                         this.form.startTime = newVal;
-                        this.$notify({ type: 'warning', message: '加班日期不能早于今天，已自动调整' });
+                        this.toast('加班日期不能早于今天，已自动调整', 'warn');
                         return;
                     }
                     var pDow = picked.getDay();
@@ -1379,7 +1433,7 @@
                         else if (pDow === 6) fixDay.setDate(picked.getDate() + 2);
                         var fixVal = fixDay.getFullYear() + '-' + pad(fixDay.getMonth() + 1) + '-' + pad(fixDay.getDate()) + 'T18:00';
                         this.form.startTime = fixVal;
-                        this.$notify({ type: 'warning', message: '仅周二至周五可加班，已自动调整日期' });
+                        this.toast('仅周二至周五可加班，已自动调整日期', 'warn');
                         return;
                     }
                 }
@@ -1851,6 +1905,7 @@ if (!ghost || !cv) { done(); return; }
             /* ---------- 路由 ---------- */
             go: function (page) {
                 this.page = page;
+                this.msgDrawer = false;
                 try { location.hash = '#/' + page; } catch (e) { /* ignore */ }
                 if (page === 'apply') this.refreshActiveTab();
                 if (page === 'calendar') this.loadCalendar();
