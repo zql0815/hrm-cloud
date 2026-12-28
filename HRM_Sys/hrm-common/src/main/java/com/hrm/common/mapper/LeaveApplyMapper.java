@@ -13,6 +13,9 @@ public interface LeaveApplyMapper {
 
     List<LeaveApply> selectAll();
 
+    /** 列表专用：不查 medical_cert_url（诊断证明可能是几百 KB 的 base64），查看详情时再按 id 查 */
+    List<LeaveApply> selectAllBrief();
+
     void insert(LeaveApply leaveApply);
 
     void deleteById(@Param("id") Integer id);

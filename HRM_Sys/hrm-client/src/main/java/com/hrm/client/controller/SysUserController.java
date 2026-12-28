@@ -75,8 +75,7 @@ public class SysUserController {
         }
 
         byte[] bytes = avatarFile.getBytes();
-        String base64 = Base64.getEncoder().encodeToString(bytes);
-        String dataUrl = "data:" + contentType + ";base64," + base64;
+        String dataUrl = com.hrm.common.utils.ImageUtil.compressToDataUrl(bytes, contentType, 256, 0.85f);
 
         sysUserService.updateAvatar(userId, dataUrl);
 

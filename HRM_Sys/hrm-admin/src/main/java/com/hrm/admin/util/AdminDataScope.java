@@ -112,20 +112,37 @@ public class AdminDataScope {
         Long currentUserId = currentUserId(token);
         if (currentUserId == null) return new ArrayList<>();
 
-        List<T> base = filter(token, all, extractUserId);
-
         boolean isAdminOrHr = isAdminOrHr(currentUserId);
 
-        return base.stream()
+        // 非管理员/人事：已办结记录按部门数据范围过滤；待审批记录只要当前审批人是自己就可见，
+        // 与 pendingCount（按 current_auditor_id 统计待办角标）保持同一口径，避免「角标有数但列表看不到」。
+        Set<Long> allowedUserIds = null;
+        if (!isAdminOrHr) {
+            if (isLeader(currentUserId)) {
+                allowedUserIds = collectDeptUserIds(currentUserId);
+            } else {
+                allowedUserIds = new HashSet<>();
+                allowedUserIds.add(currentUserId);
+            }
+        }
+        final Set<Long> scopeUserIds = allowedUserIds;
+
+        return all.stream()
                 .filter(item -> {
                     String status = extractAuditStatus.apply(item);
-                    if (status == null) return true;
-                    String s = status.trim().toLowerCase();
-                    boolean isPending = s.contains("pending") || s.contains("待审批") || s.equals("");
-                    if (!isPending) return true;
+                    boolean isPending = false;
+                    if (status != null) {
+                        String s = status.trim().toLowerCase();
+                        isPending = s.contains("pending") || s.contains("待审批") || s.equals("");
+                    }
+                    if (isPending) {
+                        if (isAdminOrHr) return true;
+                        Long auditorId = extractAuditorId.apply(item);
+                        return auditorId != null && auditorId.equals(currentUserId);
+                    }
                     if (isAdminOrHr) return true;
-                    Long auditorId = extractAuditorId.apply(item);
-                    return auditorId != null && auditorId.equals(currentUserId);
+                    Long uid = extractUserId.apply(item);
+                    return uid != null && scopeUserIds.contains(uid);
                 })
                 .collect(Collectors.toList());
     }

@@ -21,10 +21,14 @@ spring:
       maximum-pool-size: 4
       # 数据库在别的机器上，新建一条连接要 200ms 以上，
       # 空闲连接别让它退太快，否则停一会再点打卡就要重新建连，感觉卡一下
-      minimum-idle: 4
+      minimum-idle: 2
       connection-timeout: 8000
       idle-timeout: 300000
       max-lifetime: 600000
+      # 云库（TiDB/TiProxy）会主动关闭长时间空闲的连接；定时给空闲连接发心跳，
+      # 避免下一次请求拿到已失效连接导致偶发 500 或整次请求卡住重连
+      keepalive-time: 30000
+      validation-timeout: 3000
       pool-name: hrm-client-pool
   # 开发阶段关掉静态资源强缓存，避免改了页面浏览器还拿旧文件
   web:

@@ -1213,6 +1213,15 @@
                 auditRemark.value = '';
                 auditVisible.value = false;
                 try {
+                    if (type === 'leave' && row && row.id) {
+                        // 列表接口不再返回超大的诊断证明 base64，打开详情时再按 id 单独取
+                        try {
+                            const { data: d } = await axiosInstance.get('/admin/leave/' + row.id);
+                            if (d && d.code === '200' && d.data) {
+                                detailRow.value = Object.assign({}, row, d.data);
+                            }
+                        } catch (e2) { }
+                    }
                     const applyTypeMap = { overtime: 'OVERTIME', trip: 'TRIP', tripReimburse: 'TRIP_REIMBURSE', clock: 'CLOCK_REPAIR', leave: 'LEAVE', regular: 'REGULAR', resign: 'RESIGNATION' };
                     const { data: res } = await axiosInstance.get('/approval/records', {
                         params: { applyType: applyTypeMap[type] || 'OVERTIME', applyId: row.id }

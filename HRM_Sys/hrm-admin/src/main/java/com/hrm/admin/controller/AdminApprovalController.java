@@ -112,7 +112,7 @@ public class AdminApprovalController {
         long clockCount = countPending(clockMapper.selectAll(), all, userId,
                 o -> ((ClockRepairApply) o).getAuditStatus(),
                 o -> ((ClockRepairApply) o).getCurrentAuditorId());
-        long leaveCount = countPending(leaveMapper.selectAll(), all, userId,
+        long leaveCount = countPending(leaveMapper.selectAllBrief(), all, userId,
                 o -> ((LeaveApply) o).getAuditStatus(),
                 o -> ((LeaveApply) o).getCurrentAuditorId() == null ? null : ((LeaveApply) o).getCurrentAuditorId().longValue());
         long resignCount = countPending(resignationMapper.selectAll(), all, userId,

@@ -7,6 +7,13 @@
         SELECT * FROM leave_apply WHERE is_deleted = 0 ORDER BY create_time DESC
     </select>
 
+    <select id="selectAllBrief" resultType="com.hrm.common.entity.LeaveApply">
+        SELECT id, user_id, title, leave_type, start_time, end_time, total_day, reason,
+               template_id, current_node_id, current_auditor_id, audit_level, audit_status,
+               create_time, update_time, is_deleted
+        FROM leave_apply WHERE is_deleted = 0 ORDER BY create_time DESC
+    </select>
+
     <insert id="insert" parameterType="com.hrm.common.entity.LeaveApply" useGeneratedKeys="true" keyProperty="id">
         INSERT INTO leave_apply (user_id, title, leave_type, start_time, end_time, total_day,
                                  reason, medical_cert_url, template_id, current_node_id,

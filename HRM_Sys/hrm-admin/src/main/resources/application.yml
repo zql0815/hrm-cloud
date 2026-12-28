@@ -16,10 +16,14 @@ spring:
     # 共用同一台 MySQL，连接数别占太多，否则多开几个实例就 "Too many connections"
     hikari:
       maximum-pool-size: 4
-      minimum-idle: 1
+      minimum-idle: 2
       connection-timeout: 8000
       idle-timeout: 60000
       max-lifetime: 600000
+      # 云库（TiDB/TiProxy）会主动关闭长时间空闲的连接；定时给空闲连接发心跳，
+      # 避免下一次请求拿到已失效连接导致偶发 500 或整次请求卡住重连
+      keepalive-time: 30000
+      validation-timeout: 3000
       pool-name: hrm-admin-pool
   # 开发阶段关掉静态资源强缓存，避免改了页面浏览器还拿旧文件
   web:
